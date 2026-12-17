@@ -12,7 +12,8 @@ export type SpendingCategoryType = 'expense' | 'transfer';
 
 /** Lo gastado en una categoría durante el mes. */
 export interface CategorySpent {
-  categoryId: number;
+  /** `null` agrupa los gastos sin categoría ("Sin categorizar"). */
+  categoryId: number | null;
   name: string;
   type: SpendingCategoryType;
   spent: number;
@@ -26,7 +27,7 @@ export interface CurrencyMonth {
   income: number;
   /** Cuántos movimientos de ingreso componen ese ingreso. */
   incomePayments: number;
-  /** Gastado en el mes, con el mismo criterio que el Presupuesto. */
+  /** Gasto económico del mes: sin transferencias entre cuentas propias ni pagos de tarjeta, con lo que no tiene categoría. */
   spent: number;
   /** Lo que aún falta gastar de los topes del Presupuesto del mes. */
   committed: number;
