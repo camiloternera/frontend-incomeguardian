@@ -8,7 +8,8 @@ export interface MonthFlowDto {
 
 /** Gasto de una categoría en el mes. */
 export interface CategorySpentDto {
-  categoryId: number;
+  /** `null` en el grupo de gastos sin categoría. */
+  categoryId: number | null;
   name: string;
   type: string;
   spent: number;
