@@ -97,7 +97,8 @@
       "empty": "No spending this month yet.",
       "more": "{{count}} more categories: scroll to see them",
       "moreOne": "1 more category: scroll to see it",
-      "scrollLabel": "Spending by category, {{count}} categories"
+      "scrollLabel": "Spending by category, {{count}} categories",
+      "uncategorized": "Uncategorized"
     },
     "recent": {
       "title": "Recent transactions",

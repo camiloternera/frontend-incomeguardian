@@ -49,6 +49,8 @@ describe('MonthSummaryHttpRepository', () => {
     const categories = [
       { categoryId: 1, name: 'Vivienda', type: 'expense', spent: 1_150_000 },
       { categoryId: 6, name: 'Ahorro', type: 'transfer', spent: 120_000 },
+      // Gastos sin categoría: llegan con categoryId nulo y se conservan así.
+      { categoryId: null, name: 'Sin categorizar', type: 'expense', spent: 90_000 },
     ];
     const dto: MonthSummaryDto = {
       year: 2026,

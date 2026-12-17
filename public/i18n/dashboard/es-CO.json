@@ -97,7 +97,8 @@
       "empty": "Aún no hay gastos este mes.",
       "more": "{{count}} categorías más: desliza para verlas",
       "moreOne": "1 categoría más: desliza para verla",
-      "scrollLabel": "Gasto por categoría, {{count}} categorías"
+      "scrollLabel": "Gasto por categoría, {{count}} categorías",
+      "uncategorized": "Sin categorizar"
     },
     "recent": {
       "title": "Movimientos recientes",

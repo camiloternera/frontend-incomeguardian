@@ -741,6 +741,35 @@ describe('HomePageComponent', () => {
       expect(text(element, 'categories')).toContain('No spending this month yet.');
     });
 
+    it('labels the spending without category as uncategorized in the active language', async () => {
+      const uncategorized: CategorySpent = { categoryId: null, name: 'Sin categorizar', type: 'expense', spent: 200_000 };
+      await setupWith(summaryWith(cop({ categories: [...categories(1), uncategorized] })));
+      const { element } = render();
+
+      const rows = Array.from(element.querySelectorAll('[data-testid="category-row"]'));
+      expect(rows.length).toBe(2);
+      expect(rows[1].textContent).toContain('Uncategorized');
+      expect(rows[1].textContent).not.toContain('Sin categorizar');
+    });
+
+    it('translates uncategorized spending in Spanish and updates it when the language changes', async () => {
+      const uncategorized: CategorySpent = { categoryId: null, name: 'Backend fallback', type: 'expense', spent: 200_000 };
+      await setupWith(summaryWith(cop({ categories: [uncategorized] })));
+      const language = TestBed.inject(LanguageService);
+      language.setLanguage('es-CO');
+      const { fixture, element } = render();
+      const label = () => element.querySelector('[data-testid="category-row"] span')?.textContent?.trim();
+
+      expect(label()).toBe('Sin categorizar');
+
+      language.setLanguage('en-US');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(label()).toBe('Uncategorized');
+    });
+
     it('shows up to five categories without scrolling', async () => {
       await setupWith(summaryWith(cop({ categories: categories(5) })));
       const { element } = render();
