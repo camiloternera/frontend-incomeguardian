@@ -93,13 +93,21 @@ function toPreview(dto: InstallmentPreviewDto): InstallmentPreview {
     totalInterest: dto.totalInterest,
     totalAmount: dto.totalAmount,
     schedule: (dto.schedule ?? []).map(toScheduleItem),
-    budgetAdjustments: (dto.budgetAdjustments ?? []).map((item) => ({
+    budgetImpact: (dto.budgetImpact ?? []).map((item) => ({
       year: item.year,
       month: item.month,
+      dueDate: toDay(item.dueDate),
+      installmentNumber: item.installmentNumber,
       categoryId: item.categoryId,
+      currencyId: item.currencyId,
       currency: item.currency,
-      currentAmount: item.currentAmount ?? null,
-      newAmount: item.newAmount,
+      budgetAmount: item.budgetAmount ?? null,
+      currentSpent: item.currentSpent,
+      installmentAmount: item.installmentAmount,
+      projectedSpent: item.projectedSpent,
+      projectedAvailable: item.projectedAvailable ?? null,
+      percentUsed: item.percentUsed ?? null,
+      overrun: item.overrun ?? 0,
     })),
   };
 }

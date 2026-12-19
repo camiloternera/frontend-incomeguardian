@@ -206,8 +206,11 @@ describe('TransactionDetailComponent', () => {
       await settle(harness);
 
       expect(fakes.transactions.categorized).toEqual([{ id: 41, categoryId: null }]);
-      // Sin categoría las cuotas no reservan presupuesto: se explica en lugar del enlace.
-      expect(query(element, 'detail-no-budget')).not.toBeNull();
+      // Sin categoría las cuotas cuentan en el gasto del mes pero no consumen presupuesto: se explica en lugar del enlace.
+      const note = query(element, 'detail-no-budget')?.textContent ?? '';
+      expect(note).toContain("count in the month's spending but use no budget");
+      expect(note).toContain('without changing its limit');
+      expect(note).not.toContain('reserve');
     });
 
     it('only offers categories of the same type', async () => {

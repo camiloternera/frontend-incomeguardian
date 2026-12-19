@@ -6,6 +6,7 @@ import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { catchError, map, of, startWith, switchMap } from 'rxjs';
 import { GENERIC_ERROR_KEY } from '@core/http/api-error';
 import { LanguageService } from '@core/i18n/language.service';
+import { InfoTooltipComponent } from '@shared/ui/info-tooltip/info-tooltip.component';
 import { ListBudgetMovementsUseCase } from '../../../application/budget-use-cases';
 import { BudgetMonth, BudgetMovement, BudgetRow } from '../../../domain/budget';
 import { BudgetError } from '../../../domain/budget-error';
@@ -27,15 +28,17 @@ interface SpentLine {
   amount: string;
   /** Fecha para ordenar, `YYYY-MM-DD` o instante ISO. */
   sortDate: string;
+  /** Cuota programada: su extracto aún no cierra y el monto es estimado. */
+  scheduled: boolean;
 }
 
 /**
- * Cómo se arma el tope de una categoría en el mes (el recurrente más lo que sumaron las cuotas) y qué
- * gastos cuentan en él: las cuotas con tarjeta que caen en el mes y los gastos de cuentas normales.
+ * Cómo va una categoría en el mes frente a su límite (consumo reconocido, programado y proyectado) y qué gastos lo
+ * consumen: las cuotas con tarjeta cuya fecha límite de pago cae en el mes y los gastos de cuentas normales.
  */
 @Component({
   selector: 'app-budget-month-detail',
-  imports: [DatePipe, RouterLink, TranslocoDirective],
+  imports: [DatePipe, RouterLink, TranslocoDirective, InfoTooltipComponent],
   templateUrl: './budget-month-detail.component.html',
 })
 export class BudgetMonthDetailComponent {
@@ -48,30 +51,29 @@ export class BudgetMonthDetailComponent {
   protected readonly locale = inject(LanguageService).language;
   protected readonly movements = signal<MovementsState>({ status: 'loading' });
 
-  /** Desglose del tope cuando lo subieron las cuotas: recurrente, cada cuota y el tope del mes. */
-  protected readonly capLines = computed(() => {
+  /**
+   * Desglose del consumo frente al límite: lo reconocido, lo programado (cuotas cuyo extracto no ha cerrado), los
+   * intereses estimados y lo que queda. El límite es el que definió el usuario; las cuotas no lo cambian.
+   */
+  protected readonly breakdown = computed(() => {
     const row = this.row();
-
-    if (row.installmentsRaise <= 0) {
-      return null;
-    }
-
     const money = (amount: number) => formatMoney(amount, row.currency, this.locale());
+    const hasLimit = row.source !== 'none';
+    const projected = row.estimatedInterest > 0;
 
     return {
-      recurring: row.recurringAmount === null ? null : money(row.recurringAmount),
-      adjustments: row.installments
-        .filter((item) => item.budgetAdjustment > 0)
-        .map((item) => ({
-          key: `${item.transactionId}-${item.number}`,
-          label: this.transloco.translate('budgets.detail.capInstallment', {
-            number: item.number,
-            total: item.installments,
-            description: item.description ?? this.transloco.translate('budgets.detail.noDescription'),
-          }),
-          amount: money(item.budgetAdjustment),
-        })),
-      total: money(row.budgetAmount),
+      limit: hasLimit ? money(row.budgetAmount) : null,
+      recognized: money(row.recognizedAmount),
+      scheduled: row.scheduledAmount > 0 ? money(row.scheduledAmount) : null,
+      spent: money(row.spentAmount),
+      installmentsSpent: row.installmentsSpent > 0 ? money(row.installmentsSpent) : null,
+      remaining: hasLimit ? money(row.availableAmount) : null,
+      remainingNegative: row.availableAmount < 0,
+      overrun: hasLimit && row.overrunAmount > 0 ? money(row.overrunAmount) : null,
+      estimatedInterest: projected ? money(row.estimatedInterest) : null,
+      projectedSpent: projected ? money(row.projectedSpent) : null,
+      projectedRemaining: projected && hasLimit ? money(row.projectedAvailable) : null,
+      projectedNegative: row.projectedAvailable < 0,
     };
   });
 
@@ -85,16 +87,25 @@ export class BudgetMonthDetailComponent {
       return null;
     }
 
+    // «Nov 2» / «2 nov»: día y mes en el orden de cada idioma.
+    const dueFormat = new Intl.DateTimeFormat(this.locale(), { day: 'numeric', month: 'short', timeZone: 'UTC' });
+
     const installments = row.installments.map((item) => ({
       key: `i-${item.transactionId}-${item.number}`,
       transactionId: item.transactionId,
       description: item.description,
       meta: this.transloco.translate(
         item.installments > 1 ? 'budgets.detail.installmentMeta' : 'budgets.detail.singleMeta',
-        { number: item.number, total: item.installments, account: item.accountName },
+        {
+          number: item.number,
+          total: item.installments,
+          account: item.accountName,
+          due: dueFormat.format(new Date(`${item.dueDate}T12:00:00Z`)),
+        },
       ),
       amount: money(item.amount),
-      sortDate: item.purchaseDate,
+      sortDate: item.dueDate,
+      scheduled: item.isScheduled,
     }));
     const movements = state.movements.map((item) => ({
       key: `m-${item.transactionId}`,
@@ -103,6 +114,7 @@ export class BudgetMonthDetailComponent {
       meta: item.accountName,
       amount: money(item.amount),
       sortDate: item.date,
+      scheduled: false,
     }));
 
     return [...installments, ...movements].sort((a, b) => b.sortDate.localeCompare(a.sortDate));

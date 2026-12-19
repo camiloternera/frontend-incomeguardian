@@ -50,13 +50,21 @@ export interface InstallmentPreviewRequestDto {
   isAdvance?: boolean;
 }
 
-export interface BudgetAdjustmentDto {
+export interface BudgetImpactDto {
   year: number;
   month: number;
+  dueDate: string;
+  installmentNumber: number;
   categoryId: number;
+  currencyId: number;
   currency: string;
-  currentAmount?: number | null;
-  newAmount: number;
+  budgetAmount?: number | null;
+  currentSpent: number;
+  installmentAmount: number;
+  projectedSpent: number;
+  projectedAvailable?: number | null;
+  percentUsed?: number | null;
+  overrun?: number | null;
 }
 
 /** Respuesta de `POST /api/v1/transactions/installments/preview`. */
@@ -65,7 +73,7 @@ export interface InstallmentPreviewDto {
   totalInterest: number;
   totalAmount: number;
   schedule: InstallmentScheduleItemDto[];
-  budgetAdjustments?: BudgetAdjustmentDto[] | null;
+  budgetImpact?: BudgetImpactDto[] | null;
 }
 
 export interface TransactionPageDto {

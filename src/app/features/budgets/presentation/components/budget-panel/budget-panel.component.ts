@@ -29,7 +29,7 @@ import {
 import {
   BUDGET_AMOUNT_MAX_DECIMALS,
   BUDGET_AMOUNT_MAX_INTEGER_DIGITS,
-  BUDGET_CATEGORY_TYPES,
+  BUDGETABLE_CATEGORY_TYPES,
   BudgetRow,
   BudgetScope,
   compareMonths,
@@ -215,7 +215,7 @@ export class BudgetPanelComponent {
   protected readonly currency = computed(() => this.row()?.currency ?? this.formValue().currency);
   protected readonly symbol = computed(() => currencySymbol(this.currency(), this.locale()));
 
-  /** Categorías de gasto y transferencia, activas y sin tope en la moneda elegida. */
+  /** Categorías de gasto (las únicas que admiten presupuesto), activas y sin tope en la moneda elegida. */
   protected readonly categoryOptions = computed<SelectOption<number>[]>(() => {
     const summary = this.workspace.summary();
     const currency = this.formValue().currency;
@@ -227,7 +227,7 @@ export class BudgetPanelComponent {
         (category) =>
           category.isActive &&
           category.type !== null &&
-          (BUDGET_CATEGORY_TYPES as readonly string[]).includes(category.type) &&
+          BUDGETABLE_CATEGORY_TYPES.includes(category.type) &&
           !(summary && hasBudget(summary, { categoryId: category.id, currency })),
       )
       .map((category) => ({

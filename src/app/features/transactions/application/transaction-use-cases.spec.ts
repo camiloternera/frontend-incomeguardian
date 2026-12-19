@@ -66,7 +66,7 @@ const PREVIEW: InstallmentPreview = {
   totalInterest: 0,
   totalAmount: 45000,
   schedule: [],
-  budgetAdjustments: [],
+  budgetImpact: [],
 };
 
 const RATE: ExchangeRate = {

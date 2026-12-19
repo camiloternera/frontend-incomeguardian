@@ -9,6 +9,8 @@ export const BudgetErrorCode = {
   CategoryNotFound: 'BUDGET_CATEGORY_NOT_FOUND',
   NotFound: 'BUDGET_NOT_FOUND',
   CategoryRequired: 'BUDGET_CATEGORY_REQUIRED',
+  /** Los meses de la proyección deben estar entre 1 y 12. */
+  ProjectionMonthsInvalid: 'BUDGET_PROJECTION_MONTHS_INVALID',
   PeriodInvalid: 'PERIOD_INVALID',
   /** El mes está cerrado: sus topes no se pueden cambiar. */
   PeriodClosed: 'PERIOD_CLOSED',

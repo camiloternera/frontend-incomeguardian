@@ -1,23 +1,51 @@
 <div *transloco="let t" data-testid="budget-month-detail" class="flex flex-col gap-6 border-t border-ig-border pt-6">
-  @if (capLines(); as cap) {
-    <section class="flex flex-col gap-2" aria-labelledby="budget-cap-title">
-      <h3 id="budget-cap-title" class="m-0 text-[14px] font-bold">
-        {{ t('budgets.detail.capTitle', { month: (monthDate() | date: 'MMMM y' : 'UTC' : locale()) }) }}
-      </h3>
-      <dl data-testid="budget-cap-lines" class="m-0 grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 text-[13px] tabular-nums">
-        @if (cap.recurring) {
-          <dt class="text-ig-muted">{{ t('budgets.detail.capRecurring') }}</dt>
-          <dd class="m-0 text-right">{{ cap.recurring }}</dd>
+  @let b = breakdown();
+  <section class="flex flex-col gap-2" aria-labelledby="budget-breakdown-title">
+    <h3 id="budget-breakdown-title" class="m-0 flex items-center gap-1 text-[14px] font-bold">
+      {{ t('budgets.detail.breakdownTitle', { month: (monthDate() | date: 'MMMM y' : 'UTC' : locale()) }) }}
+      <app-info-tooltip [text]="t('budgets.tooltips.installments')" [label]="t('budgets.tooltips.open', { name: t('budgets.detail.breakdownTitleShort') })" />
+    </h3>
+    <dl data-testid="budget-breakdown" class="m-0 grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 text-[13px] tabular-nums">
+      <dt class="text-ig-muted">{{ t('budgets.detail.limit') }}</dt>
+      <dd data-testid="breakdown-limit" class="m-0 text-right">{{ b.limit ?? t('budgets.detail.noLimit') }}</dd>
+      <dt class="text-ig-muted">{{ t('budgets.detail.recognized') }}</dt>
+      <dd data-testid="breakdown-recognized" class="m-0 text-right">{{ b.recognized }}</dd>
+      @if (b.scheduled) {
+        <dt class="text-ig-muted">{{ t('budgets.detail.scheduled') }}</dt>
+        <dd data-testid="breakdown-scheduled" class="m-0 text-right">+ {{ b.scheduled }}</dd>
+      }
+      <dt class="border-t border-ig-border pt-2 font-bold">{{ t('budgets.detail.spent') }}</dt>
+      <dd data-testid="breakdown-spent" class="m-0 border-t border-ig-border pt-2 text-right font-bold">{{ b.spent }}</dd>
+      @if (b.installmentsSpent) {
+        <dt class="pl-3 text-[12px] text-ig-muted">{{ t('budgets.detail.installmentsIncluded') }}</dt>
+        <dd data-testid="breakdown-installments" class="m-0 text-right text-[12px] text-ig-muted">{{ b.installmentsSpent }}</dd>
+      }
+      @if (b.remaining) {
+        <dt class="flex items-center gap-1 text-ig-muted">
+          {{ t('budgets.detail.remaining') }}
+          <app-info-tooltip [text]="t('budgets.tooltips.remaining')" [label]="t('budgets.tooltips.open', { name: t('budgets.detail.remaining') })" />
+        </dt>
+        <dd data-testid="breakdown-remaining" class="m-0 self-center text-right font-bold" [class]="b.remainingNegative ? 'text-ig-text' : 'text-ig-accent-text'">
+          {{ b.remaining }}
+        </dd>
+      }
+      @if (b.overrun) {
+        <dt class="font-bold">{{ t('budgets.detail.overrun') }}</dt>
+        <dd data-testid="breakdown-overrun" class="m-0 text-right font-bold">{{ b.overrun }}</dd>
+      }
+      @if (b.estimatedInterest) {
+        <dt class="border-t border-dashed border-ig-border pt-2 text-ig-muted">{{ t('budgets.detail.estimatedInterest') }}</dt>
+        <dd data-testid="breakdown-interest" class="m-0 border-t border-dashed border-ig-border pt-2 text-right">+ {{ b.estimatedInterest }}</dd>
+        <dt class="text-ig-muted">{{ t('budgets.detail.projectedSpent') }}</dt>
+        <dd data-testid="breakdown-projected" class="m-0 text-right">{{ b.projectedSpent }}</dd>
+        @if (b.projectedRemaining) {
+          <dt class="text-ig-muted">{{ t('budgets.detail.projectedRemaining') }}</dt>
+          <dd data-testid="breakdown-projected-remaining" class="m-0 text-right" [class.font-bold]="b.projectedNegative">{{ b.projectedRemaining }}</dd>
         }
-        @for (line of cap.adjustments; track line.key) {
-          <dt class="text-ig-muted">{{ line.label }}</dt>
-          <dd class="m-0 text-right">+ {{ line.amount }}</dd>
-        }
-        <dt class="border-t border-ig-border pt-2 font-bold">{{ t('budgets.detail.capTotal') }}</dt>
-        <dd class="m-0 border-t border-ig-border pt-2 text-right font-bold">{{ cap.total }}</dd>
-      </dl>
-    </section>
-  }
+      }
+    </dl>
+    <p data-testid="breakdown-note" class="m-0 text-[12px] text-ig-muted">{{ t('budgets.detail.limitNote') }}</p>
+  </section>
 
   <section class="flex flex-col gap-2" aria-labelledby="budget-spent-title">
     <h3 id="budget-spent-title" class="m-0 text-[14px] font-bold">{{ t('budgets.detail.spentTitle') }}</h3>
@@ -44,7 +72,16 @@
                       [routerLink]="['/transactions', line.transactionId]"
                       >{{ line.description || t('budgets.detail.noDescription') }}</a
                     >
-                    <span class="text-[12px] text-ig-muted">{{ line.meta }}</span>
+                    <span class="flex flex-wrap items-center gap-x-2 text-[12px] text-ig-muted">
+                      {{ line.meta }}
+                      @if (line.scheduled) {
+                        <span
+                          data-testid="spent-line-scheduled"
+                          class="rounded-full border border-dashed border-ig-border px-2 py-0.5 text-[11px] font-medium"
+                          >{{ t('budgets.detail.scheduledTag') }}</span
+                        >
+                      }
+                    </span>
                   </span>
                   <span class="shrink-0 font-bold tabular-nums">{{ line.amount }}</span>
                 </li>

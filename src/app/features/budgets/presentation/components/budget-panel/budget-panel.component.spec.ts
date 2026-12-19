@@ -146,13 +146,12 @@ describe('BudgetPanelComponent', () => {
     ]);
   });
 
-  it('adds a limit for an expense or transfer category without one in that currency', async () => {
+  it('adds a limit only for an expense category without one in that currency', async () => {
     const { harness, element } = await open('/budgets/new');
 
     expect(text(element, 'panel-subtitle')).toContain('Applies from');
-    // Sin ingresos, sin desactivadas y sin las que ya tienen tope en pesos.
+    // Sin ingresos, sin transferencias, sin desactivadas y sin las que ya tienen tope en pesos.
     expect(optionLabels(element, harness)).toEqual([
-      'Ahorro para viaje · Transfer',
       'Salud · Expense',
       'Software · Expense',
       'Transporte · Expense',

@@ -5,6 +5,7 @@ import {
   BudgetKey,
   BudgetMonth,
   BudgetMovement,
+  BudgetProjection,
   BudgetSummary,
 } from './budget';
 
@@ -16,8 +17,14 @@ export type BudgetTarget = Pick<BudgetKey, 'categoryId' | 'currencyId'>;
  * Todo fallo llega como `BudgetError`.
  */
 export abstract class BudgetRepository {
-  /** Topes, gasto y disponible de cada categoría en el mes, con los totales por moneda. */
+  /** Límite, consumo y restante de cada categoría en el mes (pasado, actual o futuro), con los totales por moneda. */
   abstract summary(month: BudgetMonth): Observable<BudgetSummary>;
+
+  /**
+   * Proyección de `months` meses (1 a 12) desde `from` (o desde el mes en curso si es null): el consumo proyectado
+   * de cada categoría con las cuotas programadas, frente a su límite. No crea ni cambia presupuestos.
+   */
+  abstract projection(from: BudgetMonth | null, months: number): Observable<BudgetProjection>;
 
   /** Fija el tope que se repite cada mes desde `from` en adelante. */
   abstract saveRecurring(target: BudgetTarget, amount: number, from: BudgetMonth): Observable<void>;
