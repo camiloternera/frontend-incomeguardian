@@ -134,6 +134,7 @@ export function sampleMonthSummary(month: SummaryMonth, horizon: HorizonRequest 
     today: todayInDashboardZone(),
     horizon: sampleHorizon(horizon),
     currencies: [sampleCop(month), sampleUsd(month)],
+    uncategorized: 0,
   };
 }
 

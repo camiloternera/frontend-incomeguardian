@@ -1,14 +1,17 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, ElementRef, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { LucideLock, LucidePencil, LucideTrash2, LucideX } from '@lucide/angular';
-import { catchError, of } from 'rxjs';
+import { Subject, catchError, finalize, of, startWith, switchMap } from 'rxjs';
 import { GENERIC_ERROR_KEY } from '@core/http/api-error';
 import { LanguageService } from '@core/i18n/language.service';
 import { ClosedMonthBadgeComponent } from '@features/periods';
+import { SelectComponent, SelectOption } from '@shared/ui/select/select.component';
 import {
+  CategorizeTransactionUseCase,
   GetTransactionUseCase,
   ListTransactionAccountOptionsUseCase,
   ListTransactionCategoryOptionsUseCase,
@@ -18,10 +21,12 @@ import {
   Transaction,
   TransactionAccountOption,
   TransactionCategoryOption,
+  categoryAppliesTo,
   dayOf,
 } from '../../../domain/transaction';
 import { TransactionError, TransactionErrorCode } from '../../../domain/transaction-error';
 import { formatMoney } from '../../money-format';
+import { TransactionWorkspace } from '../../transaction-workspace';
 import { injectTransactionsTranslations } from '../../transactions-translations';
 import { TransactionDeleteConfirmationComponent } from '../delete-confirmation/delete-confirmation.component';
 import { transactionName } from '../../transaction-name';
@@ -72,6 +77,8 @@ export function installmentState(item: InstallmentScheduleItem, nextStatementDat
     LucidePencil,
     LucideTrash2,
     LucideX,
+    ReactiveFormsModule,
+    SelectComponent,
     ClosedMonthBadgeComponent,
     TransactionDeleteConfirmationComponent,
   ],
@@ -100,12 +107,53 @@ export class TransactionDetailComponent {
     { initialValue: [] },
   );
   private readonly translations = injectTransactionsTranslations();
+  private readonly listCategories = inject(ListTransactionCategoryOptionsUseCase);
+  private readonly categorizeTransaction = inject(CategorizeTransactionUseCase);
+  private readonly workspace = inject(TransactionWorkspace, { optional: true });
+  /** Pide de nuevo las categorías (por ejemplo, si el backend rechazó una que ya no existe). */
+  private readonly reloadCategories = new Subject<void>();
   private readonly categoryOptions = toSignal(
-    inject(ListTransactionCategoryOptionsUseCase)
-      .execute()
-      .pipe(catchError(() => of<TransactionCategoryOption[]>([]))),
+    this.reloadCategories.pipe(
+      startWith(undefined),
+      switchMap(() => this.listCategories.execute().pipe(catchError(() => of<TransactionCategoryOption[]>([])))),
+    ),
     { initialValue: [] },
   );
+
+  /** Categoría elegida en el detalle; cambiarla la guarda en el momento. */
+  protected readonly categoryControl = new FormControl<number | null>(null);
+
+  /** Mientras se guarda el cambio de categoría. */
+  protected readonly isCategorizing = signal(false);
+  /** Resultado del último cambio de categoría: guardado o el mensaje del error. */
+  protected readonly categorizeResult = signal<{ kind: 'saved' } | { kind: 'error'; message: string } | null>(null);
+
+  /**
+   * Se puede cambiar la categoría aquí en ingresos y gastos que el usuario puede modificar. Las
+   * transferencias conservan su flujo (pago de tarjeta y avance llevan su categoría de sistema).
+   */
+  protected readonly canCategorize = computed(() => {
+    const item = this.transaction();
+
+    return item !== null && item.canModify && item.type !== 'transfer';
+  });
+
+  /** «Sin categoría» y las categorías activas del tipo, más la actual aunque esté desactivada. */
+  protected readonly categoryChoices = computed<SelectOption<number | null>[]>(() => {
+    const item = this.transaction();
+
+    if (!item || this.translations() === null) {
+      return [];
+    }
+
+    const names = this.categoryNames();
+    const options = this.categoryOptions()
+      .filter((category) => categoryAppliesTo(category, item.type) && (category.isActive || category.id === item.categoryId))
+      .map((category) => ({ value: category.id as number | null, label: String(names.get(category.id) ?? category.name) }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+
+    return [{ value: null, label: this.transloco.translate('transactions.form.noCategory') }, ...options];
+  });
   /** Nombre de cada categoría; las del sistema se nombran por su código cuando el scope ya cargó. */
   private readonly categoryNames = computed(() => {
     const ready = this.translations() !== null;
@@ -187,6 +235,8 @@ export class TransactionDetailComponent {
         this.load();
       });
 
+    this.categoryControl.valueChanges.pipe(takeUntilDestroyed()).subscribe((id) => this.categorize(id));
+
     // Lleva el foco al título para que el lector de pantalla anuncie el panel recién abierto.
     afterNextRender(() => this.heading()?.nativeElement.focus());
   }
@@ -202,9 +252,11 @@ export class TransactionDetailComponent {
     this.status.set('loading');
     this.loadError.set('');
     this.askingDelete.set(false);
+    this.categorizeResult.set(null);
     this.getTransaction.execute(id).subscribe({
       next: (transaction) => {
         this.transaction.set(transaction);
+        this.categoryControl.setValue(transaction.categoryId, { emitEvent: false });
         this.status.set('ready');
       },
       error: (error: unknown) => {
@@ -219,6 +271,47 @@ export class TransactionDetailComponent {
         this.status.set('error');
       },
     });
+  }
+
+  /**
+   * Cambia solo la categoría del movimiento. El monto, las cuentas y las cuotas no se tocan, así que
+   * los saldos y el gasto del mes siguen iguales; el listado se refresca para mostrar el cambio.
+   */
+  protected categorize(categoryId: number | null): void {
+    const item = this.transaction();
+
+    if (!item || this.isCategorizing() || categoryId === item.categoryId) {
+      return;
+    }
+
+    this.isCategorizing.set(true);
+    this.categoryControl.disable({ emitEvent: false });
+    this.categorizeResult.set(null);
+    this.categorizeTransaction
+      .execute(item.id, categoryId)
+      .pipe(
+        finalize(() => {
+          this.isCategorizing.set(false);
+          this.categoryControl.enable({ emitEvent: false });
+        }),
+      )
+      .subscribe({
+        next: (updated) => {
+          this.transaction.set({ ...item, ...updated });
+          this.categoryControl.setValue(updated.categoryId, { emitEvent: false });
+          this.categorizeResult.set({ kind: 'saved' });
+          this.workspace?.refresh();
+        },
+        error: (error: unknown) => {
+          // Se vuelve a pintar la categoría que tenía y se recargan las opciones por si alguna cambió.
+          this.categoryControl.setValue(item.categoryId, { emitEvent: false });
+          this.reloadCategories.next();
+          this.categorizeResult.set({
+            kind: 'error',
+            message: error instanceof TransactionError ? error.message : this.transloco.translate(GENERIC_ERROR_KEY),
+          });
+        },
+      });
   }
 
   /** Nombre del movimiento en la confirmación: su descripción o su tipo. */

@@ -161,6 +161,85 @@ describe('TransactionDetailComponent', () => {
     expect(query(element, 'transaction-detail')?.textContent).toContain('Mercado budget');
   });
 
+  describe('categorizing (phase 03)', () => {
+    async function settle(harness: RouterTestingHarness): Promise<void> {
+      harness.detectChanges();
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+    }
+
+    function chooseCategory(element: HTMLElement, label: string, harness: RouterTestingHarness): void {
+      element.querySelector<HTMLButtonElement>('[data-testid="detail-category-select"] [data-testid="select-trigger"]')!.click();
+      harness.detectChanges();
+      [...element.querySelectorAll<HTMLElement>('[data-testid="detail-category-select"] [role="option"]')]
+        .find((option) => option.textContent?.trim() === label)!
+        .click();
+      harness.detectChanges();
+    }
+
+    beforeEach(() => {
+      fakes.transactions.transactions.push(
+        transaction(50, 'expense', 50000, { fromAccountId: 2, fromCurrency: 'COP', categoryId: null, description: 'Almuerzo' }),
+      );
+    });
+
+    it('shows an uncategorized expense as such and assigns a category without touching the amount (case 2)', async () => {
+      const { harness, element } = await open('/transactions/50');
+
+      expect(text(element, 'detail-uncategorized')).toBe('Uncategorized');
+      expect(text(element, 'detail-category-select')).toContain('No category');
+
+      chooseCategory(element, 'Mercado', harness);
+      await settle(harness);
+
+      expect(fakes.transactions.categorized).toEqual([{ id: 50, categoryId: 1 }]);
+      expect(text(element, 'detail-category-saved')).toContain('The amount and balances did not change.');
+      expect(text(element, 'detail-amount')).toContain('50,000');
+      expect(fakes.transactions.transactions.find((item) => item.id === 50)).toMatchObject({ amount: 50000, categoryId: 1 });
+      expect(query(element, 'detail-uncategorized')).toBeNull();
+    });
+
+    it('can leave a movement without a category again', async () => {
+      const { harness, element } = await open('/transactions/41');
+
+      chooseCategory(element, 'No category', harness);
+      await settle(harness);
+
+      expect(fakes.transactions.categorized).toEqual([{ id: 41, categoryId: null }]);
+      // Sin categoría las cuotas no reservan presupuesto: se explica en lugar del enlace.
+      expect(query(element, 'detail-no-budget')).not.toBeNull();
+    });
+
+    it('only offers categories of the same type', async () => {
+      const { harness, element } = await open('/transactions/50');
+
+      element.querySelector<HTMLButtonElement>('[data-testid="detail-category-select"] [data-testid="select-trigger"]')!.click();
+      harness.detectChanges();
+      const labels = [...element.querySelectorAll('[data-testid="detail-category-select"] [role="option"]')].map((option) =>
+        option.textContent!.trim(),
+      );
+
+      expect(labels).toEqual(['No category', 'Mercado', 'Transporte']);
+    });
+
+    it('restores the previous category and shows the error when the backend rejects it', async () => {
+      const { harness, element } = await open('/transactions/50');
+      fakes.transactions.failWith = new TransactionError('That category no longer exists', TransactionErrorCode.CategoryNotFound);
+
+      chooseCategory(element, 'Mercado', harness);
+      await settle(harness);
+
+      expect(text(element, 'detail-category-error')).toBe('That category no longer exists');
+      expect(text(element, 'detail-category-select')).toContain('No category');
+    });
+
+    it('does not offer to categorize transfers', async () => {
+      const { element } = await open('/transactions/3');
+
+      expect(query(element, 'detail-category')).toBeNull();
+    });
+  });
+
   it('explains when the transaction does not exist', async () => {
     const { element } = await open('/transactions/404');
 

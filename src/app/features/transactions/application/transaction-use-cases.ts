@@ -116,6 +116,26 @@ export class ListTransactionAccountOptionsUseCase {
 }
 
 @Injectable()
+export class CategorizeTransactionUseCase {
+  private readonly repository = inject(TransactionRepository);
+
+  /** Cambia solo la categoría del movimiento; `null` lo deja sin categoría. */
+  execute(id: number, categoryId: number | null): Observable<Transaction> {
+    return this.repository.categorize(id, categoryId);
+  }
+}
+
+@Injectable()
+export class CreateTransactionCategoryUseCase {
+  private readonly repository = inject(TransactionCategoryOptionsRepository);
+
+  /** Crea una categoría del tipo del movimiento sin salir del formulario. */
+  execute(type: TransactionType, name: string): Observable<TransactionCategoryOption> {
+    return this.repository.create(type, name.trim());
+  }
+}
+
+@Injectable()
 export class ListTransactionCategoryOptionsUseCase {
   private readonly repository = inject(TransactionCategoryOptionsRepository);
 

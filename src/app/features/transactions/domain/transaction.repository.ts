@@ -37,6 +37,12 @@ export abstract class TransactionRepository {
   /** Elimina un movimiento. No se puede deshacer: sale del historial, los saldos, los topes y el Resumen. */
   abstract remove(id: number): Observable<void>;
 
+  /**
+   * Cambia solo la categoría de un movimiento (`null` lo deja sin categoría). No toca su monto, sus
+   * cuentas ni sus cuotas: los saldos y el gasto del mes no cambian.
+   */
+  abstract categorize(id: number, categoryId: number | null): Observable<Transaction>;
+
   /** Calcula el plan de cuotas de una compra con tarjeta sin guardarla. */
   abstract previewInstallments(request: InstallmentPreviewRequest): Observable<InstallmentPreview>;
 }
@@ -52,6 +58,12 @@ export abstract class TransactionAccountOptionsRepository {
 /** Puerto: las categorías del usuario, filtradas por tipo de movimiento si se indica. */
 export abstract class TransactionCategoryOptionsRepository {
   abstract list(type?: TransactionType): Observable<TransactionCategoryOption[]>;
+
+  /**
+   * Crea una categoría del tipo del movimiento sin salir del formulario. Usa el mismo endpoint y las
+   * mismas reglas que el dominio de categorías (un dominio no importa de otro).
+   */
+  abstract create(type: TransactionType, name: string): Observable<TransactionCategoryOption>;
 }
 
 /** Puerto: la TRM vigente para una fecha `YYYY-MM-DD` (hoy en Colombia si se omite). */

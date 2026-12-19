@@ -5,11 +5,25 @@ import { Observable, OperatorFunction, catchError, map, pipe, throwError } from 
 import { environment } from '@env/environment';
 import { ApiResponse } from '@core/http/api-response';
 import { GENERIC_ERROR_KEY, apiErrorCode, resolveApiError } from '@core/http/api-error';
-import { Category, CategoryDraft, CategoryType, NewCategoryDraft } from '../domain/category';
+import {
+  Category,
+  CategoryDraft,
+  CategoryType,
+  DefaultCategory,
+  DefaultCategoryCatalog,
+  DefaultCategoryStatus,
+  NewCategoryDraft,
+} from '../domain/category';
 import { CategoryError, isCategoryErrorCode } from '../domain/category-error';
 import { CategoryRepository } from '../domain/category.repository';
 import { CATEGORY_ERROR_KEYS, CATEGORY_ERROR_PARAMS } from './category-error-messages';
-import { CategoryDto, CreateCategoryRequestDto, UpdateCategoryRequestDto } from './category.dto';
+import {
+  CategoryDto,
+  CreateCategoryRequestDto,
+  DefaultCategoriesDto,
+  DefaultCategoryDto,
+  UpdateCategoryRequestDto,
+} from './category.dto';
 
 /** Identificador que usa el backend (`transactionTypeId`) para cada tipo de categoría. */
 const TYPE_IDS: Record<CategoryType, number> = { income: 1, expense: 2, transfer: 3 };
@@ -36,9 +50,31 @@ function toCategory(dto: CategoryDto): Category {
     isActive: dto.isActive,
     hasTransactions: dto.hasTransactions ?? false,
     code: dto.code ?? null,
+    defaultKey: dto.defaultKey ?? null,
     createdAt: dto.createdAt,
     updatedAt: dto.updatedAt,
   };
+}
+
+const DEFAULT_STATUSES: Record<string, DefaultCategoryStatus> = {
+  present: 'present',
+  missing: 'missing',
+  name_taken: 'nameTaken',
+};
+
+function toDefaultCategory(dto: DefaultCategoryDto): DefaultCategory {
+  const type = TYPES_BY_ID.get(dto.transactionTypeId);
+  const status = DEFAULT_STATUSES[dto.status];
+
+  if (type === undefined || status === undefined) {
+    throw new InvalidResponseError(`${dto.transactionTypeId}/${dto.status}`);
+  }
+
+  return { key: dto.key, type, name: dto.name, status, isSystem: dto.isSystem, categoryName: dto.categoryName ?? null };
+}
+
+function toDefaultCatalog(dto: DefaultCategoriesDto): DefaultCategoryCatalog {
+  return { version: dto.version, missing: dto.missing, added: dto.added, items: dto.items.map(toDefaultCategory) };
 }
 
 function toCreateRequest(draft: NewCategoryDraft): CreateCategoryRequestDto {
@@ -90,6 +126,18 @@ export class CategoryHttpRepository extends CategoryRepository {
     return this.http
       .patch<ApiResponse<CategoryDto>>(`${this.baseUrl}/${id}/activate`, null)
       .pipe(this.unwrap(toCategory));
+  }
+
+  defaults(): Observable<DefaultCategoryCatalog> {
+    return this.http
+      .get<ApiResponse<DefaultCategoriesDto>>(`${this.baseUrl}/defaults`)
+      .pipe(this.unwrap(toDefaultCatalog));
+  }
+
+  addDefaults(): Observable<DefaultCategoryCatalog> {
+    return this.http
+      .post<ApiResponse<DefaultCategoriesDto>>(`${this.baseUrl}/defaults`, null)
+      .pipe(this.unwrap(toDefaultCatalog));
   }
 
   /**

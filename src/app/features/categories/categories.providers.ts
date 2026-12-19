@@ -1,9 +1,11 @@
 import { Provider } from '@angular/core';
 import {
   ActivateCategoryUseCase,
+  AddDefaultCategoriesUseCase,
   CreateCategoryUseCase,
   DeactivateCategoryUseCase,
   GetCategoryUseCase,
+  GetDefaultCategoriesUseCase,
   ListCategoriesUseCase,
   UpdateCategoryUseCase,
 } from './application/category-use-cases';
@@ -23,5 +25,7 @@ export function provideCategories(): Provider[] {
     UpdateCategoryUseCase,
     DeactivateCategoryUseCase,
     ActivateCategoryUseCase,
+    GetDefaultCategoriesUseCase,
+    AddDefaultCategoriesUseCase,
   ];
 }

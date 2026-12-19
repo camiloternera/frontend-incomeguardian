@@ -6,8 +6,10 @@ import { CategoryError, CategoryErrorCode } from '../domain/category-error';
 
 /** Acción completada que la vista confirma al usuario. */
 export interface CategoryNotice {
-  kind: 'created' | 'updated' | 'deactivated' | 'activated';
+  kind: 'created' | 'updated' | 'deactivated' | 'activated' | 'defaultsAdded';
   name: string;
+  /** Con `defaultsAdded`, cuántas categorías predeterminadas se agregaron. */
+  count?: number;
 }
 
 /**

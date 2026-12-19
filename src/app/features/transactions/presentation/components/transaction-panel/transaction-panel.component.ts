@@ -2,6 +2,7 @@ import { DatePipe, formatDate } from '@angular/common';
 import {
   Component,
   ElementRef,
+  Injector,
   afterNextRender,
   computed,
   effect,
@@ -43,6 +44,7 @@ import { EarlyDateNoteComponent, LockedDateNoteComponent, ReopenPeriodButtonComp
 import { DatePickerComponent } from '@shared/ui/date-picker/date-picker.component';
 import { SelectComponent, SelectOption } from '@shared/ui/select/select.component';
 import {
+  CreateTransactionCategoryUseCase,
   CreateTransactionUseCase,
   GetExchangeRateUseCase,
   GetTransactionUseCase,
@@ -64,6 +66,7 @@ import {
   TransactionMonth,
   TRANSACTION_AMOUNT_MAX_DECIMALS,
   TRANSACTION_AMOUNT_MAX_INTEGER_DIGITS,
+  TRANSACTION_CATEGORY_NAME_MAX_LENGTH,
   TRANSACTION_DESCRIPTION_MAX_LENGTH,
   TRANSACTION_TIME_ZONE,
   TransactionAccountOption,
@@ -92,6 +95,7 @@ import {
   CATEGORY_ERROR_CODES,
   DESCRIPTION_ERROR_CODES,
   INSTALLMENT_ERROR_CODES,
+  NEW_CATEGORY_ERROR_CODES,
   RATE_ERROR_CODES,
   TransactionError,
   TransactionErrorCode,
@@ -187,6 +191,8 @@ export class TransactionPanelComponent {
   private readonly getExchangeRate = inject(GetExchangeRateUseCase);
   private readonly listAccounts = inject(ListTransactionAccountOptionsUseCase);
   private readonly listCategories = inject(ListTransactionCategoryOptionsUseCase);
+  private readonly createCategory = inject(CreateTransactionCategoryUseCase);
+  private readonly injector = inject(Injector);
   private readonly previewInstallments = inject(PreviewInstallmentsUseCase);
   private readonly route = inject(ActivatedRoute);
   private readonly workspace = inject(TransactionWorkspace);
@@ -197,6 +203,7 @@ export class TransactionPanelComponent {
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
   private readonly lockedNote = viewChild(LockedDateNoteComponent);
   private readonly earlyNote = viewChild(EarlyDateNoteComponent);
+  private readonly newCategoryInput = viewChild<ElementRef<HTMLInputElement>>('newCategoryInput');
 
   protected readonly listUrl = LIST_URL;
   protected readonly typeOrder = TYPE_ORDER;
@@ -262,8 +269,11 @@ export class TransactionPanelComponent {
   protected readonly form = this.formBuilder.group({
     amount: ['', amountValidator],
     description: ['', Validators.maxLength(TRANSACTION_DESCRIPTION_MAX_LENGTH)],
-    /** Todo movimiento lleva categoría de su mismo tipo. */
-    categoryId: this.formBuilder.control<number | null>(null, Validators.required),
+    /**
+     * Categoría opcional de su mismo tipo (fase 03): `null` guarda el movimiento sin categoría. El
+     * pago de tarjeta y el avance reciben su categoría de sistema aunque llegue vacía.
+     */
+    categoryId: this.formBuilder.control<number | null>(null),
     /** Cuenta de un ingreso (a la que entra) o de un gasto (de la que sale). */
     accountId: this.formBuilder.control<number | null>(null),
     fromAccountId: this.formBuilder.control<number | null>(null),
@@ -358,24 +368,55 @@ export class TransactionPanelComponent {
     );
   });
 
-  /** No hay categorías activas del tipo: no se puede guardar hasta crear una. */
-  protected readonly missingCategories = computed(
-    () => this.categoriesStatus() === 'ready' && this.routeCategories().length === 0,
-  );
+  /**
+   * La ruta exige una categoría de sistema que el usuario todavía no tiene (su primer pago de tarjeta
+   * o su primer avance): el backend la crea y la asigna al guardar, así que no se ofrece selector.
+   */
+  protected readonly autoSystemCategory = computed(() => {
+    const required = this.requiredCategoryCode();
 
-  /** Opciones del selector de categoría: las activas del tipo (y la original al editar), sin opción vacía. */
-  protected readonly categoryOptions = computed<SelectOption<number>[]>(() => {
+    return required && this.categoriesStatus() === 'ready' && this.routeCategories().length === 0 ? required : null;
+  });
+
+  /** Si se puede dejar sin categoría y crear una nueva: en todo movimiento salvo el pago de tarjeta y el avance. */
+  protected readonly categoryIsFree = computed(() => this.requiredCategoryCode() === null);
+
+  /**
+   * Opciones del selector de categoría: «Sin categoría» (salvo cuando la ruta exige una de sistema)
+   * y las activas del tipo (y la original al editar).
+   */
+  protected readonly categoryOptions = computed<SelectOption<number | null>[]>(() => {
     // Las categorías de sistema se nombran por su código, en el idioma activo, cuando el scope ya cargó.
     const ready = this.translations() !== null;
-
-    return this.routeCategories().map((category) => {
+    const options: SelectOption<number | null>[] = this.routeCategories().map((category) => {
       const name = category.code && ready
         ? this.transloco.translate(`transactions.systemCategories.${category.code}`)
         : category.name;
 
       return { value: category.id, label: category.isActive ? name : this.inactiveLabel(name) };
     });
+
+    if (!this.categoryIsFree()) {
+      return options;
+    }
+
+    const none = ready ? this.transloco.translate('transactions.form.noCategory') : '';
+
+    return [{ value: null, label: none }, ...options];
   });
+
+  /** Formulario breve para crear una categoría sin salir del movimiento; abierto o no. */
+  protected readonly creatingCategory = signal(false);
+  protected readonly isCreatingCategory = signal(false);
+  /** Error al crear la categoría: un código conocido o un texto ya traducido. */
+  protected readonly newCategoryError = signal<FieldMessage | string | null>(null);
+  protected readonly newCategoryNameMax = TRANSACTION_CATEGORY_NAME_MAX_LENGTH;
+  /** Nombre de la categoría nueva; va fuera del formulario del movimiento para no afectar su validez. */
+  protected readonly newCategoryName = this.formBuilder.control('', [
+    Validators.maxLength(TRANSACTION_CATEGORY_NAME_MAX_LENGTH),
+  ]);
+  private readonly newCategoryValue = toSignal(this.newCategoryName.valueChanges, { initialValue: '' });
+  protected readonly newCategoryLength = computed(() => this.newCategoryValue().length);
 
   /** Mensaje del fallo de la TRM, si lo hay. */
   protected readonly rateMessage = computed(() => {
@@ -597,7 +638,7 @@ export class TransactionPanelComponent {
   protected readonly categoryName = computed(() => {
     const id = this.formValue().categoryId;
 
-    return this.categoryOptions().find((option) => option.value === id)?.label ?? null;
+    return id == null ? null : (this.categoryOptions().find((option) => option.value === id)?.label ?? null);
   });
 
   /**
@@ -763,6 +804,7 @@ export class TransactionPanelComponent {
     controls.amount.valueChanges.subscribe(() => this.amountServerError.set(null));
     controls.description.valueChanges.subscribe(() => this.descriptionServerError.set(null));
     controls.categoryId.valueChanges.subscribe(() => this.categoryServerError.set(null));
+    this.newCategoryName.valueChanges.subscribe(() => this.newCategoryError.set(null));
     controls.accountId.valueChanges.subscribe(() => this.accountServerError.set(null));
     controls.toAccountId.valueChanges.subscribe(() => this.accountServerError.set(null));
     controls.fromAccountId.valueChanges.subscribe((fromId) => {
@@ -947,20 +989,96 @@ export class TransactionPanelComponent {
     return code ? this.codeMessage(code) : null;
   }
 
+  /** La categoría es opcional: solo se muestran los rechazos del backend (tipo o regla de sistema). */
   protected categoryError(): FieldMessage | null {
     const code = this.categoryServerError();
 
-    if (code) {
-      return this.codeMessage(code);
+    return code ? this.codeMessage(code) : null;
+  }
+
+  /** Abre el formulario breve de nueva categoría y lleva el foco a su nombre. */
+  protected startCategoryCreation(): void {
+    this.newCategoryName.reset('');
+    this.newCategoryError.set(null);
+    this.creatingCategory.set(true);
+    afterNextRender(() => this.newCategoryInput()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  protected cancelCategoryCreation(): void {
+    this.creatingCategory.set(false);
+    this.newCategoryError.set(null);
+    afterNextRender(() => document.getElementById('transaction-category')?.focus(), { injector: this.injector });
+  }
+
+  protected newCategoryMessage(): FieldMessage | string | null {
+    const error = this.newCategoryError();
+
+    if (error) {
+      return error;
     }
 
-    if (!this.showsError(this.form.controls.categoryId)) {
-      return null;
+    return this.newCategoryName.touched && this.newCategoryName.hasError('maxlength')
+      ? this.codeMessage(TransactionErrorCode.CategoryNameMaxLength)
+      : null;
+  }
+
+  protected isFieldMessage(message: FieldMessage | string): message is FieldMessage {
+    return typeof message !== 'string';
+  }
+
+  /**
+   * Crea la categoría con el tipo del movimiento y la deja elegida. El resto del formulario no se
+   * toca: el monto, las cuentas, la fecha y la descripción siguen como estaban.
+   */
+  protected submitNewCategory(event?: Event): void {
+    // Intro en el nombre no debe enviar el movimiento.
+    event?.preventDefault();
+    this.newCategoryName.markAsTouched();
+    const name = this.newCategoryName.value.trim();
+
+    if (this.isCreatingCategory()) {
+      return;
     }
 
-    return this.missingCategories()
-      ? { key: `transactions.form.noCategoriesRequired.${this.type()}` }
-      : { key: `transactions.form.categoryRequired.${this.type()}` };
+    if (!name) {
+      this.newCategoryError.set(this.codeMessage(TransactionErrorCode.CategoryNameRequired));
+      return;
+    }
+
+    if (this.newCategoryName.invalid) {
+      return;
+    }
+
+    const type = this.type();
+    this.isCreatingCategory.set(true);
+    this.createCategory
+      .execute(type, name)
+      .pipe(finalize(() => this.isCreatingCategory.set(false)))
+      .subscribe({
+        next: (category) => {
+          // Si mientras tanto cambió el tipo, la categoría queda creada pero no aplica a este movimiento.
+          if (this.type() !== type) {
+            return;
+          }
+
+          this.categories.update((current) =>
+            [...current.filter((item) => item.id !== category.id), category].sort((a, b) =>
+              a.name.localeCompare(b.name),
+            ),
+          );
+          this.form.controls.categoryId.setValue(category.id);
+          this.creatingCategory.set(false);
+          afterNextRender(() => document.getElementById('transaction-category')?.focus(), {
+            injector: this.injector,
+          });
+        },
+        error: (error: unknown) => {
+          const code = error instanceof TransactionError ? error.code : null;
+          this.newCategoryError.set(
+            code && NEW_CATEGORY_ERROR_CODES.includes(code) ? this.codeMessage(code) : this.messageOf(error),
+          );
+        },
+      });
   }
 
   protected installmentsError(): FieldMessage | null {
@@ -1307,6 +1425,7 @@ export class TransactionPanelComponent {
     this.advanceFeeServerError.set(null);
     this.closedInstallmentMonth.set(null);
     controls.categoryId.setValue(null);
+    this.creatingCategory.set(false);
 
     if (previous !== 'transfer' && type === 'transfer' && controls.fromAccountId.value === null) {
       controls.fromAccountId.setValue(controls.accountId.value);
@@ -1465,7 +1584,10 @@ export class TransactionPanelComponent {
   }
 
   private codeMessage(code: TransactionErrorCode): FieldMessage {
-    return { key: `transactions.errors.${code}`, params: { descriptionMax: TRANSACTION_DESCRIPTION_MAX_LENGTH } };
+    return {
+      key: `transactions.errors.${code}`,
+      params: { descriptionMax: TRANSACTION_DESCRIPTION_MAX_LENGTH, categoryNameMax: TRANSACTION_CATEGORY_NAME_MAX_LENGTH },
+    };
   }
 
   private showsError(control: { touched: boolean; valid: boolean }): boolean {

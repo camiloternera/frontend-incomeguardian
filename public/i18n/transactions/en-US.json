@@ -53,7 +53,8 @@
     "advanceFee": "Fee {{amount}}",
     "feeOf": "Advance fee",
     "managedByParent": "This fee is part of a cash advance: change or delete it from the advance.",
-    "openAdvance": "Open advance"
+    "openAdvance": "Open advance",
+    "uncategorized": "Uncategorized"
   },
   "form": {
     "title": {
@@ -100,33 +101,13 @@
     "toRequired": "Pick the destination account.",
     "categoryLabel": "Category",
     "categoryPlaceholder": "Pick a category",
-    "categoryHelp": "This is how you will know where your money goes each month.",
-    "categoryRequired": {
-      "income": "Pick a category to save the income.",
-      "expense": "Pick a category to save the expense.",
-      "transfer": "Pick a category to save the transfer."
-    },
-    "noCategories": {
-      "income": "You have no income categories yet. Create one to save this transaction.",
-      "expense": "You have no expense categories yet. Create one to save this transaction.",
-      "transfer": "You have no transfer categories yet. Create one to save this transaction."
-    },
-    "noCategoriesRequired": {
-      "income": "Create an income category first.",
-      "expense": "Create an expense category first.",
-      "transfer": "Create a transfer category first."
-    },
+    "categoryHelp": "Optional. If you leave it empty, the transaction still counts toward your balances and shows up under “Uncategorized” so you can sort it later.",
     "createCategory": {
       "income": "Create an income category",
       "expense": "Create an expense category",
       "transfer": "Create a transfer category"
     },
-    "createCategoryButton": {
-      "income": "Create income category",
-      "expense": "Create expense category",
-      "transfer": "Create transfer category"
-    },
-    "optional": "(optional)",
+    "optional": " (optional)",
     "categoriesLoading": "Loading categories…",
     "categoriesError": "We could not load the categories.",
     "descriptionLabel": "Description",
@@ -226,6 +207,22 @@
       "availableAfter": "After this advance",
       "submit": "Save advance",
       "submitInstallments": "Save advance in {{count}} installments"
+    },
+    "noCategory": "No category",
+    "systemCategoryHelp": "This transaction uses a system category that is assigned automatically.",
+    "autoCategory": "“{{name}}” will be assigned automatically when you save.",
+    "newCategory": {
+      "open": "New category",
+      "label": {
+        "income": "Name of the new income category",
+        "expense": "Name of the new expense category",
+        "transfer": "Name of the new transfer category"
+      },
+      "placeholder": "For example: Pets",
+      "save": "Create and select",
+      "saving": "Creating…",
+      "cancel": "Cancel",
+      "help": "What you already entered in the transaction is kept."
     }
   },
   "errors": {
@@ -256,7 +253,10 @@
     "TRANSACTION_INTEREST_RATE_OUT_OF_RANGE": "The rate must be between 0 and 200% EA.",
     "TRANSACTION_ADVANCE_FEE_NOT_ALLOWED": "A fee only applies to cash advances: from a credit card to a regular account.",
     "TRANSACTION_ADVANCE_FEE_INVALID": "The fee must be greater than zero with up to 2 decimals.",
-    "TRANSACTION_MANAGED_BY_PARENT": "This fee belongs to a cash advance: change or delete it from the advance."
+    "TRANSACTION_MANAGED_BY_PARENT": "This fee belongs to a cash advance: change or delete it from the advance.",
+    "CATEGORY_NAME_REQUIRED": "Enter the category name.",
+    "CATEGORY_NAME_MAX_LENGTH": "The name can be up to {{categoryNameMax}} characters.",
+    "CATEGORY_NAME_ALREADY_EXISTS": "You already have a category with that name. Look for it in the list."
   },
   "systemCategories": {
     "CARD_PAYMENT": "Card payment",
@@ -292,7 +292,14 @@
     "viewBudget": "View budget",
     "afterCutAdvance": "The advance was after its month's statement closed, so the first installment fell in {{month}}.",
     "advanceBudgetTitle": "The advance in your budget",
-    "advanceBudgetBody": "The advance itself is not spending. Each installment's interest and the fee are: they count in Bank fees, in their statement month."
+    "advanceBudgetBody": "The advance itself is not spending. Each installment's interest and the fee are: they count in Bank fees, in their statement month.",
+    "category": {
+      "label": "Category",
+      "help": "Changing it does not modify the amount, balances or installments.",
+      "saving": "Saving category…",
+      "saved": "Category updated. The amount and balances did not change."
+    },
+    "uncategorizedBudget": "Without a category, the installments do not reserve budget. Choose a category to reserve it."
   },
   "delete": {
     "question": "Delete “{{name}}”?",
@@ -317,6 +324,7 @@
     "empty": {
       "title": "No transactions match the filters",
       "body": "Try another description, category, account or date range."
-    }
+    },
+    "uncategorized": "Uncategorized"
   }
 }

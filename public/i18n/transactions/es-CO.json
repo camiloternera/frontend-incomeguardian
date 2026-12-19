@@ -53,7 +53,8 @@
     "advanceFee": "Comisión {{amount}}",
     "feeOf": "Comisión del avance",
     "managedByParent": "Esta comisión es parte de un avance: se cambia o se elimina desde él.",
-    "openAdvance": "Abrir avance"
+    "openAdvance": "Abrir avance",
+    "uncategorized": "Sin categorizar"
   },
   "form": {
     "title": {
@@ -100,33 +101,13 @@
     "toRequired": "Elige la cuenta de destino.",
     "categoryLabel": "Categoría",
     "categoryPlaceholder": "Elige una categoría",
-    "categoryHelp": "Así sabrás en qué se va tu dinero cada mes.",
-    "categoryRequired": {
-      "income": "Elige una categoría para guardar el ingreso.",
-      "expense": "Elige una categoría para guardar el gasto.",
-      "transfer": "Elige una categoría para guardar la transferencia."
-    },
-    "noCategories": {
-      "income": "Todavía no tienes categorías de ingreso. Crea una para poder guardar este movimiento.",
-      "expense": "Todavía no tienes categorías de gasto. Crea una para poder guardar este movimiento.",
-      "transfer": "Todavía no tienes categorías de transferencia. Crea una para poder guardar este movimiento."
-    },
-    "noCategoriesRequired": {
-      "income": "Primero crea una categoría de ingreso.",
-      "expense": "Primero crea una categoría de gasto.",
-      "transfer": "Primero crea una categoría de transferencia."
-    },
+    "categoryHelp": "Opcional. Si la dejas vacía, el movimiento cuenta igual en tus saldos y aparece en «Sin categorizar» para que lo ordenes después.",
     "createCategory": {
       "income": "Crear una categoría de ingreso",
       "expense": "Crear una categoría de gasto",
       "transfer": "Crear una categoría de transferencia"
     },
-    "createCategoryButton": {
-      "income": "Crear categoría de ingreso",
-      "expense": "Crear categoría de gasto",
-      "transfer": "Crear categoría de transferencia"
-    },
-    "optional": "(opcional)",
+    "optional": " (opcional)",
     "categoriesLoading": "Cargando categorías…",
     "categoriesError": "No pudimos cargar las categorías.",
     "descriptionLabel": "Descripción",
@@ -226,6 +207,22 @@
       "availableAfter": "Después de este avance",
       "submit": "Guardar avance",
       "submitInstallments": "Guardar avance a {{count}} cuotas"
+    },
+    "noCategory": "Sin categoría",
+    "systemCategoryHelp": "Este movimiento usa una categoría del sistema que se asigna sola.",
+    "autoCategory": "Se asignará «{{name}}» automáticamente al guardar.",
+    "newCategory": {
+      "open": "Nueva categoría",
+      "label": {
+        "income": "Nombre de la nueva categoría de ingreso",
+        "expense": "Nombre de la nueva categoría de gasto",
+        "transfer": "Nombre de la nueva categoría de transferencia"
+      },
+      "placeholder": "Por ejemplo: Mascotas",
+      "save": "Crear y elegir",
+      "saving": "Creando…",
+      "cancel": "Cancelar",
+      "help": "Lo que ya escribiste en el movimiento se conserva."
     }
   },
   "errors": {
@@ -256,7 +253,10 @@
     "TRANSACTION_INTEREST_RATE_OUT_OF_RANGE": "La tasa debe estar entre 0 y 200 % EA.",
     "TRANSACTION_ADVANCE_FEE_NOT_ALLOWED": "La comisión solo aplica a avances: de una tarjeta de crédito a una cuenta normal.",
     "TRANSACTION_ADVANCE_FEE_INVALID": "La comisión debe ser mayor que cero y tener hasta 2 decimales.",
-    "TRANSACTION_MANAGED_BY_PARENT": "Esta comisión pertenece a un avance: cámbiala o elimínala desde el avance."
+    "TRANSACTION_MANAGED_BY_PARENT": "Esta comisión pertenece a un avance: cámbiala o elimínala desde el avance.",
+    "CATEGORY_NAME_REQUIRED": "Escribe el nombre de la categoría.",
+    "CATEGORY_NAME_MAX_LENGTH": "El nombre puede tener hasta {{categoryNameMax}} caracteres.",
+    "CATEGORY_NAME_ALREADY_EXISTS": "Ya tienes una categoría con ese nombre. Búscala en la lista."
   },
   "systemCategories": {
     "CARD_PAYMENT": "Pago de tarjeta",
@@ -292,7 +292,14 @@
     "viewBudget": "Ver presupuesto",
     "afterCutAdvance": "El avance fue después del corte de su mes, así que la primera cuota cayó en {{month}}.",
     "advanceBudgetTitle": "El avance en el presupuesto",
-    "advanceBudgetBody": "El avance no cuenta como gasto. Los intereses de cada cuota y la comisión sí: cuentan en Comisiones bancarias, en el mes de su corte."
+    "advanceBudgetBody": "El avance no cuenta como gasto. Los intereses de cada cuota y la comisión sí: cuentan en Comisiones bancarias, en el mes de su corte.",
+    "category": {
+      "label": "Categoría",
+      "help": "Cambiarla no modifica el monto, los saldos ni las cuotas.",
+      "saving": "Guardando categoría…",
+      "saved": "Categoría actualizada. El monto y los saldos no cambiaron."
+    },
+    "uncategorizedBudget": "Sin categoría, las cuotas no reservan presupuesto. Elige una categoría para reservarlo."
   },
   "delete": {
     "question": "¿Eliminar «{{name}}»?",
@@ -317,6 +324,7 @@
     "empty": {
       "title": "Ningún movimiento coincide con los filtros",
       "body": "Prueba con otra descripción, categoría, cuenta o rango de fechas."
-    }
+    },
+    "uncategorized": "Sin categorizar"
   }
 }

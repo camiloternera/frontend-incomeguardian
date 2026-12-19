@@ -89,7 +89,9 @@
       "more": "{{count}} more categories: scroll to see them",
       "moreOne": "1 more category: scroll to see it",
       "scrollLabel": "Spending by category, {{count}} categories",
-      "uncategorized": "Uncategorized"
+      "uncategorized": "Uncategorized",
+      "uncategorizedOne": "1 uncategorized transaction",
+      "uncategorizedCount": "{{count}} uncategorized transactions"
     },
     "recent": {
       "title": "Recent transactions",
@@ -197,13 +199,14 @@
       "title": "Monthly spending",
       "direct": "Debit and cash",
       "installmentPrincipal": "Installment principal",
-      "interest": "Interest",
+      "interest": "Calculated interest",
       "fees": "Fees",
       "taxes": "Taxes",
       "total": "Total",
       "estimated": "Estimated interest, not included: {{amount}}",
       "seeDetail": "See transactions and installments",
-      "showComponent": "See {{name}}"
+      "showComponent": "See {{name}}",
+      "calculatedNote": "Interest is calculated by the app using the rate you entered for each purchase. Your bank statement confirms the actual amount."
     },
     "obligations": {
       "title": "Obligations in the period",
@@ -226,7 +229,9 @@
       "countsOn": "Counts on {{date}}",
       "estimated": "Estimated",
       "estimatedNote": "Estimated interest doesn't add to the total until the bank closes the statement.",
-      "filterLabel": "Component"
+      "filterLabel": "Component",
+      "calculated": "Calculated",
+      "calculatedNote": "Interest marked “Calculated” already adds to spending, but it is the app’s calculation with the rate you entered, not the statement amount."
     }
   },
   "errors": {

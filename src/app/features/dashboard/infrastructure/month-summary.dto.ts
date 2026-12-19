@@ -95,6 +95,8 @@ export interface MonthSummaryDto {
   today?: string | null;
   horizon?: HorizonDto | null;
   currencies?: CurrencyMonthDto[] | null;
+  /** Ingresos y gastos del mes sin categoría; ausente en backends anteriores a la fase 03. */
+  uncategorized?: number | null;
 }
 
 export interface MonthlyExpenseItemDto {

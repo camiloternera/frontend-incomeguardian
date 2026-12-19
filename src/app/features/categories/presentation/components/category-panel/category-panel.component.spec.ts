@@ -7,7 +7,7 @@ import { Category } from '../../../domain/category';
 import { CategoryError, CategoryErrorCode } from '../../../domain/category-error';
 import { FakeCategoryRepository, fakeCategoriesRoutes } from '../../category-repository.fake';
 
-const SYSTEM_CATEGORY: Category = { id: 30, name: 'Pago tarjeta', description: 'Pagos de tus tarjetas', type: 'transfer', isActive: true, hasTransactions: false, code: 'CARD_PAYMENT', createdAt: '2026-10-01T00:00:00Z', updatedAt: null };
+const SYSTEM_CATEGORY: Category = { id: 30, name: 'Pago tarjeta', description: 'Pagos de tus tarjetas', type: 'transfer', isActive: true, hasTransactions: false, code: 'CARD_PAYMENT', defaultKey: null, createdAt: '2026-10-01T00:00:00Z', updatedAt: null };
 
 describe('CategoryPanelComponent', () => {
   let fake: FakeCategoryRepository;
@@ -44,16 +44,27 @@ describe('CategoryPanelComponent', () => {
     element.querySelector('form')!.dispatchEvent(new Event('submit'));
   }
 
-  it('validates both fields locally with the backend copy', async () => {
+  it('validates the name locally with the backend copy and leaves the description optional', async () => {
     const { harness, element } = await open('/categories/new');
 
-    type(element, 'category-name', 'x'.repeat(21));
+    type(element, 'category-name', 'x'.repeat(31));
     submit(element);
     harness.detectChanges();
 
-    expect(element.querySelector('[data-testid="name-error"]')?.textContent).toContain('The name can be up to 20 characters.');
-    expect(element.querySelector('[data-testid="description-error"]')?.textContent).toContain('Enter a description');
+    expect(element.querySelector('[data-testid="name-error"]')?.textContent).toContain('The name can be up to 30 characters.');
+    // Fase 03: la descripción es opcional.
+    expect(element.querySelector('[data-testid="description-error"]')).toBeNull();
     expect(fake.lastDraft).toBeNull();
+  });
+
+  it('creates a category without a description and accepts a 30-character name', async () => {
+    const { harness, element } = await open('/categories/new');
+
+    type(element, 'category-name', 'Rendimientos financieros');
+    submit(element);
+    await harness.fixture.whenStable();
+
+    expect(fake.lastDraft).toEqual({ name: 'Rendimientos financieros', description: '', type: 'expense' });
   });
 
   it('creates a trimmed category and closes', async () => {
@@ -154,7 +165,7 @@ describe('CategoryPanelComponent', () => {
   });
 
   it('switches to another category without closing', async () => {
-    fake.categories.push({ id: 10, name: 'Coworking', description: 'Escritorio', type: 'expense', isActive: true, hasTransactions: false, code: null, createdAt: '2026-10-02T00:00:00Z', updatedAt: null });
+    fake.categories.push({ id: 10, name: 'Coworking', description: 'Escritorio', type: 'expense', isActive: true, hasTransactions: false, code: null, defaultKey: null, createdAt: '2026-10-02T00:00:00Z', updatedAt: null });
     const { harness, element } = await open('/categories/9/edit');
 
     await harness.navigateByUrl('/categories/10/edit');

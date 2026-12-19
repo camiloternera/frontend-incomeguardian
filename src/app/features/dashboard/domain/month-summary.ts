@@ -135,6 +135,11 @@ export interface MonthSummary {
   today: string | null;
   horizon: SummaryHorizon | null;
   currencies: CurrencyMonth[];
+  /**
+   * Ingresos y gastos del mes sin categoría. Cuentan igual en todas las cifras; solo se agrupan
+   * como «Sin categorizar» para que la persona los ordene.
+   */
+  uncategorized: number;
 }
 
 /** Componente del gasto mensual al que pertenece un ítem del detalle. */

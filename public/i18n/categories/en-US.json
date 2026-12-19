@@ -26,7 +26,8 @@
       "updated": "You saved the changes to “{{name}}”.",
       "deactivated": "You deactivated the “{{name}}” category.",
       "activated": "You reactivated the “{{name}}” category.",
-      "dismiss": "Dismiss"
+      "dismiss": "Dismiss",
+      "defaultsAdded": "You added {{count}} default categories."
     },
     "editing": "Editing",
     "viewing": "Viewing",
@@ -77,7 +78,7 @@
     "close": "Close panel",
     "nameHint": "Short and unique: it shows up in lists and reports.",
     "nameLocked": "This category already has transactions, so its name cannot change.",
-    "descriptionHint": "To remember which transactions belong here.",
+    "descriptionHint": "Optional. To remember which transactions belong here.",
     "typeLabel": "Transaction type",
     "typeHint": "You can only use it on transactions of this type; it cannot be changed later.",
     "typeLocked": "The type cannot be changed.",
@@ -108,5 +109,27 @@
     "CARD_PAYMENT": "Card payment",
     "BANK_FEES": "Bank fees",
     "CARD_ADVANCE": "Card advance"
+  },
+  "defaults": {
+    "open": "Add default categories",
+    "title": "Default categories",
+    "body": "Add the suggested categories you are missing. Yours are not deleted or renamed, and your transactions keep their category.",
+    "loading": "Checking your categories…",
+    "summary": "You are missing {{missing}} of {{total}} default categories.",
+    "complete": "You already have all the default categories.",
+    "add": "Add {{count}} categories",
+    "adding": "Adding…",
+    "safe": "You can repeat it anytime: it never creates duplicates.",
+    "close": "Close default categories",
+    "types": {
+      "expense": "Expenses",
+      "income": "Income",
+      "transfer": "Transfers"
+    },
+    "status": {
+      "missing": "(will be added)",
+      "present": "(you already have it)",
+      "nameTaken": "“{{name}}” will not be added: you already use that name in a category of another type."
+    }
   }
 }

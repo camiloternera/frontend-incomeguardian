@@ -207,6 +207,51 @@ describe('TransactionListPageComponent', () => {
     expect(fakes.transactions.lastQuery).toEqual({ page: 2, pageSize: 5, ...monthRange(CURRENT) });
   });
 
+  describe('uncategorized movements (phase 03)', () => {
+    beforeEach(() => {
+      fakes.transactions.transactions.push(
+        transaction(60, 'expense', 50000, {
+          date: `${TODAY}T18:00:00Z`,
+          fromAccountId: 2,
+          fromCurrency: 'COP',
+          categoryId: null,
+          description: 'Almuerzo',
+        }),
+      );
+    });
+
+    it('names an income or expense without category as «Uncategorized»', async () => {
+      const { element } = await open();
+
+      expect(query(element, 'transaction-60')?.querySelector('[data-testid="row-meta"]')?.textContent).toContain(
+        'Uncategorized',
+      );
+    });
+
+    it('filters the uncategorized ones from the URL without sending a category id', async () => {
+      const { element } = await open('/transactions?category=uncategorized');
+
+      expect(fakes.transactions.lastQuery).toMatchObject({ categoryId: 0 });
+      expect(texts(element, 'row-description')).toEqual(['Almuerzo']);
+    });
+
+    it('offers «Uncategorized» first in the category filter and writes it in the URL', async () => {
+      const { harness, element } = await open();
+      const filter = '[data-testid="transaction-filter-category"]';
+
+      element.querySelector<HTMLButtonElement>(`${filter} [data-testid="select-trigger"]`)!.click();
+      harness.detectChanges();
+      const options = [...element.querySelectorAll<HTMLElement>(`${filter} [role="option"]`)];
+      expect(options.map((option) => option.textContent!.trim()).slice(0, 2)).toEqual(['All categories', 'Uncategorized']);
+
+      options[1].click();
+      await settle(harness);
+
+      expect(TestBed.inject(Router).url).toContain('category=uncategorized');
+      expect(fakes.transactions.lastQuery).toMatchObject({ categoryId: 0 });
+    });
+  });
+
   it('offers a retry when the list fails to load', async () => {
     fakes.transactions.failWith = new TransactionError('The service is down.');
     const { harness, element } = await open();

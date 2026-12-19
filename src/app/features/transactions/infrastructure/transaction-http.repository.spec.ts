@@ -99,6 +99,35 @@ describe('TransactionHttpRepository', () => {
     request.flush(ok({ items: [], page: 1, pageSize: 5, totalItems: 0 }));
   });
 
+  it('asks for the uncategorized incomes and expenses with its own param, not a category id', () => {
+    repository.list({ page: 1, pageSize: 5, categoryId: 0 }).subscribe();
+
+    const request = http.expectOne((req) => req.url === URL);
+    expect(request.request.params.get('uncategorized')).toBe('true');
+    expect(request.request.params.has('categoryId')).toBe(false);
+    request.flush(ok({ items: [], page: 1, pageSize: 5, totalItems: 0 }));
+  });
+
+  it('changes only the category with a PATCH and maps the movement back', () => {
+    let result: { categoryId: number | null; amount: number } | undefined;
+    repository.categorize(9, 7).subscribe((value) => (result = value));
+
+    const request = http.expectOne(`${URL}/9/category`);
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.body).toEqual({ categoryId: 7 });
+    request.flush(ok({ ...LEGACY_DTO, categoryId: 7 }));
+
+    expect(result).toMatchObject({ categoryId: 7, amount: 45000 });
+  });
+
+  it('sends a null category to leave a movement uncategorized', () => {
+    repository.categorize(9, null).subscribe();
+
+    const request = http.expectOne(`${URL}/9/category`);
+    expect(request.request.body).toEqual({ categoryId: null });
+    request.flush(ok({ ...LEGACY_DTO, categoryId: null }));
+  });
+
   it('sends the date range as UTC instants when given', () => {
     repository
       .list({ page: 2, pageSize: 5, fromDate: '2026-11-01T05:00:00.000Z', toDate: '2026-12-01T04:59:59.999Z' })
@@ -915,6 +944,29 @@ describe('TransactionCategoryOptionsHttpRepository', () => {
       { id: 3, name: 'Ahorro', type: 'transfer', isActive: true, code: null },
       { id: 4, name: 'Rara', type: null, isActive: true, code: null },
     ]);
+  });
+
+  it('creates a category of the movement type with only its name', () => {
+    let result: unknown;
+    options.create('expense', ' Mascotas ').subscribe((value) => (result = value));
+
+    const request = http.expectOne(CATEGORIES_URL);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ name: 'Mascotas', description: '', transactionTypeId: 2 });
+    request.flush(ok({ ...base, id: 30, name: 'Mascotas', isActive: true, transactionTypeId: 2 }));
+
+    expect(result).toEqual({ id: 30, name: 'Mascotas', type: 'expense', isActive: true, code: null });
+  });
+
+  it('keeps the duplicate name code when creating a category', () => {
+    let error: unknown;
+    options.create('income', 'Salario').subscribe({ error: (value) => (error = value) });
+
+    http
+      .expectOne(CATEGORIES_URL)
+      .flush(failure('CATEGORY_NAME_ALREADY_EXISTS'), { status: 409, statusText: 'Conflict' });
+
+    expect((error as TransactionError).code).toBe(TransactionErrorCode.CategoryNameAlreadyExists);
   });
 
   it('keeps the code of a system category', () => {

@@ -89,7 +89,9 @@
       "more": "{{count}} categorías más: desliza para verlas",
       "moreOne": "1 categoría más: desliza para verla",
       "scrollLabel": "Gasto por categoría, {{count}} categorías",
-      "uncategorized": "Sin categorizar"
+      "uncategorized": "Sin categorizar",
+      "uncategorizedOne": "1 movimiento sin categorizar",
+      "uncategorizedCount": "{{count}} movimientos sin categorizar"
     },
     "recent": {
       "title": "Movimientos recientes",
@@ -197,13 +199,14 @@
       "title": "Gasto mensual",
       "direct": "Débito y efectivo",
       "installmentPrincipal": "Capital de cuotas",
-      "interest": "Intereses",
+      "interest": "Intereses calculados",
       "fees": "Comisiones",
       "taxes": "Impuestos",
       "total": "Total",
       "estimated": "Intereses estimados, no incluidos: {{amount}}",
       "seeDetail": "Ver movimientos y cuotas",
-      "showComponent": "Ver {{name}}"
+      "showComponent": "Ver {{name}}",
+      "calculatedNote": "Los intereses los calcula la app con la tasa que registraste en cada compra. El valor real lo confirma el extracto de tu banco."
     },
     "obligations": {
       "title": "Obligaciones del período",
@@ -226,7 +229,9 @@
       "countsOn": "Cuenta el {{date}}",
       "estimated": "Estimado",
       "estimatedNote": "Los intereses estimados no suman al total hasta que el banco haga el corte.",
-      "filterLabel": "Componente"
+      "filterLabel": "Componente",
+      "calculated": "Calculado",
+      "calculatedNote": "Los intereses marcados como «Calculado» ya suman al gasto, pero son un cálculo de la app con la tasa registrada, no el valor del extracto."
     }
   },
   "errors": {
