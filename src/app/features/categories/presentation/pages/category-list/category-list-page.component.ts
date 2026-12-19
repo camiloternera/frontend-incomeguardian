@@ -2,7 +2,15 @@ import { DatePipe } from '@angular/common';
 import { Component, ElementRef, HostListener, computed, inject, signal } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
-import { LucideBan, LucideEllipsis, LucidePencil, LucidePlus, LucideRotateCcw, LucideSearch } from '@lucide/angular';
+import {
+  LucideBan,
+  LucideEllipsis,
+  LucideListPlus,
+  LucidePencil,
+  LucidePlus,
+  LucideRotateCcw,
+  LucideSearch,
+} from '@lucide/angular';
 import { Observable, finalize } from 'rxjs';
 import { GENERIC_ERROR_KEY } from '@core/http/api-error';
 import { LanguageService } from '@core/i18n/language.service';
@@ -14,6 +22,7 @@ import { ListCategoriesUseCase } from '../../../application/category-use-cases';
 import { CATEGORY_TABS, Category, CategoryTab, matchesCategory, sortByTypeThenName } from '../../../domain/category';
 import { CategoryError } from '../../../domain/category-error';
 import { CategoryWorkspace } from '../../category-workspace';
+import { DefaultCategoriesComponent } from '../../components/default-categories/default-categories.component';
 
 /** Categorías por página: caben en pantalla sin tener que desplazarse. */
 export const CATEGORY_PAGE_SIZE = 5;
@@ -28,10 +37,12 @@ export const CATEGORY_PAGE_SIZE = 5;
     PaginationComponent,
     LucideBan,
     LucideEllipsis,
+    LucideListPlus,
     LucidePencil,
     LucidePlus,
     LucideRotateCcw,
     LucideSearch,
+    DefaultCategoriesComponent,
   ],
   providers: [CategoryWorkspace],
   templateUrl: './category-list-page.component.html',
@@ -208,6 +219,19 @@ export class CategoryListPageComponent {
         }),
       )
       .subscribe({ error: (error: unknown) => this.actionError.set(this.messageOf(error)) });
+  }
+
+  /** Si se ve la sección de categorías predeterminadas. */
+  protected readonly showDefaults = signal(false);
+
+  protected toggleDefaults(): void {
+    this.showDefaults.update((shown) => !shown);
+  }
+
+  /** Tras agregar las predeterminadas se recarga la lista y se avisa cuántas llegaron. */
+  protected defaultsAdded(count: number): void {
+    this.notice.set({ kind: 'defaultsAdded', name: '', count });
+    this.load();
   }
 
   protected dismissNotice(): void {

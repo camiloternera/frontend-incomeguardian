@@ -197,6 +197,7 @@ describe('MonthSummaryHttpRepository', () => {
           categories,
         },
       ],
+      uncategorized: 0,
     });
   });
 
@@ -380,7 +381,16 @@ describe('MonthSummaryHttpRepository', () => {
 
     http.expectOne(`${URL}?year=2026&month=1`).flush(ok({ year: 2026, month: 1, currencies: null }));
 
-    expect(result).toEqual({ year: 2026, month: 1, today: null, horizon: null, currencies: [] });
+    expect(result).toEqual({ year: 2026, month: 1, today: null, horizon: null, currencies: [], uncategorized: 0 });
+  });
+
+  it('maps how many incomes and expenses of the month have no category', () => {
+    let result: { uncategorized: number } | undefined;
+    repository.summary({ year: 2026, month: 3 }).subscribe((value) => (result = value));
+
+    http.expectOne(`${URL}?year=2026&month=3`).flush(ok({ year: 2026, month: 3, currencies: [], uncategorized: 4 }));
+
+    expect(result?.uncategorized).toBe(4);
   });
 
   it('keeps the PERIOD_INVALID code and translates it', () => {

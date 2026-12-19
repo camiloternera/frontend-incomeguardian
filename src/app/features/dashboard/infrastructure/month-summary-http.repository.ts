@@ -165,6 +165,7 @@ function toSummary(dto: MonthSummaryDto): MonthSummary {
     today: dto.today ?? null,
     horizon: toHorizon(dto.horizon),
     currencies: (dto.currencies ?? []).map(toCurrency),
+    uncategorized: dto.uncategorized ?? 0,
   };
 }
 

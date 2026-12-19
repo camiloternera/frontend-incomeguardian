@@ -11,6 +11,8 @@
           {{ t(item.isCardAdvance ? 'transactions.list.advance' : 'transactions.types.' + item.type) }}
           @if (categoryName(); as category) {
             · {{ category }}
+          } @else if (item.type !== 'transfer') {
+            · <span data-testid="detail-uncategorized">{{ t('transactions.list.uncategorized') }}</span>
           }
           · {{ item.date | date: 'mediumDate' : undefined : locale() }}
         </p>
@@ -80,6 +82,35 @@
             }
           </p>
         </div>
+
+        @if (canCategorize()) {
+          <div data-testid="detail-category" class="flex flex-col gap-2">
+            <label class="text-[13px] font-bold" for="transaction-detail-category">
+              {{ t('transactions.detail.category.label') }}
+            </label>
+            <app-select
+              data-testid="detail-category-select"
+              inputId="transaction-detail-category"
+              describedBy="transaction-detail-category-help"
+              [options]="categoryChoices()"
+              [placeholder]="t('transactions.form.noCategory')"
+              [formControl]="categoryControl"
+            />
+            <p id="transaction-detail-category-help" class="m-0 text-[12px] text-ig-muted" aria-live="polite">
+              @if (isCategorizing()) {
+                {{ t('transactions.detail.category.saving') }}
+              } @else if (categorizeResult(); as result) {
+                @if (result.kind === 'saved') {
+                  <span data-testid="detail-category-saved">{{ t('transactions.detail.category.saved') }}</span>
+                } @else {
+                  <span data-testid="detail-category-error" role="alert" class="text-ig-text">{{ result.message }}</span>
+                }
+              } @else {
+                {{ t('transactions.detail.category.help') }}
+              }
+            </p>
+          </div>
+        }
 
         @if (item.canModify) {
           @if (askingDelete()) {
@@ -210,6 +241,7 @@
             }
           </section>
 
+          @if (item.isCardAdvance || item.categoryId !== null) {
           <section class="flex flex-col gap-2 rounded-lg border border-ig-border bg-ig-surface-raised p-4" aria-labelledby="detail-budget-title">
             <h3 id="detail-budget-title" class="m-0 text-[14px] font-bold">
               @if (item.isCardAdvance) {
@@ -228,6 +260,11 @@
               >{{ t('transactions.detail.viewBudget') }}</a
             >
           </section>
+          } @else {
+            <p data-testid="detail-no-budget" class="m-0 text-[13px] text-ig-muted">
+              {{ t('transactions.detail.uncategorizedBudget') }}
+            </p>
+          }
         }
       }
     }

@@ -200,6 +200,10 @@ export class HomePageComponent {
   /** El horizonte que aplicó el backend, con el período exacto. */
   protected readonly horizon = computed(() => this.summary()?.horizon ?? null);
 
+  /** Ingresos y gastos del mes sin categoría, con el enlace que los filtra en Movimientos. */
+  protected readonly uncategorized = computed(() => this.summary()?.uncategorized ?? 0);
+  protected readonly uncategorizedQuery = { month: monthKey(this.month), category: 'uncategorized' };
+
   private readonly currencies = computed(() => {
     // Los pesos van primero: son la moneda por defecto del Resumen.
     return [...(this.summary()?.currencies ?? [])].sort((a, b) => Number(b.currency === 'COP') - Number(a.currency === 'COP'));

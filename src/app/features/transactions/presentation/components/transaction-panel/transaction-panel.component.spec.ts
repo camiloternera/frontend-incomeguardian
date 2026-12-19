@@ -283,12 +283,10 @@ describe('TransactionPanelComponent', () => {
     type(element, 'transaction-amount', '4.500.000');
     choose(element, 'transaction-account', 'Bancolombia', harness);
     expect(query(element, 'account-balance')?.textContent).toContain('1.250.000');
-    // La categoría es obligatoria: no se ofrece «Sin categoría» y se explica para qué sirve.
-    expect(optionLabels(element, 'transaction-category', harness)).toEqual(['Salario']);
-    expect(query(element, 'transaction-category')?.textContent).toContain('Elige una categoría');
-    expect(query(element, 'category-help')?.textContent).toContain('Así sabrás en qué se va tu dinero cada mes.');
-    // Crear una categoría desde aquí propone el tipo del movimiento.
-    expect(footerHref(element, 'transaction-category', 'create-category', harness)).toBe('/categories/new?type=income');
+    // Fase 03: la categoría es opcional; «Sin categoría» va primero y viene elegida.
+    expect(optionLabels(element, 'transaction-category', harness)).toEqual(['Sin categoría', 'Salario']);
+    expect(query(element, 'transaction-category')?.textContent).toContain('Sin categoría');
+    expect(query(element, 'category-help')?.textContent).toContain('Opcional.');
     choose(element, 'transaction-category', 'Salario', harness);
     type(element, 'transaction-description', '  Salario noviembre ');
     pickDate(element, '2026-11-01', harness);
@@ -310,61 +308,145 @@ describe('TransactionPanelComponent', () => {
     expect(fakes.transactions.lastQuery).toMatchObject({ page: 1, pageSize: 5 });
   });
 
-  it('asks for a category before saving an expense', async () => {
+  it('saves an expense without a category (phase 03, acceptance case 1)', async () => {
     const { harness, element } = await open('/transactions/new/expense');
 
-    type(element, 'transaction-amount', '52300');
+    type(element, 'transaction-amount', '50000');
     choose(element, 'transaction-account', 'Nequi', harness);
     submit(element);
     await settle(harness);
 
-    const error = query(element, 'category-error')!;
-    expect(error.textContent).toContain('Pick a category to save the expense.');
-    expect(error.getAttribute('role')).toBe('alert');
-    expect(query(element, 'category-help')).toBeNull();
-    expect(
-      element.querySelector('[data-testid="transaction-category"] [data-testid="select-trigger"]')?.getAttribute('aria-describedby'),
-    ).toBe('transaction-category-error');
-    expect(fakes.transactions.lastDraft).toBeNull();
-
-    choose(element, 'transaction-category', 'Mercado', harness);
     expect(query(element, 'category-error')).toBeNull();
-    submit(element);
-    await settle(harness);
-
     expect(fakes.transactions.lastDraft).toMatchObject({
       type: 'expense',
-      amount: 52300,
-      categoryId: 1,
-      description: null,
+      amount: 50000,
+      categoryId: null,
       fromAccountId: 3,
     });
+    expect(TestBed.inject(Router).url).toBe('/transactions');
   });
 
-  it('offers to create the first category when the type has none', async () => {
-    fakes.categories.categories = fakes.categories.categories.filter((category) => category.type !== 'income');
+  it('saves an income without a category (acceptance case 3)', async () => {
     const { harness, element } = await open('/transactions/new/income');
-
-    expect(query(element, 'transaction-category')).toBeNull();
-    expect(query(element, 'no-categories')?.textContent).toContain('You have no income categories yet.');
-    expect(query(element, 'create-first-category')?.getAttribute('href')).toBe('/categories/new?type=income');
 
     type(element, 'transaction-amount', '1000');
     choose(element, 'transaction-account', 'Nequi', harness);
     submit(element);
     await settle(harness);
 
-    expect(query(element, 'category-error')?.textContent).toContain('Create an income category first.');
-    expect(fakes.transactions.lastDraft).toBeNull();
+    expect(fakes.transactions.lastDraft).toMatchObject({ type: 'income', amount: 1000, categoryId: null });
   });
 
-  it('shows the same empty state for transfers and asks for a category first', async () => {
+  it('can go back to «No category» after choosing one', async () => {
+    const { harness, element } = await open('/transactions/new/expense');
+
+    type(element, 'transaction-amount', '1000');
+    choose(element, 'transaction-account', 'Nequi', harness);
+    choose(element, 'transaction-category', 'Mercado', harness);
+    choose(element, 'transaction-category', 'No category', harness);
+    submit(element);
+    await settle(harness);
+
+    expect(fakes.transactions.lastDraft).toMatchObject({ categoryId: null });
+  });
+
+  it('creates a category without leaving the form and selects it (acceptance case 7)', async () => {
+    const { harness, element } = await open('/transactions/new/expense');
+    type(element, 'transaction-amount', '52300');
+    choose(element, 'transaction-account', 'Nequi', harness);
+    type(element, 'transaction-description', 'Concentrado');
+
+    // Se abre desde el pie del selector.
+    element.querySelector<HTMLButtonElement>('[data-testid="transaction-category"] [data-testid="select-trigger"]')!.click();
+    harness.detectChanges();
+    click(element, 'create-category');
+    await settle(harness);
+    expect(query(element, 'new-category')).not.toBeNull();
+    expect(document.activeElement).toBe(query(element, 'new-category-name'));
+
+    type(element, 'new-category-name', '  Mascotas ');
+    click(element, 'new-category-save');
+    await settle(harness);
+
+    expect(fakes.categories.created).toEqual([{ type: 'expense', name: 'Mascotas' }]);
+    expect(query(element, 'new-category')).toBeNull();
+    // Queda elegida y el resto del formulario sigue igual.
+    expect(query(element, 'transaction-category')?.textContent).toContain('Mascotas');
+    expect(query<HTMLInputElement>(element, 'transaction-amount')!.value).toBe('52,300');
+    expect(query<HTMLInputElement>(element, 'transaction-description')!.value).toBe('Concentrado');
+    expect(fakes.transactions.lastDraft).toBeNull();
+
+    submit(element);
+    await settle(harness);
+
+    expect(fakes.transactions.lastDraft).toMatchObject({
+      type: 'expense',
+      amount: 52300,
+      categoryId: 6,
+      description: 'Concentrado',
+      fromAccountId: 3,
+    });
+  });
+
+  it('pressing Enter in the new category name creates it instead of saving the movement', async () => {
+    const { harness, element } = await open('/transactions/new/income');
+    type(element, 'transaction-amount', '1000');
+    click(element, 'create-category-inline');
+    await settle(harness);
+
+    type(element, 'new-category-name', 'Bonos');
+    query(element, 'new-category-name')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    await settle(harness);
+
+    expect(fakes.categories.created).toEqual([{ type: 'income', name: 'Bonos' }]);
+    expect(fakes.transactions.lastDraft).toBeNull();
+    expect(query(element, 'transaction-category')?.textContent).toContain('Bonos');
+  });
+
+  it('shows why the new category was rejected and keeps the form', async () => {
+    const { harness, element } = await open('/transactions/new/expense');
+    type(element, 'transaction-amount', '1000');
+    fakes.categories.createFailWith = new TransactionError('Taken', TransactionErrorCode.CategoryNameAlreadyExists);
+    click(element, 'create-category-inline');
+    await settle(harness);
+
+    click(element, 'new-category-save');
+    await settle(harness);
+    expect(query(element, 'new-category-error')?.textContent).toContain('Enter the category name.');
+    expect(fakes.categories.created).toEqual([]);
+
+    type(element, 'new-category-name', 'Mercado');
+    click(element, 'new-category-save');
+    await settle(harness);
+
+    expect(query(element, 'new-category-error')?.textContent).toContain('You already have a category with that name.');
+    expect(query(element, 'new-category-error')?.getAttribute('role')).toBe('alert');
+    expect(query<HTMLInputElement>(element, 'transaction-amount')!.value).toBe('1,000');
+
+    click(element, 'new-category-cancel');
+    await settle(harness);
+    expect(query(element, 'new-category')).toBeNull();
+  });
+
+  it('lets the person create the first category of a type from the form', async () => {
+    fakes.categories.categories = fakes.categories.categories.filter((category) => category.type !== 'income');
+    const { harness, element } = await open('/transactions/new/income');
+
+    expect(optionLabels(element, 'transaction-category', harness)).toEqual(['No category']);
+    expect(query(element, 'no-categories')).toBeNull();
+
+    type(element, 'transaction-amount', '1000');
+    choose(element, 'transaction-account', 'Nequi', harness);
+    submit(element);
+    await settle(harness);
+
+    // Sin categorías también se puede guardar.
+    expect(fakes.transactions.lastDraft).toMatchObject({ type: 'income', categoryId: null });
+  });
+
+  it('allows a normal transfer without a category', async () => {
     fakes.categories.categories = fakes.categories.categories.filter((category) => category.type !== 'transfer');
     const { harness, element } = await open('/transactions/new/transfer');
-
-    expect(query(element, 'transaction-category')).toBeNull();
-    expect(query(element, 'no-categories')?.textContent).toContain('You have no transfer categories yet.');
-    expect(query(element, 'create-first-category')?.getAttribute('href')).toBe('/categories/new?type=transfer');
 
     type(element, 'transaction-amount', '1000');
     choose(element, 'transaction-from', 'Bancolombia', harness);
@@ -372,8 +454,7 @@ describe('TransactionPanelComponent', () => {
     submit(element);
     await settle(harness);
 
-    expect(query(element, 'category-error')?.textContent).toContain('Create a transfer category first.');
-    expect(fakes.transactions.lastDraft).toBeNull();
+    expect(fakes.transactions.lastDraft).toMatchObject({ type: 'transfer', categoryId: null });
   });
 
   it('shows the backend category requirement next to the category', async () => {
@@ -393,9 +474,9 @@ describe('TransactionPanelComponent', () => {
   it('transfers between accounts in the same currency without a conversion', async () => {
     const { harness, element } = await open('/transactions/new/transfer');
 
-    // Las transferencias también exigen categoría, solo de su tipo y sin opción vacía.
+    // Las transferencias normales ofrecen sus categorías y también «Sin categoría».
     expect(fakes.categories.lastType).toBe('transfer');
-    expect(optionLabels(element, 'transaction-category', harness)).toEqual(['Ahorro']);
+    expect(optionLabels(element, 'transaction-category', harness)).toEqual(['No category', 'Ahorro']);
     choose(element, 'transaction-category', 'Ahorro', harness);
     type(element, 'transaction-amount', '100000');
     choose(element, 'transaction-from', 'Bancolombia', harness);
@@ -1451,7 +1532,7 @@ describe('TransactionPanelComponent', () => {
       expect(fieldText(element, 'transaction-category')).toContain('Card advance');
     });
 
-    it.each(['missing', 'inactive'])('review: blocks a stale advance category when the payment category is %s', async (state) => {
+    it.each(['missing', 'inactive'])('review: drops a stale advance category when the payment category is %s', async (state) => {
       fakes.categories.categories = fakes.categories.categories.filter((category) => category.code !== 'CARD_PAYMENT');
       if (state === 'inactive') {
         fakes.categories.categories.push({
@@ -1464,15 +1545,17 @@ describe('TransactionPanelComponent', () => {
       choose(element, 'transaction-to', 'Mastercard', harness);
       await settle(harness);
       expect(query(element, 'transaction-category')).toBeNull();
+      // Fase 03: no se envía la categoría de avance; el backend crea y asigna la de pago de tarjeta.
+      expect(query(element, 'auto-category')?.textContent).toContain('Card payment');
 
+      type(element, 'transaction-amount', '1000');
       submit(element);
       await settle(harness);
 
-      expect(fakes.transactions.lastDraft).toBeNull();
-      expect(TestBed.inject(Router).url).toBe('/transactions/new/transfer');
+      expect(fakes.transactions.lastDraft).toMatchObject({ type: 'transfer', categoryId: null });
     });
 
-    it('review: blocks a user category when the advance category is missing', async () => {
+    it('review: drops a user category when the advance category is missing', async () => {
       fakes.categories.categories = fakes.categories.categories.filter((category) => category.code !== 'CARD_ADVANCE');
       const { harness, element } = await open('/transactions/new/transfer');
       type(element, 'transaction-amount', '600000');
@@ -1482,12 +1565,13 @@ describe('TransactionPanelComponent', () => {
       choose(element, 'transaction-to', 'Bancolombia', harness);
       await settle(harness);
       expect(query(element, 'transaction-category')).toBeNull();
+      expect(query(element, 'auto-category')?.textContent).toContain('Card advance');
 
       submit(element);
       await settle(harness);
 
-      expect(fakes.transactions.lastDraft).toBeNull();
-      expect(TestBed.inject(Router).url).toBe('/transactions/new/transfer');
+      // La categoría del usuario no se envía: el backend asigna la de avance.
+      expect(fakes.transactions.lastDraft).toMatchObject({ type: 'transfer', categoryId: null });
     });
 
     it('review: previews and saves interest on a one-installment advance', async () => {

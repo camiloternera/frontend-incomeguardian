@@ -1,5 +1,7 @@
 import { Provider } from '@angular/core';
 import {
+  CategorizeTransactionUseCase,
+  CreateTransactionCategoryUseCase,
   CreateTransactionUseCase,
   DeleteTransactionUseCase,
   GetExchangeRateUseCase,
@@ -36,6 +38,8 @@ export const TRANSACTION_USE_CASES: Provider[] = [
   GetExchangeRateUseCase,
   ListTransactionAccountOptionsUseCase,
   ListTransactionCategoryOptionsUseCase,
+  CategorizeTransactionUseCase,
+  CreateTransactionCategoryUseCase,
 ];
 
 /**

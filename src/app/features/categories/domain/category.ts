@@ -1,7 +1,7 @@
 import { matchesSearch } from '@shared/text/search-text';
 
 /** Límites que aplica el backend a una categoría; el formulario los replica. */
-export const CATEGORY_NAME_MAX_LENGTH = 20;
+export const CATEGORY_NAME_MAX_LENGTH = 30;
 export const CATEGORY_DESCRIPTION_MAX_LENGTH = 500;
 
 /** Tipos de movimiento a los que puede pertenecer una categoría, en el orden en que se muestran. */
@@ -28,6 +28,11 @@ export interface Category {
    * sistema se nombra por su código y no se puede renombrar ni desactivar.
    */
   code: string | null;
+  /**
+   * Clave de la plantilla del catálogo predeterminado de la que nació o que el usuario ya cubría
+   * (por ejemplo `food`); null en las creadas a mano. Sirve para no volver a agregarla.
+   */
+  defaultKey: string | null;
   createdAt: string;
   updatedAt: string | null;
 }
@@ -72,4 +77,33 @@ export interface NewCategoryDraft extends CategoryDraft {
 /** Indica si la categoría coincide con la búsqueda por nombre o descripción; una búsqueda vacía coincide siempre. */
 export function matchesCategory(category: Category, query: string): boolean {
   return matchesSearch(query, category.name, category.description);
+}
+
+/** Situación de una categoría del catálogo predeterminado frente a las del usuario. */
+export type DefaultCategoryStatus = 'present' | 'missing' | 'nameTaken';
+
+/** Una categoría del catálogo predeterminado, con su nombre en el idioma del usuario. */
+export interface DefaultCategory {
+  key: string;
+  type: CategoryType;
+  name: string;
+  /**
+   * `present`: ya la tiene (con ese nombre, renombrada o desactivada); `missing`: se puede agregar;
+   * `nameTaken`: otra categoría de otro tipo usa el nombre, así que no se agrega para no duplicarlo.
+   */
+  status: DefaultCategoryStatus;
+  /** Se cubre con una categoría de sistema (costos financieros = comisiones bancarias). */
+  isSystem: boolean;
+  /** La categoría del usuario que la cubre o que ocupa el nombre; null si falta. */
+  categoryName: string | null;
+}
+
+/** El catálogo predeterminado frente a las categorías del usuario. */
+export interface DefaultCategoryCatalog {
+  version: number;
+  /** Cuántas se pueden agregar. */
+  missing: number;
+  /** Cuántas se agregaron en la última operación (0 al solo consultar). */
+  added: number;
+  items: DefaultCategory[];
 }

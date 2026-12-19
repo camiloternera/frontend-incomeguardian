@@ -86,6 +86,13 @@ export class MonthlyExpensesSheetComponent {
     return state.status === 'ready' && state.detail.items.some((item) => item.isEstimated);
   });
 
+  /** Intereses que ya cuentan en el gasto pero que calcula la app (no se leen del extracto). */
+  protected readonly hasCalculated = computed(() => {
+    const state = this.state();
+
+    return state.status === 'ready' && state.detail.items.some((item) => item.component === 'interest' && !item.isEstimated);
+  });
+
   protected readonly monthName = computed(() => {
     const { year, month } = this.month();
 

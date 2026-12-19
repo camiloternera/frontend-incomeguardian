@@ -54,7 +54,7 @@ const SPANISH_TOOLTIPS = {
 
 /** Resumen del mes en curso con las monedas dadas. */
 function summaryWith(...currencies: CurrencyMonth[]): MonthSummary {
-  return { ...CURRENT, today: TODAY, horizon: sampleHorizon(), currencies };
+  return { ...CURRENT, today: TODAY, horizon: sampleHorizon(), currencies, uncategorized: 0 };
 }
 
 /** Pesos del caso 1 de la fase 02 (3 meses de historial), con cambios. */
@@ -354,7 +354,7 @@ describe('HomePageComponent', () => {
       expect(breakdownRows(element)).toEqual([
         'Debit and cash | $1,500,000',
         'Installment principal | $200,000',
-        'Interest | $0',
+        'Calculated interest | $0',
         'Fees | $0',
         'Taxes | $0',
         'Total | $1,700,000',
@@ -642,6 +642,34 @@ describe('HomePageComponent', () => {
       expect(text(element, 'breakdown-estimated')).toBe('Estimated interest, not included: $9,000');
       expect(text(element, 'obligations')).toContain('Includes $9,000 of estimated interest');
       expect(breakdownRows(element).at(-1)).toBe('Total | $1,700,000');
+    });
+
+    it('labels the interest that already counts as calculated, not confirmed (phase 03)', async () => {
+      await setupWith(
+        summaryWith(cop({ breakdown: { ...cop().breakdown, interest: 4_000, total: 1_704_000 } })),
+      );
+      const { element } = render();
+
+      expect(breakdownRows(element)).toContain('Calculated interest | $4,000');
+      expect(text(element, 'breakdown-calculated')).toContain('Your bank statement confirms the actual amount.');
+    });
+
+    it('links the uncategorized movements of the month to the filtered list (phase 03)', async () => {
+      await setupWith({ ...summaryWith(cop()), uncategorized: 3 });
+      const { element } = render();
+
+      const link = element.querySelector<HTMLAnchorElement>('[data-testid="uncategorized-link"]');
+      expect(link?.textContent?.trim()).toBe('3 uncategorized transactions');
+      expect(link?.getAttribute('href')).toContain('/transactions?month=');
+      expect(link?.getAttribute('href')).toContain('category=uncategorized');
+    });
+
+    it('hides the uncategorized link when every movement has a category', async () => {
+      await setupWith(summaryWith(cop()));
+      const { element } = render();
+
+      expect(element.querySelector('[data-testid="uncategorized-link"]')).toBeNull();
+      expect(element.querySelector('[data-testid="breakdown-calculated"]')).toBeNull();
     });
 
     it('flags an overdue statement', async () => {

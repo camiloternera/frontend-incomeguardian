@@ -50,6 +50,7 @@ import {
   monthRange,
   parseMonth,
   shiftMonth,
+  UNCATEGORIZED_FILTER,
 } from '../../../domain/transaction';
 import { TransactionError } from '../../../domain/transaction-error';
 import { moneyDigits } from '@shared/money/money-format';
@@ -116,6 +117,14 @@ function parseDay(value: string | null): string | null {
 }
 
 /** Id positivo de la URL, o null. */
+/** Valor de `?category=` que pide los ingresos y gastos sin categoría. */
+const UNCATEGORIZED_PARAM = 'uncategorized';
+
+/** Categoría del filtro en la URL: un id, o «Sin categorizar». */
+function parseCategory(value: string | null): number | null {
+  return value === UNCATEGORIZED_PARAM ? UNCATEGORIZED_FILTER : parseId(value);
+}
+
 function parseId(value: string | null): number | null {
   const id = Number(value);
 
@@ -281,10 +290,15 @@ export class TransactionListPageComponent {
   /** Opciones de los filtros: categorías y cuentas por nombre, incluidas las desactivadas. */
   protected readonly filterCategories = computed<SelectOption<number>[]>(() => {
     const names = this.categoryNames();
-
-    return this.categoryOptions()
+    const categories = this.categoryOptions()
       .map((category) => ({ value: category.id, label: String(names.get(category.id) ?? category.name) }))
       .sort((a, b) => a.label.localeCompare(b.label, this.locale()));
+    // «Sin categorizar» no es una categoría guardada: agrupa los ingresos y gastos sin categoría.
+    const uncategorized = this.translations() === null ? [] : [
+      { value: UNCATEGORIZED_FILTER, label: this.transloco.translate('transactions.filters.uncategorized') },
+    ];
+
+    return [...uncategorized, ...categories];
   });
   protected readonly filterAccounts = computed<SelectOption<number>[]>(() =>
     this.accounts().map((account) => ({ value: account.id, label: `${account.name} · ${account.currency}` })),
@@ -441,7 +455,7 @@ export class TransactionListPageComponent {
     void this.router.navigate([], {
       queryParams: {
         q: filters.search.trim() || null,
-        category: filters.categoryId,
+        category: filters.categoryId === UNCATEGORIZED_FILTER ? UNCATEGORIZED_PARAM : filters.categoryId,
         account: filters.accountId,
         from: filters.from,
         to: filters.to,
@@ -576,7 +590,7 @@ export class TransactionListPageComponent {
 
     return {
       search: params.get('q')?.trim() ?? '',
-      categoryId: parseId(params.get('category')),
+      categoryId: parseCategory(params.get('category')),
       accountId: parseId(params.get('account')),
       from,
       // Un «Hasta» anterior al «Desde» no forma un rango: se ignora.
@@ -634,7 +648,10 @@ export class TransactionListPageComponent {
       return { transaction, currency, destination, meta: this.transloco.translate('transactions.list.route', { from, to }) };
     }
 
-    const category = transaction.categoryId === null ? null : this.categoryNames().get(transaction.categoryId);
+    const category =
+      transaction.categoryId === null
+        ? this.transloco.translate('transactions.list.uncategorized')
+        : this.categoryNames().get(transaction.categoryId);
     const account = transaction.type === 'income' ? to : from;
 
     return { transaction, currency, destination, meta: [category, account].filter(Boolean).join(' · ') };

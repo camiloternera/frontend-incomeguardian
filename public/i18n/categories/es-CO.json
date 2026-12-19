@@ -26,7 +26,8 @@
       "updated": "Guardaste los cambios de «{{name}}».",
       "deactivated": "Desactivaste la categoría «{{name}}».",
       "activated": "Reactivaste la categoría «{{name}}».",
-      "dismiss": "Cerrar"
+      "dismiss": "Cerrar",
+      "defaultsAdded": "Agregaste {{count}} categorías predeterminadas."
     },
     "editing": "Editando",
     "viewing": "Consultando",
@@ -77,7 +78,7 @@
     "close": "Cerrar panel",
     "nameHint": "Corto y único: se lee en listas y reportes.",
     "nameLocked": "Esta categoría ya tiene movimientos: su nombre no se puede cambiar.",
-    "descriptionHint": "Para recordar qué movimientos van aquí.",
+    "descriptionHint": "Opcional. Para recordar qué movimientos van aquí.",
     "typeLabel": "Tipo de movimiento",
     "typeHint": "Solo podrás usarla en movimientos de este tipo; no se puede cambiar después.",
     "typeLocked": "El tipo no se puede cambiar.",
@@ -108,5 +109,27 @@
     "CARD_PAYMENT": "Pago de tarjeta",
     "BANK_FEES": "Comisiones bancarias",
     "CARD_ADVANCE": "Avance de tarjeta"
+  },
+  "defaults": {
+    "open": "Agregar categorías predeterminadas",
+    "title": "Categorías predeterminadas",
+    "body": "Agrega las categorías sugeridas que te faltan. Las tuyas no se borran ni se renombran, y tus movimientos conservan su categoría.",
+    "loading": "Revisando tus categorías…",
+    "summary": "Te faltan {{missing}} de {{total}} categorías predeterminadas.",
+    "complete": "Ya tienes todas las categorías predeterminadas.",
+    "add": "Agregar {{count}} categorías",
+    "adding": "Agregando…",
+    "safe": "Puedes repetirlo cuando quieras: nunca crea duplicados.",
+    "close": "Cerrar categorías predeterminadas",
+    "types": {
+      "expense": "Gastos",
+      "income": "Ingresos",
+      "transfer": "Transferencias"
+    },
+    "status": {
+      "missing": "(se agregará)",
+      "present": "(ya la tienes)",
+      "nameTaken": "«{{name}}» no se agregará: ya usas ese nombre en una categoría de otro tipo."
+    }
   }
 }

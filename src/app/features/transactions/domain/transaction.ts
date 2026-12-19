@@ -3,6 +3,15 @@ export const TRANSACTION_AMOUNT_MAX_DECIMALS = 2;
 /** El backend guarda el monto como NUMERIC(18,3): como máximo 15 dígitos enteros. */
 export const TRANSACTION_AMOUNT_MAX_INTEGER_DIGITS = 15;
 export const TRANSACTION_DESCRIPTION_MAX_LENGTH = 500;
+
+/** Longitud máxima del nombre de una categoría creada desde el formulario; la misma que aplica el backend. */
+export const TRANSACTION_CATEGORY_NAME_MAX_LENGTH = 30;
+
+/**
+ * Valor del filtro de categoría que pide los ingresos y gastos sin categoría («Sin categorizar»). No es
+ * una categoría guardada: ninguna tiene id 0. Es solo una agrupación de presentación.
+ */
+export const UNCATEGORIZED_FILTER = 0;
 /** Movimientos por página del listado. */
 export const TRANSACTION_PAGE_SIZE = 5;
 /** Zona horaria en la que el backend decide la TRM y qué fecha es futura. */
@@ -154,6 +163,7 @@ export interface TransactionPage {
 export interface TransactionFilters {
   /** Texto que debe contener la descripción, sin distinguir mayúsculas ni tildes. */
   search?: string;
+  /** Una categoría, o `UNCATEGORIZED_FILTER` para los ingresos y gastos sin categoría. */
   categoryId?: number;
   /** Cuenta que participa como origen o destino. */
   accountId?: number;

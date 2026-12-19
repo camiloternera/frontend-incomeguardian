@@ -9,19 +9,37 @@
         <h1 class="m-0 text-[28px] font-bold leading-[1.05] tracking-[-0.03em] sm:text-[34px]">{{ t('categories.list.title') }}</h1>
         <p class="m-0 hidden text-[15px] leading-normal text-ig-muted sm:block">{{ t('categories.list.subtitle') }}</p>
       </div>
-      <a
-        data-testid="new-category"
-        class="min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg border border-ig-accent bg-ig-accent px-5 text-[14px] font-bold text-ig-on-accent no-underline focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
-        [class]="panelOpen() ? 'hidden lg:inline-flex' : 'inline-flex'"
-        routerLink="new"
-      >
-        <svg lucidePlus [size]="18" aria-hidden="true"></svg>
-        {{ t('categories.list.create') }}
-      </a>
+      <div class="flex flex-wrap gap-2" [class]="panelOpen() ? 'hidden lg:flex' : 'flex'">
+        <button
+          data-testid="toggle-default-categories"
+          class="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg border border-ig-border bg-transparent px-4 text-[14px] font-bold text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+          type="button"
+          aria-controls="default-categories-section"
+          [attr.aria-expanded]="showDefaults()"
+          (click)="toggleDefaults()"
+        >
+          <svg lucideListPlus [size]="18" aria-hidden="true"></svg>
+          {{ t('categories.defaults.open') }}
+        </button>
+        <a
+          data-testid="new-category"
+          class="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg border border-ig-accent bg-ig-accent px-5 text-[14px] font-bold text-ig-on-accent no-underline focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+          routerLink="new"
+        >
+          <svg lucidePlus [size]="18" aria-hidden="true"></svg>
+          {{ t('categories.list.create') }}
+        </a>
+      </div>
     </header>
 
     <div class="flex flex-col gap-8 lg:grid lg:items-start" [class]="panelOpen() ? 'lg:grid-cols-[minmax(0,1fr)_380px]' : ''">
       <div class="min-w-0 flex-col gap-6" [class]="panelOpen() ? 'hidden lg:flex' : 'flex'" data-testid="category-browser">
+        @if (showDefaults()) {
+          <div id="default-categories-section">
+            <app-default-categories (added)="defaultsAdded($event)" (closed)="showDefaults.set(false)" />
+          </div>
+        }
+
         @if (notice(); as current) {
           <div
             data-testid="category-notice"
@@ -30,7 +48,7 @@
           >
             <p class="m-0 flex items-center gap-2.5 text-[14px]">
               <span class="size-2 shrink-0 rounded-full bg-ig-accent" aria-hidden="true"></span>
-              {{ t('categories.list.notice.' + current.kind, { name: current.name }) }}
+              {{ t('categories.list.notice.' + current.kind, { name: current.name, count: current.count ?? 0 }) }}
             </p>
             <button
               class="min-h-11 shrink-0 rounded-lg border border-transparent bg-transparent px-3 text-[13px] font-bold text-ig-muted hover:text-ig-text focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"

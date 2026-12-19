@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
-import { Category, CategoryDraft, NewCategoryDraft, sortCategories } from '../domain/category';
+import { Category, CategoryDraft, DefaultCategoryCatalog, NewCategoryDraft, sortCategories } from '../domain/category';
 import { CategoryRepository } from '../domain/category.repository';
 
 function trimmed(draft: CategoryDraft): CategoryDraft {
@@ -58,5 +58,25 @@ export class ActivateCategoryUseCase {
 
   execute(id: number): Observable<Category> {
     return this.repository.activate(id);
+  }
+}
+
+@Injectable()
+export class GetDefaultCategoriesUseCase {
+  private readonly repository = inject(CategoryRepository);
+
+  /** Qué categorías del catálogo predeterminado tiene el usuario y cuáles le faltan. */
+  execute(): Observable<DefaultCategoryCatalog> {
+    return this.repository.defaults();
+  }
+}
+
+@Injectable()
+export class AddDefaultCategoriesUseCase {
+  private readonly repository = inject(CategoryRepository);
+
+  /** Agrega las que faltan sin tocar las que el usuario ya personalizó. */
+  execute(): Observable<DefaultCategoryCatalog> {
+    return this.repository.addDefaults();
   }
 }

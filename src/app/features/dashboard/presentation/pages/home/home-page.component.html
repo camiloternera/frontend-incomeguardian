@@ -327,6 +327,10 @@
         @if (figures.breakdown.estimatedInterest > 0) {
           <p data-testid="breakdown-estimated" class="m-0 mt-2 text-[13px] text-ig-muted">{{ t('dashboard.home.breakdown.estimated', { amount: heroMoney(figures.breakdown.estimatedInterest) }) }}</p>
         }
+        @if (figures.breakdown.interest > 0) {
+          <!-- El interés que ya cuenta lo calcula la app con la tasa registrada: no se lee del extracto del banco. -->
+          <p data-testid="breakdown-calculated" class="m-0 mt-2 text-[13px] text-ig-muted">{{ t('dashboard.home.breakdown.calculatedNote') }}</p>
+        }
         <button
           data-testid="breakdown-detail"
           type="button"
@@ -402,7 +406,19 @@
       </section>
 
       <section data-testid="categories" class="min-w-0 rounded-lg border border-ig-border bg-ig-surface p-4 sm:p-6" aria-labelledby="categories-title">
-        <h2 id="categories-title" class="m-0 text-[16px] font-bold">{{ t('dashboard.home.categories.title') }}</h2>
+        <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 id="categories-title" class="m-0 text-[16px] font-bold">{{ t('dashboard.home.categories.title') }}</h2>
+          @if (uncategorized() > 0) {
+            <a
+              data-testid="uncategorized-link"
+              class="inline-flex min-h-11 items-center text-[13px] font-medium text-ig-accent-text underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ig-accent"
+              routerLink="/transactions"
+              [queryParams]="uncategorizedQuery"
+            >
+              {{ t(uncategorized() === 1 ? 'dashboard.home.categories.uncategorizedOne' : 'dashboard.home.categories.uncategorizedCount', { count: uncategorized() }) }}
+            </a>
+          }
+        </div>
 
         @let shares = categoryShares();
         @if (shares.length) {

@@ -45,6 +45,12 @@ export const TransactionErrorCode = {
   ManagedByParent: 'TRANSACTION_MANAGED_BY_PARENT',
   /** El monto (más la comisión, en un avance) supera el saldo de la cuenta origen o el cupo de la tarjeta. */
   InsufficientFunds: 'TRANSACTION_INSUFFICIENT_FUNDS',
+  /** Al crear una categoría desde el formulario: falta el nombre. */
+  CategoryNameRequired: 'CATEGORY_NAME_REQUIRED',
+  /** Al crear una categoría desde el formulario: el nombre supera el máximo. */
+  CategoryNameMaxLength: 'CATEGORY_NAME_MAX_LENGTH',
+  /** Al crear una categoría desde el formulario: otra categoría del usuario ya usa el nombre. */
+  CategoryNameAlreadyExists: 'CATEGORY_NAME_ALREADY_EXISTS',
 } as const;
 
 export type TransactionErrorCode = (typeof TransactionErrorCode)[keyof typeof TransactionErrorCode];
@@ -78,6 +84,13 @@ export const CATEGORY_ERROR_CODES: readonly TransactionErrorCode[] = [
   TransactionErrorCode.CategoryCardAdvanceOnly,
   TransactionErrorCode.CardPaymentCategoryRequired,
   TransactionErrorCode.CardAdvanceCategoryRequired,
+];
+
+/** Fallos al crear una categoría desde el formulario; se muestran junto a su nombre. */
+export const NEW_CATEGORY_ERROR_CODES: readonly TransactionErrorCode[] = [
+  TransactionErrorCode.CategoryNameRequired,
+  TransactionErrorCode.CategoryNameMaxLength,
+  TransactionErrorCode.CategoryNameAlreadyExists,
 ];
 
 export const DESCRIPTION_ERROR_CODES: readonly TransactionErrorCode[] = [TransactionErrorCode.DescriptionMaxLength];
