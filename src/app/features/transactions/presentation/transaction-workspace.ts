@@ -6,7 +6,9 @@ import { Transaction } from '../domain/transaction';
 export type WorkspaceNotice =
   | { kind: 'created'; transaction: Transaction }
   | { kind: 'updated' }
-  | { kind: 'removed' };
+  | { kind: 'removed' }
+  | { kind: 'categorized'; count: number }
+  | { kind: 'draftSaved' };
 
 /**
  * Estado que comparten el listado y los paneles laterales mientras conviven en pantalla.
@@ -35,6 +37,16 @@ export class TransactionWorkspace {
   /** Confirma la eliminación de un movimiento y pide al listado que se actualice. */
   removed(): void {
     this.notify({ kind: 'removed' });
+  }
+
+  /** Confirma una categorización masiva: solo cambian categorías, no cifras. */
+  categorized(count: number): void {
+    this.notify({ kind: 'categorized', count });
+  }
+
+  /** Confirma que se guardó un borrador: no cambia ninguna cifra, solo la lista de borradores. */
+  draftSaved(): void {
+    this.notify({ kind: 'draftSaved' });
   }
 
   /** Pide al listado que se actualice sin confirmar nada (por ejemplo, tras un mes cerrado en otro dispositivo). */

@@ -232,7 +232,8 @@
       "filterLabel": "Component",
       "calculated": "Calculated",
       "calculatedNote": "Interest marked “Calculated” already adds to spending, but it is the app’s calculation with the rate you entered, not the statement amount."
-    }
+    },
+    "quickEntry": "Quick entry"
   },
   "errors": {
     "PERIOD_INVALID": "That month is not valid.",

@@ -1,6 +1,13 @@
 import { Provider } from '@angular/core';
 import {
   CategorizeTransactionUseCase,
+  CategorizeTransactionsUseCase,
+  ConfirmStoredDraftUseCase,
+  DeleteStoredDraftUseCase,
+  GetLastAccountsUseCase,
+  ListStoredDraftsUseCase,
+  SaveStoredDraftUseCase,
+  SuggestCategoryUseCase,
   CreateTransactionCategoryUseCase,
   CreateTransactionUseCase,
   DeleteTransactionUseCase,
@@ -15,12 +22,14 @@ import {
 } from './application/transaction-use-cases';
 import {
   ExchangeRateRepository,
+  StoredDraftRepository,
   TransactionAccountOptionsRepository,
   TransactionCategoryOptionsRepository,
   TransactionRepository,
 } from './domain/transaction.repository';
 import {
   ExchangeRateHttpRepository,
+  StoredDraftHttpRepository,
   TransactionAccountOptionsHttpRepository,
   TransactionCategoryOptionsHttpRepository,
   TransactionHttpRepository,
@@ -40,6 +49,13 @@ export const TRANSACTION_USE_CASES: Provider[] = [
   ListTransactionCategoryOptionsUseCase,
   CategorizeTransactionUseCase,
   CreateTransactionCategoryUseCase,
+  CategorizeTransactionsUseCase,
+  SuggestCategoryUseCase,
+  GetLastAccountsUseCase,
+  ListStoredDraftsUseCase,
+  SaveStoredDraftUseCase,
+  DeleteStoredDraftUseCase,
+  ConfirmStoredDraftUseCase,
 ];
 
 /**
@@ -52,6 +68,7 @@ export function provideTransactions(): Provider[] {
     { provide: TransactionAccountOptionsRepository, useClass: TransactionAccountOptionsHttpRepository },
     { provide: TransactionCategoryOptionsRepository, useClass: TransactionCategoryOptionsHttpRepository },
     { provide: ExchangeRateRepository, useClass: ExchangeRateHttpRepository },
+    { provide: StoredDraftRepository, useClass: StoredDraftHttpRepository },
     ...TRANSACTION_USE_CASES,
   ];
 }

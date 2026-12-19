@@ -42,7 +42,9 @@
       "transferConverted": "Transfer saved: {{amount}} arrived",
       "dismiss": "Dismiss",
       "updated": "Transaction updated",
-      "removed": "Transaction deleted"
+      "removed": "Transaction deleted",
+      "categorized": "Category updated on {{count}} transactions",
+      "draftSaved": "Draft saved: it does not affect your balances until you confirm it"
     },
     "installments": "{{count}} installments",
     "edit": "Edit",
@@ -54,7 +56,12 @@
     "feeOf": "Advance fee",
     "managedByParent": "This fee is part of a cash advance: change or delete it from the advance.",
     "openAdvance": "Open advance",
-    "uncategorized": "Uncategorized"
+    "uncategorized": "Uncategorized",
+    "quickEntry": "Quick entry",
+    "select": {
+      "row": "Select {{name}}",
+      "page": "Select the transactions on this page"
+    }
   },
   "form": {
     "title": {
@@ -256,7 +263,13 @@
     "TRANSACTION_MANAGED_BY_PARENT": "This fee belongs to a cash advance: change or delete it from the advance.",
     "CATEGORY_NAME_REQUIRED": "Enter the category name.",
     "CATEGORY_NAME_MAX_LENGTH": "The name can be up to {{categoryNameMax}} characters.",
-    "CATEGORY_NAME_ALREADY_EXISTS": "You already have a category with that name. Look for it in the list."
+    "CATEGORY_NAME_ALREADY_EXISTS": "You already have a category with that name. Look for it in the list.",
+    "TRANSACTION_IDEMPOTENCY_CONFLICT": "This submission already recorded a transaction with different data. Check the list; to record a new one, save it again.",
+    "TRANSACTION_IDEMPOTENCY_KEY_INVALID": "We could not identify this entry. Reload the page and try again.",
+    "TRANSACTIONS_BULK_EMPTY": "Choose at least one transaction.",
+    "TRANSACTIONS_BULK_TOO_MANY": "You can categorize up to {{bulkMax}} transactions at a time.",
+    "TRANSACTION_DRAFT_NOT_FOUND": "We could not find that draft.",
+    "TRANSACTION_DRAFT_ALREADY_CONFIRMED": "That draft was already confirmed: its transaction is in the list."
   },
   "systemCategories": {
     "CARD_PAYMENT": "Card payment",
@@ -326,5 +339,63 @@
       "body": "Try another description, category, account or date range."
     },
     "uncategorized": "Uncategorized"
+  },
+  "quick": {
+    "title": "Quick entry",
+    "subtitle": "Amount and account. Everything else is optional and the date is today.",
+    "installments": "Installments",
+    "installmentsOption": "{{count}} installment(s)",
+    "installmentsHint": "No interest. To add a rate, use “More options”.",
+    "descriptionPlaceholder": "E.g. groceries, lunch, taxi",
+    "uncategorized": "No category",
+    "accountRequired": "Choose the account.",
+    "accountsError": "We could not load your accounts.",
+    "lastAccountUnavailable": "The last account you used is no longer available. Choose another one.",
+    "suggestion": "You usually use “{{name}}” with this description",
+    "useSuggestion": "Use",
+    "dismissSuggestion": "Dismiss",
+    "dismissSuggestionLabel": "Dismiss the suggestion “{{name}}”",
+    "today": "Date: today",
+    "more": "More options",
+    "submit": {
+      "expense": "Record expense",
+      "income": "Record income"
+    },
+    "saved": {
+      "expense": "Expense of {{amount}} recorded in {{account}}",
+      "income": "Income of {{amount}} recorded in {{account}}"
+    },
+    "savedDraft": "Draft saved. It does not affect your balances until you confirm it.",
+    "another": "Record another",
+    "done": "Done"
+  },
+  "drafts": {
+    "title": "Drafts",
+    "subtitle": "They do not affect your balances or spending until you confirm them.",
+    "save": "Save draft",
+    "update": "Update draft",
+    "saving": "Saving…",
+    "complete": "Complete",
+    "completeLabel": "Complete the draft {{name}}",
+    "remove": "Delete",
+    "removeLabel": "Delete the draft {{name}}",
+    "removing": "Deleting…",
+    "untitled": "{{type}} without description",
+    "noAmount": "No amount",
+    "loadError": "We could not load your drafts."
+  },
+  "bulk": {
+    "label": "Selected transactions",
+    "selected": "{{count}} selected",
+    "total": "Total",
+    "categoryLabel": "Category for all",
+    "categoryPlaceholder": "Choose a category",
+    "apply": "Assign category",
+    "remove": "Remove category",
+    "clear": "Clear selection",
+    "applying": "Applying…",
+    "mixedTypes": "You selected income and expenses: you can only remove their category. To assign one, choose transactions of the same type.",
+    "tooMany": "You can categorize up to {{max}} transactions at a time.",
+    "unchangedNote": "Only the category changes: amounts, dates, accounts, installments and balances stay the same."
   }
 }

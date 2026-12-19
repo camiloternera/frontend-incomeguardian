@@ -27,6 +27,14 @@
         }
       </button>
       <a
+        data-testid="quick-entry"
+        class="inline-flex min-h-11 items-center gap-2 rounded-lg border border-ig-border bg-transparent px-4 text-[14px] font-bold text-ig-text no-underline hover:bg-ig-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ig-accent"
+        routerLink="/transactions/quick"
+      >
+        <svg lucideZap [size]="16" aria-hidden="true"></svg>
+        {{ t('dashboard.home.quickEntry') }}
+      </a>
+      <a
         data-testid="add-movement"
         class="inline-flex min-h-11 items-center gap-2 rounded-lg border border-ig-accent bg-ig-accent px-5 text-[14px] font-bold text-ig-on-accent no-underline hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ig-accent"
         routerLink="/transactions/new/expense"

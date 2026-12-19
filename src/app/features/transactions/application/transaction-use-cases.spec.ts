@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { Observable, of } from 'rxjs';
+import { EMPTY, Observable, of } from 'rxjs';
 import {
   ExchangeRate,
   InstallmentPreview,
@@ -128,6 +128,19 @@ class MemoryTransactionRepository extends TransactionRepository {
   previewInstallments(request: InstallmentPreviewRequest): Observable<InstallmentPreview> {
     this.previews.push(request);
     return of(PREVIEW);
+  }
+
+  // Fase 04: sus casos de uso se prueban en quick-entry-use-cases.spec.ts con los falsos del dominio.
+  categorizeMany(): Observable<never> {
+    return EMPTY;
+  }
+
+  suggestCategory(): Observable<null> {
+    return of(null);
+  }
+
+  lastAccounts(): Observable<never> {
+    return EMPTY;
   }
 }
 

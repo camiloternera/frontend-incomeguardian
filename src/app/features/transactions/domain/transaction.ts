@@ -471,3 +471,101 @@ export function previewDestinationAmount(
 
   return roundAwayFromZero(from === 'COP' ? amount / rate : amount * rate);
 }
+
+/** Máximo de movimientos que se categorizan en una sola operación (igual que el backend). */
+export const BULK_CATEGORIZE_MAX = 100;
+
+/** Resultado de categorizar varios movimientos a la vez. */
+export interface BulkCategorizeResult {
+  /** Movimientos pedidos. */
+  count: number;
+  /** Cuántos cambiaron de verdad (los que ya tenían esa categoría no cuentan). */
+  changed: number;
+  items: Transaction[];
+}
+
+/** Categoría que el historial propio del usuario sugiere para una descripción. Nunca se aplica sola. */
+export interface CategorySuggestion {
+  categoryId: number;
+  categoryName: string;
+  /** Cuántas veces la usó con esa descripción. */
+  uses: number;
+}
+
+/** Última cuenta usada en cada tipo, solo si sigue disponible; null si hay que pedirla. */
+export interface LastAccounts {
+  incomeAccountId: number | null;
+  expenseAccountId: number | null;
+  transferFromAccountId: number | null;
+  transferToAccountId: number | null;
+}
+
+/** La cuenta que se sugiere para un tipo de movimiento nuevo, solo si está entre las que se pueden usar. */
+export function suggestedAccountId(
+  last: LastAccounts | null,
+  type: 'income' | 'expense',
+  usable: readonly Pick<TransactionAccountOption, 'id'>[],
+): number | null {
+  const id = type === 'income' ? last?.incomeAccountId : last?.expenseAccountId;
+
+  return id != null && usable.some((account) => account.id === id) ? id : null;
+}
+
+/**
+ * Borrador guardado en el backend: un movimiento a medio registrar que no afecta saldos, gastos,
+ * cuotas ni topes hasta confirmarlo. Se llama distinto de `TransactionDraft` (el cuerpo del formulario).
+ */
+export interface StoredDraft {
+  id: number;
+  type: TransactionType;
+  amount: number | null;
+  /** Instante UTC con `Z`; null si aún no tiene fecha (al confirmar se usa hoy). */
+  date: string | null;
+  fromAccountId: number | null;
+  toAccountId: number | null;
+  categoryId: number | null;
+  description: string | null;
+  installments: number | null;
+  annualInterestRate: number | null;
+  advanceFee: number | null;
+  createdAt: string;
+  updatedAt: string | null;
+}
+
+/** Datos con los que se guarda o actualiza un borrador: solo el tipo es obligatorio. */
+export type StoredDraftInput = Omit<StoredDraft, 'id' | 'createdAt' | 'updatedAt'>;
+
+/**
+ * Valores con los que el formulario completo se abre desde el registro rápido o un borrador
+ * («Más opciones»): lo que la persona ya escribió no se pierde.
+ */
+export interface TransactionPrefill {
+  type: TransactionType;
+  amount: number | null;
+  fromAccountId: number | null;
+  toAccountId: number | null;
+  categoryId: number | null;
+  description: string | null;
+  installments: number | null;
+  annualInterestRate: number | null;
+  /** Fecha `YYYY-MM-DD`; null para hoy. */
+  day: string | null;
+  /** Borrador que se confirma al guardar, en lugar de crear un movimiento suelto. */
+  draftId: number | null;
+}
+
+/** Total por moneda de una selección de movimientos (cada uno en la moneda en que se muestra). */
+export function totalsByCurrency(
+  items: readonly { currency: string; amount: number }[],
+): { currency: string; amount: number }[] {
+  const totals = new Map<string, number>();
+
+  for (const item of items) {
+    // En milésimas para no acumular errores de punto flotante.
+    totals.set(item.currency, (totals.get(item.currency) ?? 0) + Math.round(item.amount * 1000));
+  }
+
+  return [...totals.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([currency, amount]) => ({ currency, amount: amount / 1000 }));
+}

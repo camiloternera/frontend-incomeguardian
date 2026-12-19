@@ -1,7 +1,12 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { Observable, map, of } from 'rxjs';
 import {
+  BulkCategorizeResult,
+  CategorySuggestion,
   ExchangeRate,
+  LastAccounts,
+  StoredDraft,
+  StoredDraftInput,
   InstallmentPreview,
   InstallmentPreviewRequest,
   Transaction,
@@ -16,6 +21,7 @@ import {
 } from '../domain/transaction';
 import {
   ExchangeRateRepository,
+  StoredDraftRepository,
   TransactionAccountOptionsRepository,
   TransactionCategoryOptionsRepository,
   TransactionRepository,
@@ -54,8 +60,9 @@ export class SummarizeTransactionsUseCase {
 export class CreateTransactionUseCase {
   private readonly repository = inject(TransactionRepository);
 
-  execute(draft: TransactionDraft): Observable<Transaction> {
-    return this.repository.create(trimmed(draft));
+  /** `idempotencyKey`: la misma en los reintentos de este movimiento, una nueva para el siguiente. */
+  execute(draft: TransactionDraft, idempotencyKey?: string): Observable<Transaction> {
+    return this.repository.create(trimmed(draft), idempotencyKey);
   }
 }
 
@@ -142,5 +149,84 @@ export class ListTransactionCategoryOptionsUseCase {
   /** Categorías del tipo de movimiento pedido (o todas), ordenadas por nombre. */
   execute(type?: TransactionType): Observable<TransactionCategoryOption[]> {
     return this.repository.list(type).pipe(map(byName));
+  }
+}
+
+@Injectable()
+export class CategorizeTransactionsUseCase {
+  private readonly repository = inject(TransactionRepository);
+
+  /** Misma categoría (o ninguna) para todos; si alguno no la admite, no cambia ninguno. */
+  execute(ids: readonly number[], categoryId: number | null): Observable<BulkCategorizeResult> {
+    return this.repository.categorizeMany([...new Set(ids)], categoryId);
+  }
+}
+
+/** Descripción comparable: sin espacios de sobra y en minúsculas, como la normaliza el backend. */
+export function normalizeDescription(description: string | null | undefined): string {
+  return (description ?? '').replace(/\s+/g, ' ').trim().toLocaleLowerCase();
+}
+
+@Injectable()
+export class SuggestCategoryUseCase {
+  private readonly repository = inject(TransactionRepository);
+
+  /** Sugerencia desde el historial propio; null sin descripción. Nunca se aplica sola. */
+  execute(type: 'income' | 'expense', description: string | null): Observable<CategorySuggestion | null> {
+    const text = (description ?? '').replace(/\s+/g, ' ').trim();
+
+    return text ? this.repository.suggestCategory(type, text) : of(null);
+  }
+}
+
+@Injectable()
+export class GetLastAccountsUseCase {
+  private readonly repository = inject(TransactionRepository);
+
+  execute(): Observable<LastAccounts> {
+    return this.repository.lastAccounts();
+  }
+}
+
+/** Recorta la descripción del borrador y la deja en null si queda vacía. */
+function trimmedInput(input: StoredDraftInput): StoredDraftInput {
+  return { ...input, description: input.description?.trim() || null };
+}
+
+@Injectable()
+export class ListStoredDraftsUseCase {
+  private readonly repository = inject(StoredDraftRepository);
+
+  execute(): Observable<StoredDraft[]> {
+    return this.repository.list();
+  }
+}
+
+@Injectable()
+export class SaveStoredDraftUseCase {
+  private readonly repository = inject(StoredDraftRepository);
+
+  /** Crea el borrador, o reemplaza sus datos si ya tiene id. */
+  execute(input: StoredDraftInput, id: number | null = null): Observable<StoredDraft> {
+    return id === null ? this.repository.create(trimmedInput(input)) : this.repository.update(id, trimmedInput(input));
+  }
+}
+
+@Injectable()
+export class DeleteStoredDraftUseCase {
+  private readonly repository = inject(StoredDraftRepository);
+
+  execute(id: number): Observable<void> {
+    return this.repository.remove(id);
+  }
+}
+
+@Injectable()
+export class ConfirmStoredDraftUseCase {
+  private readonly repository = inject(StoredDraftRepository);
+
+  /** Registra el borrador con los datos finales; reintentarlo devuelve el mismo movimiento. */
+  execute(id: number, draft: TransactionDraft): Observable<Transaction> {
+    return this.repository.confirm(id, trimmed(draft));
   }
 }

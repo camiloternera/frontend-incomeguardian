@@ -14,6 +14,7 @@ import {
   LucidePencil,
   LucidePlus,
   LucideTrash2,
+  LucideZap,
 } from '@lucide/angular';
 import { Subscription, catchError, of, startWith, switchMap } from 'rxjs';
 import { GENERIC_ERROR_KEY } from '@core/http/api-error';
@@ -30,6 +31,7 @@ import {
   SummarizeTransactionsUseCase,
 } from '../../../application/transaction-use-cases';
 import {
+  BulkCategorizeResult,
   CurrencySummary,
   TRANSACTION_PAGE_SIZE,
   Transaction,
@@ -66,6 +68,11 @@ import {
   hasTransactionFilters,
 } from '../../components/transaction-filters/transaction-filters.component';
 import { MoneyPipe } from '@shared/money/money.pipe';
+import {
+  BulkCategorizeBarComponent,
+  SelectedTransaction,
+} from '../../components/bulk-categorize-bar/bulk-categorize-bar.component';
+import { StoredDraftsComponent } from '../../components/stored-drafts/stored-drafts.component';
 
 /** Texto ya resuelto para la fila de un movimiento. */
 interface TransactionRow {
@@ -152,6 +159,9 @@ function capitalized(text: string, locale: string): string {
     TransactionFiltersComponent,
     ClosedMonthBadgeComponent,
     PeriodOverlaysComponent,
+    BulkCategorizeBarComponent,
+    StoredDraftsComponent,
+    LucideZap,
     LucideArrowDownLeft,
     LucideArrowRightLeft,
     LucideArrowUpRight,
@@ -197,6 +207,8 @@ export class TransactionListPageComponent {
   protected readonly loadError = signal('');
   /** Resumen de todo el mes; `null` mientras se pide o si falló. */
   private readonly totals = signal<TransactionSummary | null>(null);
+  /** Movimientos seleccionados en la página para categorizarlos juntos. */
+  protected readonly selectedIds = signal<ReadonlySet<number>>(new Set());
   /** Si el panel de registro está abierto (hay una ruta hija activa). */
   protected readonly panelOpen = signal(false);
 
@@ -376,6 +388,33 @@ export class TransactionListPageComponent {
     });
   });
 
+  /** Filas de la página que se pueden categorizar en bloque: ingresos y gastos editables. */
+  protected readonly selectableRows = computed(() =>
+    this.groups().flatMap((group) => group.rows.filter((row) => this.isSelectable(row.transaction))),
+  );
+
+  /** La selección, con la moneda de cada monto, para la barra de categorización. */
+  protected readonly selection = computed<SelectedTransaction[]>(() => {
+    const ids = this.selectedIds();
+
+    return this.selectableRows()
+      .filter((row) => ids.has(row.transaction.id))
+      .map((row) => ({ transaction: row.transaction, currency: row.currency }));
+  });
+
+  /** «Seleccionar la página»: marcado si están todas, a medias si hay algunas. */
+  protected readonly pageSelection = computed<'all' | 'some' | 'none'>(() => {
+    const selectable = this.selectableRows().length;
+    const selected = this.selection().length;
+
+    return selected === 0 ? 'none' : selected === selectable ? 'all' : 'some';
+  });
+
+  /** Categorías para la barra de selección. */
+  protected readonly bulkCategories = computed(() => this.categoryOptions());
+  /** Cuentas para nombrar la moneda de los borradores. */
+  protected readonly draftAccounts = computed(() => this.accounts());
+
   /** Mensaje de confirmación del último movimiento registrado. */
   protected readonly noticeMessage = computed(() => {
     const notice = this.notice();
@@ -383,6 +422,10 @@ export class TransactionListPageComponent {
 
     if (!notice) {
       return null;
+    }
+
+    if (notice.kind === 'categorized') {
+      return { key: 'transactions.list.notice.categorized', params: { count: notice.count } };
     }
 
     if (notice.kind !== 'created') {
@@ -519,6 +562,44 @@ export class TransactionListPageComponent {
     return transactionName(transaction, (key) => this.transloco.translate(key));
   }
 
+  /** Solo ingresos y gastos que se pueden modificar; las comisiones se gestionan desde su avance. */
+  protected isSelectable(transaction: Transaction): boolean {
+    return transaction.type !== 'transfer' && transaction.canModify && transaction.parentTransactionId === null;
+  }
+
+  protected isSelected(id: number): boolean {
+    return this.selectedIds().has(id);
+  }
+
+  protected toggleSelected(id: number): void {
+    this.selectedIds.update((current) => {
+      const next = new Set(current);
+
+      if (!next.delete(id)) {
+        next.add(id);
+      }
+
+      return next;
+    });
+  }
+
+  /** Marca todas las de la página, o las suelta si ya estaban todas. */
+  protected togglePage(): void {
+    this.selectedIds.set(
+      this.pageSelection() === 'all' ? new Set() : new Set(this.selectableRows().map((row) => row.transaction.id)),
+    );
+  }
+
+  protected clearSelection(): void {
+    this.selectedIds.set(new Set());
+  }
+
+  /** La categorización ya se aplicó: se confirma y se recarga la lista (los totales no cambian). */
+  protected categorized(result: BulkCategorizeResult): void {
+    this.clearSelection();
+    this.workspace.categorized(result.count);
+  }
+
   protected retry(): void {
     this.load(this.page());
     this.loadTotals();
@@ -547,6 +628,8 @@ export class TransactionListPageComponent {
   }
 
   private load(page: number): void {
+    // La selección es de la página visible: al cambiar de página o recargar se suelta.
+    this.selectedIds.set(new Set());
     this.page.set(page);
     this.result.set(null);
     this.loadError.set('');

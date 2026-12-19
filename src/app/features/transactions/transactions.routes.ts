@@ -28,6 +28,10 @@ const knownType: CanActivateFn = (route, state) => {
   });
 };
 
+/** Registro rápido: monto y cuenta, con la fecha de hoy; se abre en el mismo lugar que el panel. */
+const loadQuickEntry = () =>
+  import('./presentation/components/quick-entry/quick-entry.component').then((m) => m.QuickEntryComponent);
+
 /** El detalle de un movimiento (su plan de cuotas) se abre en el mismo lugar que el panel. */
 const loadDetail = () =>
   import('./presentation/components/transaction-detail/transaction-detail.component').then(
@@ -54,6 +58,7 @@ export const transactionsRoutes: Routes = [
     component: TransactionListPageComponent,
     children: [
       { path: 'new', pathMatch: 'full', redirectTo: 'new/expense' },
+      { path: 'quick', loadComponent: loadQuickEntry },
       { path: 'new/:type', canActivate: [knownType], loadComponent: loadPanel },
       // Editar reutiliza el panel de registro con los datos del movimiento.
       { path: ':id/edit', canActivate: [numericId], loadComponent: loadPanel },

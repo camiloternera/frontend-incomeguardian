@@ -232,7 +232,8 @@
       "filterLabel": "Componente",
       "calculated": "Calculado",
       "calculatedNote": "Los intereses marcados como «Calculado» ya suman al gasto, pero son un cálculo de la app con la tasa registrada, no el valor del extracto."
-    }
+    },
+    "quickEntry": "Registro rápido"
   },
   "errors": {
     "PERIOD_INVALID": "Ese mes no es válido.",
