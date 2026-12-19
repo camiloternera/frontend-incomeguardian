@@ -51,6 +51,9 @@
   --color-ig-accent: var(--ig-accent);
   --color-ig-accent-text: var(--ig-accent-text);
   --color-ig-on-accent: var(--ig-on-accent);
+  /* Estados de alerta de presupuestos: advertencia y crítico/excedido. Siempre acompañados de texto. */
+  --color-ig-warning: var(--ig-warning);
+  --color-ig-danger: var(--ig-danger);
 }
 
 /* Forest también como selector explícito, para que una miniatura Forest se vea bien dentro de otro tema. */
@@ -65,6 +68,8 @@
   --ig-accent: #25e27b;
   --ig-accent-text: #25e27b;
   --ig-on-accent: #07160d;
+  --ig-warning: #f2c14e;
+  --ig-danger: #ff8f80;
 }
 
 :root {
@@ -85,6 +90,8 @@
   --ig-accent: #25c76a;
   --ig-accent-text: #0f7a42;
   --ig-on-accent: #07160d;
+  --ig-warning: #8a5300;
+  --ig-danger: #b3261e;
 }
 
 [data-theme='noir'] {
@@ -97,6 +104,8 @@
   --ig-accent: #25e27b;
   --ig-accent-text: #25e27b;
   --ig-on-accent: #07160d;
+  --ig-warning: #f2c14e;
+  --ig-danger: #ff8f80;
 }
 
 html,

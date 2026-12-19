@@ -402,5 +402,22 @@
     "mixedTypes": "Seleccionaste ingresos y gastos: solo puedes quitarles la categoría. Para asignar una, elige movimientos del mismo tipo.",
     "tooMany": "Puedes categorizar hasta {{max}} movimientos a la vez.",
     "unchangedNote": "Solo cambia la categoría: montos, fechas, cuentas, cuotas y saldos quedan igual."
+  },
+  "budgetImpact": {
+    "title": "Impacto en tus presupuestos",
+    "note": "Es solo un aviso: puedes guardar el movimiento de todos modos.",
+    "exceeds": "Esta compra excederá tu presupuesto «{{name}}» en {{amount}} ({{month}}).",
+    "exceedsMonths": "Esta compra excederá tu presupuesto «{{name}}» en {{count}} meses, por {{amount}} en total.",
+    "alreadyExceeded": "Tu presupuesto «{{name}}» ya está excedido; este movimiento suma al exceso.",
+    "fits": "Usará parte de tu presupuesto «{{name}}».",
+    "row": "{{month}}: +{{added}} → {{projected}} de {{limit}} ({{percent}}); quedarán {{remaining}}.",
+    "rowOver": "{{month}}: +{{added}} → {{projected}} de {{limit}} ({{percent}}); excedido en {{remaining}}.",
+    "estimated": "incluye interés estimado",
+    "metric": {
+      "monthlyExpenses": "Gasto mensual: cuenta la cuota de cada mes.",
+      "cardPurchases": "Nuevas compras con TC: cuenta el valor total en el mes de la compra.",
+      "newDebt": "Nuevas compras con TC y avances: cuenta el valor total en el mes del movimiento.",
+      "debtObligations": "Obligaciones financieras: cuenta cada cuota en su mes de pago."
+    }
   }
 }

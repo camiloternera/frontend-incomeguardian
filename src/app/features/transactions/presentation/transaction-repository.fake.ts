@@ -28,9 +28,11 @@ import {
   ExchangeRateRepository,
   StoredDraftRepository,
   TransactionAccountOptionsRepository,
+  TransactionBudgetImpactRepository,
   TransactionCategoryOptionsRepository,
   TransactionRepository,
 } from '../domain/transaction.repository';
+import { BudgetPlanImpactItem, BudgetPlanImpactRequest } from '../domain/budget-plan-impact';
 import { TransactionError, TransactionErrorCode } from '../domain/transaction-error';
 import { transactionsRoutes } from '../transactions.routes';
 
@@ -542,6 +544,20 @@ export class FakeStoredDraftRepository extends StoredDraftRepository {
   }
 }
 
+/** Impacto en presupuestos en memoria: devuelve `items` y anota cada consulta. */
+export class FakeTransactionBudgetImpactRepository extends TransactionBudgetImpactRepository {
+  items: BudgetPlanImpactItem[] = [];
+  failWith: unknown = null;
+  requests: BudgetPlanImpactRequest[] = [];
+
+  impact(request: BudgetPlanImpactRequest): Observable<BudgetPlanImpactItem[]> {
+    this.requests.push(request);
+    const error = this.failWith;
+
+    return error ? throwError(() => error) : of([...this.items]);
+  }
+}
+
 /** Los puertos falsos del dominio, enlazados entre sí. */
 export class TransactionFakes {
   readonly accounts = new FakeTransactionAccountOptionsRepository();
@@ -549,6 +565,8 @@ export class TransactionFakes {
   readonly rates = new FakeExchangeRateRepository();
   readonly transactions = new FakeTransactionRepository(this.accounts);
   readonly drafts = new FakeStoredDraftRepository(this.transactions);
+  /** Impacto en presupuestos del formulario; sin presupuestos afectados por defecto. */
+  readonly budgetImpact = new FakeTransactionBudgetImpactRepository();
   /** El cierre de períodos que usa la nota de fecha cerrada del formulario. */
   readonly periods = new FakePeriodRepository();
 }
@@ -570,6 +588,7 @@ export function fakeTransactionsRoutes(fakes = new TransactionFakes()): Routes {
             { provide: TransactionCategoryOptionsRepository, useValue: fakes.categories },
             { provide: ExchangeRateRepository, useValue: fakes.rates },
             { provide: StoredDraftRepository, useValue: fakes.drafts },
+            { provide: TransactionBudgetImpactRepository, useValue: fakes.budgetImpact },
             ...provideFakePeriods(fakes.periods),
           ],
         },

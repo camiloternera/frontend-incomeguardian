@@ -40,6 +40,7 @@ import {
   usagePercent,
 } from '../../../domain/budget';
 import { BudgetError } from '../../../domain/budget-error';
+import { BudgetPlansSectionComponent } from '../../components/budget-plans-section/budget-plans-section.component';
 import { formatMoney, monthLabel, monthName } from '../../budget-format';
 import { BudgetWorkspace, rowKey } from '../../budget-workspace';
 
@@ -159,6 +160,7 @@ export const BUDGETS_URL = '/budgets';
     ReopenPeriodButtonComponent,
     SelectComponent,
     InfoTooltipComponent,
+    BudgetPlansSectionComponent,
     LucideChevronLeft,
     LucideChevronRight,
     LucideLock,

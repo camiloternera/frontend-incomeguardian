@@ -24,8 +24,10 @@ import {
   StoredDraftRepository,
   TransactionAccountOptionsRepository,
   TransactionCategoryOptionsRepository,
+  TransactionBudgetImpactRepository,
   TransactionRepository,
 } from '../domain/transaction.repository';
+import { BudgetPlanImpactItem, BudgetPlanImpactRequest } from '../domain/budget-plan-impact';
 
 /** Ordena por nombre sin distinguir mayúsculas ni tildes. */
 function byName<T extends { name: string }>(items: readonly T[]): T[] {
@@ -228,5 +230,23 @@ export class ConfirmStoredDraftUseCase {
   /** Registra el borrador con los datos finales; reintentarlo devuelve el mismo movimiento. */
   execute(id: number, draft: TransactionDraft): Observable<Transaction> {
     return this.repository.confirm(id, trimmed(draft));
+  }
+}
+
+@Injectable()
+export class GetBudgetPlanImpactUseCase {
+  private readonly repository = inject(TransactionBudgetImpactRepository);
+
+  /** Presupuestos que afectaría el movimiento, por mes y luego por nombre. Solo consulta: no guarda nada. */
+  execute(request: BudgetPlanImpactRequest): Observable<BudgetPlanImpactItem[]> {
+    return this.repository
+      .impact(request)
+      .pipe(
+        map((items) =>
+          [...items].sort(
+            (a, b) => a.year * 12 + a.month - (b.year * 12 + b.month) || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
+          ),
+        ),
+      );
   }
 }

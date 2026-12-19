@@ -18,6 +18,7 @@ import {
   TransactionSummary,
   TransactionType,
 } from './transaction';
+import { BudgetPlanImpactItem, BudgetPlanImpactRequest } from './budget-plan-impact';
 
 /**
  * Puerto: cómo llega el dominio de movimientos al backend. Se implementa en infrastructure.
@@ -103,4 +104,12 @@ export abstract class TransactionCategoryOptionsRepository {
 /** Puerto: la TRM vigente para una fecha `YYYY-MM-DD` (hoy en Colombia si se omite). */
 export abstract class ExchangeRateRepository {
   abstract trm(date?: string): Observable<ExchangeRate>;
+}
+
+/**
+ * Puerto: impacto (solo consulta) de un movimiento en los presupuestos del usuario. Solo trae los presupuestos
+ * afectados; ingresos y transferencias que no son avances no afectan ninguno.
+ */
+export abstract class TransactionBudgetImpactRepository {
+  abstract impact(request: BudgetPlanImpactRequest): Observable<BudgetPlanImpactItem[]>;
 }

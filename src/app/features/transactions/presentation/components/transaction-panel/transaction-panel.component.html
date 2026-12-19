@@ -978,6 +978,9 @@
             }
           }
 
+          <!-- Aviso de impacto en los presupuestos: informativo, nunca bloquea guardar -->
+          <app-budget-plan-impact [request]="budgetPlanImpactRequest()" />
+
           @if (paymentOutcome(); as outcome) {
             <dl data-testid="payment-outcome" class="m-0 grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 rounded-lg border border-ig-border p-4 text-[13px] tabular-nums">
               @if (outcome.fromAfter) {

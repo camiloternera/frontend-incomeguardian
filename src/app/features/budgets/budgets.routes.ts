@@ -8,6 +8,10 @@ import { BudgetListPageComponent } from './presentation/pages/budget-list/budget
 const loadPanel = () =>
   import('./presentation/components/budget-panel/budget-panel.component').then((m) => m.BudgetPanelComponent);
 
+/** Crear o editar un presupuesto multidimensional abre su panel en el mismo lugar. */
+const loadPlanPanel = () =>
+  import('./presentation/components/budget-plan-panel/budget-plan-panel.component').then((m) => m.BudgetPlanPanelComponent);
+
 export const budgetsRoutes: Routes = [
   {
     path: '',
@@ -15,6 +19,8 @@ export const budgetsRoutes: Routes = [
     component: BudgetListPageComponent,
     children: [
       { path: 'new', loadComponent: loadPanel },
+      { path: 'plans/new', loadComponent: loadPlanPanel },
+      { path: 'plans/:planId', loadComponent: loadPlanPanel },
       { path: ':categoryId/:currency', loadComponent: loadPanel },
     ],
   },

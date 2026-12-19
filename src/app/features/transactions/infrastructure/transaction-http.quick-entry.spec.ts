@@ -28,7 +28,7 @@ const EXPENSE = {
 };
 const KEY = '3f2b8c1e-8a4d-4c1e-9b7a-1d2e3f4a5b6c';
 
-describe('TransactionHttpRepository · fase 04', () => {
+describe('TransactionHttpRepository · registro rápido, categorización masiva y borradores', () => {
   let http: HttpTestingController;
   let repository: TransactionHttpRepository;
   let drafts: StoredDraftHttpRepository;
