@@ -192,3 +192,44 @@ export interface StoredDraftDto extends StoredDraftRequestDto {
   updatedAt: string | null;
   confirmedTransactionId: number | null;
 }
+
+/** Cuerpo de `POST /api/v1/budget-plans/impact`. */
+export interface BudgetImpactRequestDto {
+  /** 2 gasto, 3 transferencia (avance si sale de una tarjeta hacia una cuenta normal). */
+  transactionTypeId: number;
+  fromAccountId: number | null;
+  toAccountId: number | null;
+  categoryId: number | null;
+  amount: number;
+  date: string | null;
+  installments: number | null;
+  annualInterestRate: number | null;
+  excludeTransactionId: number | null;
+}
+
+export interface BudgetImpactItemDto {
+  planId: number;
+  name: string;
+  scope?: string | null;
+  metric: string;
+  currency: string;
+  year: number;
+  month: number;
+  dueDate?: string | null;
+  limit: number;
+  currentConsumption: number;
+  added: number;
+  projectedConsumption: number;
+  remaining: number;
+  usagePercentage: number | null;
+  overrun?: number | null;
+  exceedsBy?: number | null;
+  alertLevelBefore?: string | null;
+  alertLevelAfter?: string | null;
+  isEstimated?: boolean | null;
+}
+
+/** Respuesta de `POST /api/v1/budget-plans/impact`. */
+export interface BudgetImpactDto {
+  items?: BudgetImpactItemDto[] | null;
+}

@@ -21,6 +21,16 @@ import {
   BudgetRepository,
   BudgetTarget,
 } from '../domain/budget.repository';
+import {
+  BudgetAccountOption,
+  BudgetPlan,
+  BudgetPlanAlert,
+  BudgetPlanInput,
+  BudgetPlanMonth,
+  BudgetPlanProjection,
+  BudgetPlanStatus,
+} from '../domain/budget-plan';
+import { BudgetAccountOptionsRepository, BudgetPlanAlertAck, BudgetPlanRepository } from '../domain/budget-plan.repository';
 import { budgetsRoutes } from '../budgets.routes';
 
 /** Devuelve el error pendiente (una sola vez) o el valor calculado. */
@@ -202,11 +212,202 @@ export class FakeBudgetMovementsRepository extends BudgetMovementsRepository {
   }
 }
 
+/** Arma la definición de un presupuesto multidimensional con valores por defecto razonables. */
+export function budgetPlan(overrides: Partial<BudgetPlan> & Pick<BudgetPlan, 'id' | 'name'>): BudgetPlan {
+  return {
+    scope: 'global',
+    metric: 'monthlyExpenses',
+    currencyId: overrides.currency === 'USD' ? 2 : 1,
+    currency: 'COP',
+    amount: 1000000,
+    isRecurring: true,
+    start: { year: 2026, month: 1 },
+    end: null,
+    categories: [],
+    accounts: [],
+    alertsEnabled: true,
+    warningPercent: 70,
+    criticalPercent: 90,
+    isLocked: false,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: null,
+    ...overrides,
+  };
+}
+
+/** Estado de un presupuesto en un mes con valores coherentes a partir del límite y el consumo. */
+export function planStatus(
+  plan: BudgetPlan,
+  month: BudgetMonth,
+  overrides: Partial<Omit<BudgetPlanStatus, 'plan'>> = {},
+): BudgetPlanStatus {
+  const limit = overrides.limit ?? plan.amount;
+  const consumption = overrides.consumption ?? 0;
+  const estimatedAmount = overrides.estimatedAmount ?? 0;
+  const scheduledAmount = overrides.scheduledAmount ?? 0;
+  const usage = limit > 0 ? Math.round((consumption / limit) * 1000) / 10 : null;
+  const projectedConsumption = consumption + estimatedAmount;
+
+  return {
+    plan,
+    year: month.year,
+    month: month.month,
+    limit,
+    consumption,
+    remaining: limit - consumption,
+    overrun: Math.max(0, consumption - limit),
+    usagePercentage: usage,
+    projectedConsumption,
+    projectedRemaining: limit - projectedConsumption,
+    projectedUsagePercentage: limit > 0 ? Math.round((projectedConsumption / limit) * 1000) / 10 : null,
+    confirmedAmount: consumption - scheduledAmount,
+    scheduledAmount,
+    estimatedAmount,
+    hasEstimates: estimatedAmount > 0,
+    alertLevel:
+      usage === null ? 'none' : usage >= 100 ? 'exceeded' : usage >= plan.criticalPercent ? 'critical' : usage >= plan.warningPercent ? 'warning' : 'none',
+    pendingPayment: null,
+    breakdown: [],
+    ...overrides,
+  };
+}
+
+/** Presupuestos multidimensionales en memoria: estado por mes, definiciones, alertas y escrituras anotadas. */
+export class FakeBudgetPlanRepository extends BudgetPlanRepository {
+  /** Estado por mes (`YYYY-MM`); un mes sin entrada vuelve sin presupuestos. */
+  months: Record<string, BudgetPlanMonth> = {};
+  /** Definiciones por id, para `get`. */
+  plans: BudgetPlan[] = [];
+  /** Alertas por mes (`YYYY-MM`). */
+  alertsByMonth: Record<string, BudgetPlanAlert[]> = {};
+  failWith: unknown = null;
+  writeFailWith: unknown = null;
+  alertsFailWith: unknown = null;
+  projectionFailWith: unknown = null;
+  requested: BudgetMonth[] = [];
+  projectionRequests: { from: BudgetMonth; months: number }[] = [];
+  calls: { action: string; args: unknown[] }[] = [];
+  private nextId = 100;
+
+  month(month: BudgetMonth): Observable<BudgetPlanMonth> {
+    this.requested.push(month);
+
+    return respond(this, () => this.months[formatMonthKey(month)] ?? { ...month, isClosed: false, isFuture: false, plans: [] });
+  }
+
+  definitions(): Observable<BudgetPlan[]> {
+    return respond(this, () => [...this.plans]);
+  }
+
+  get(id: number): Observable<BudgetPlan> {
+    const plan = this.plans.find((item) => item.id === id);
+
+    if (!plan && !this.failWith) {
+      return throwError(() => this.notFound);
+    }
+
+    return respond(this, () => plan!);
+  }
+
+  /** Error que devuelve `get` cuando el id no existe; los specs lo reemplazan por un `BudgetError`. */
+  notFound: unknown = new Error('not found');
+
+  create(input: BudgetPlanInput): Observable<BudgetPlan> {
+    return this.write('create', [input], () => this.toPlan(this.nextId++, input));
+  }
+
+  update(id: number, input: BudgetPlanInput): Observable<BudgetPlan> {
+    return this.write('update', [id, input], () => this.toPlan(id, input));
+  }
+
+  remove(id: number): Observable<void> {
+    return this.write('remove', [id], () => undefined);
+  }
+
+  projection(from: BudgetMonth, months: number): Observable<BudgetPlanProjection> {
+    this.projectionRequests.push({ from, months });
+    const owner = { failWith: this.projectionFailWith };
+    this.projectionFailWith = null;
+
+    return respond(owner, () => ({
+      months: Array.from({ length: months }, (_, index) => {
+        const month = shiftMonth(from, index);
+
+        return this.months[formatMonthKey(month)] ?? { ...month, isClosed: false, isFuture: index > 0, plans: [] };
+      }),
+    }));
+  }
+
+  alerts(month: BudgetMonth): Observable<BudgetPlanAlert[]> {
+    const owner = { failWith: this.alertsFailWith };
+    this.alertsFailWith = null;
+
+    return respond(owner, () => [...(this.alertsByMonth[formatMonthKey(month)] ?? [])]);
+  }
+
+  acknowledge(planId: number, ack: BudgetPlanAlertAck): Observable<void> {
+    return this.write('acknowledge', [planId, ack], () => {
+      const key = formatMonthKey(ack);
+      // Reconocido: el umbral (y los menores) no vuelve a llegar ese mes.
+      this.alertsByMonth[key] = (this.alertsByMonth[key] ?? []).filter(
+        (alert) => !(alert.planId === planId && alert.threshold <= ack.threshold),
+      );
+    });
+  }
+
+  private write<T>(action: string, args: unknown[], value: () => T): Observable<T> {
+    this.calls.push({ action, args });
+    const owner = { failWith: this.writeFailWith };
+    this.writeFailWith = null;
+
+    return respond(owner, value);
+  }
+
+  private toPlan(id: number, input: BudgetPlanInput): BudgetPlan {
+    return budgetPlan({
+      id,
+      name: input.name,
+      scope: input.scope,
+      metric: input.metric,
+      currencyId: input.currencyId,
+      currency: input.currencyId === 2 ? 'USD' : 'COP',
+      amount: input.amount,
+      isRecurring: input.isRecurring,
+      start: input.start,
+      end: input.end,
+      categories: input.categoryIds.map((categoryId) => ({ id: categoryId, name: `#${categoryId}` })),
+      accounts: input.accountIds.map((accountId) => ({ id: accountId, name: `#${accountId}`, isCreditCard: false })),
+      alertsEnabled: input.alertsEnabled,
+      warningPercent: input.warningPercent,
+      criticalPercent: input.criticalPercent,
+    });
+  }
+}
+
+/** Cuentas en memoria: dos normales y dos tarjetas en pesos, una cuenta en dólares y una desactivada. */
+export class FakeBudgetAccountOptionsRepository extends BudgetAccountOptionsRepository {
+  accounts: BudgetAccountOption[] = [
+    { id: 1, name: 'Bancolombia', currency: 'COP', isCreditCard: false, isActive: true },
+    { id: 2, name: 'Nequi', currency: 'COP', isCreditCard: false, isActive: true },
+    { id: 3, name: 'TC Nu', currency: 'COP', isCreditCard: true, isActive: true },
+    { id: 4, name: 'TC Visa', currency: 'COP', isCreditCard: true, isActive: true },
+    { id: 5, name: 'Cuenta USD', currency: 'USD', isCreditCard: false, isActive: true },
+    { id: 6, name: 'Cuenta vieja', currency: 'COP', isCreditCard: false, isActive: false },
+  ];
+  failWith: unknown = null;
+
+  list(): Observable<BudgetAccountOption[]> {
+    return respond(this, () => [...this.accounts]);
+  }
+}
+
 /** Los puertos falsos del dominio y el cierre de períodos. */
 export class BudgetFakes {
   readonly budgets = new FakeBudgetRepository();
   readonly categories = new FakeBudgetCategoryOptionsRepository();
   readonly movements = new FakeBudgetMovementsRepository();
+  readonly plans = new FakeBudgetPlanRepository();
+  readonly accounts = new FakeBudgetAccountOptionsRepository();
   readonly periods = new FakePeriodRepository();
 }
 
@@ -225,6 +426,8 @@ export function fakeBudgetsRoutes(fakes = new BudgetFakes()): Routes {
             { provide: BudgetRepository, useValue: fakes.budgets },
             { provide: BudgetCategoryOptionsRepository, useValue: fakes.categories },
             { provide: BudgetMovementsRepository, useValue: fakes.movements },
+            { provide: BudgetPlanRepository, useValue: fakes.plans },
+            { provide: BudgetAccountOptionsRepository, useValue: fakes.accounts },
             ...provideFakePeriods(fakes.periods),
           ],
         },

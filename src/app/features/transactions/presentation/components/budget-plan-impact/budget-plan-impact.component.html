@@ -1,0 +1,70 @@
+@if (plans().length) {
+  <section
+    *transloco="let t"
+    data-testid="budget-plan-impact"
+    class="flex flex-col gap-3 rounded-lg border border-ig-border p-4 text-[13px]"
+    aria-labelledby="budget-plan-impact-title"
+  >
+    <div class="flex flex-col gap-1">
+      <p id="budget-plan-impact-title" class="m-0 text-[14px] font-bold">
+        {{ t('transactions.budgetImpact.title') }}
+      </p>
+      <p data-testid="budget-plan-impact-note" class="m-0 text-[12px] text-ig-muted">
+        {{ t('transactions.budgetImpact.note') }}
+      </p>
+    </div>
+    <div role="status">
+      <ul class="m-0 flex list-none flex-col gap-3 p-0">
+        @for (plan of plans(); track plan.key) {
+          <li
+            [attr.data-testid]="'budget-plan-impact-' + plan.key"
+            [attr.data-tone]="plan.tone"
+            class="flex flex-col gap-1.5 border-l-2 pl-3 tabular-nums"
+            [class]="
+              plan.tone === 'danger'
+                ? 'border-ig-danger'
+                : plan.tone === 'warning'
+                  ? 'border-ig-warning'
+                  : 'border-ig-border'
+            "
+          >
+            <p
+              data-testid="budget-plan-impact-summary"
+              class="m-0 flex items-start gap-1.5"
+              [class.font-bold]="plan.tone === 'danger'"
+            >
+              @if (plan.tone === 'danger') {
+                <svg
+                  lucideTriangleAlert
+                  [size]="14"
+                  class="mt-0.5 shrink-0 text-ig-danger"
+                  aria-hidden="true"
+                ></svg>
+              }
+              <span>{{ t(plan.summary.key, plan.summary.params) }}</span>
+            </p>
+            <span class="text-[12px] text-ig-muted">{{
+              t('transactions.budgetImpact.metric.' + plan.metric)
+            }}</span>
+            <ul class="m-0 flex list-none flex-col gap-0.5 p-0 text-[12px]">
+              @for (row of plan.rows; track row.key) {
+                <li
+                  [attr.data-testid]="'budget-plan-impact-row-' + plan.key + '-' + row.key"
+                  [class]="row.exceeds ? 'text-ig-text' : 'text-ig-muted'"
+                >
+                  {{ t(row.copy.key, row.copy.params) }}
+                  @if (row.estimated) {
+                    <span
+                      class="ml-1 rounded-full border border-dashed border-ig-border px-1.5 text-[11px] text-ig-muted"
+                      >{{ t('transactions.budgetImpact.estimated') }}</span
+                    >
+                  }
+                </li>
+              }
+            </ul>
+          </li>
+        }
+      </ul>
+    </div>
+  </section>
+}

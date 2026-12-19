@@ -112,6 +112,8 @@ import { amountValidator, parseAmount } from '../../validators/amount.validator'
 import { transactionName } from '../../transaction-name';
 import { MoneyInputDirective } from '@shared/money/money-input.directive';
 import { PREFILL_STATE_KEY, newIdempotencyKey } from '../../idempotency-key';
+import { BudgetPlanImpactRequest } from '../../../domain/budget-plan-impact';
+import { BudgetPlanImpactComponent } from '../budget-plan-impact/budget-plan-impact.component';
 
 /** Estado de una lista de opciones que se carga aparte del formulario. */
 type OptionsStatus = 'loading' | 'ready' | 'error';
@@ -189,6 +191,7 @@ const TYPE_ORDER: readonly TransactionType[] = ['expense', 'income', 'transfer']
     TransactionDeleteConfirmationComponent,
     EarlyDateNoteComponent,
     ReopenPeriodButtonComponent,
+    BudgetPlanImpactComponent,
   ],
   templateUrl: './transaction-panel.component.html',
 })
@@ -651,6 +654,41 @@ export class TransactionPanelComponent {
   });
 
   protected readonly installmentPreview = signal<InstallmentPreviewState>({ status: 'idle' });
+
+  /**
+   * Movimiento para el aviso de impacto en los presupuestos (fase 05.1): un gasto o compra con tarjeta, o un
+   * avance. null en ingresos, transferencias normales, pagos de tarjeta o mientras falte un dato válido. Es solo
+   * un aviso: nunca bloquea el guardado.
+   */
+  protected readonly budgetPlanImpactRequest = computed<BudgetPlanImpactRequest | null>(() => {
+    const type = this.type();
+    const value = this.formValue();
+    const amount = this.amount();
+    const account = this.account();
+
+    if (type === 'income' || amount === null || !account || this.cardPayment() || !value.date) {
+      return null;
+    }
+
+    if (type === 'transfer' && !this.isCardAdvance()) {
+      return null;
+    }
+
+    const installable = this.installable();
+    const rate = this.interestRate();
+
+    return {
+      type,
+      fromAccountId: account.id,
+      toAccountId: type === 'transfer' ? (this.destination()?.id ?? null) : null,
+      categoryId: type === 'expense' ? value.categoryId : null,
+      amount,
+      date: toUtcIso(value.date),
+      installments: installable ? value.installments : null,
+      annualInterestRate: installable ? (rate ?? null) : null,
+      excludeTransactionId: this.editing()?.id ?? null,
+    };
+  });
   /** Muestra todos los meses del impacto en el presupuesto, no solo los primeros. */
   protected readonly showAllBudgetImpact = signal(false);
   /** Meses del impacto en el presupuesto que se ven sin expandir. */

@@ -9,6 +9,19 @@ import {
   SaveBudgetUseCase,
 } from './application/budget-use-cases';
 import {
+  AcknowledgeBudgetPlanAlertUseCase,
+  GetBudgetPlanMonthUseCase,
+  GetBudgetPlanProjectionUseCase,
+  GetBudgetPlanUseCase,
+  ListBudgetAccountOptionsUseCase,
+  ListBudgetPlanAlertsUseCase,
+  ListBudgetPlanDefinitionsUseCase,
+  RemoveBudgetPlanUseCase,
+  SaveBudgetPlanUseCase,
+} from './application/budget-plan-use-cases';
+import { BudgetAccountOptionsRepository, BudgetPlanRepository } from './domain/budget-plan.repository';
+import { BudgetAccountOptionsHttpRepository, BudgetPlanHttpRepository } from './infrastructure/budget-plan-http.repository';
+import {
   BudgetCategoryOptionsRepository,
   BudgetMovementsRepository,
   BudgetRepository,
@@ -28,6 +41,15 @@ export const BUDGET_USE_CASES: Provider[] = [
   ResetMonthBudgetUseCase,
   ListBudgetCategoryOptionsUseCase,
   ListBudgetMovementsUseCase,
+  GetBudgetPlanMonthUseCase,
+  ListBudgetPlanDefinitionsUseCase,
+  GetBudgetPlanUseCase,
+  SaveBudgetPlanUseCase,
+  RemoveBudgetPlanUseCase,
+  GetBudgetPlanProjectionUseCase,
+  ListBudgetPlanAlertsUseCase,
+  AcknowledgeBudgetPlanAlertUseCase,
+  ListBudgetAccountOptionsUseCase,
 ];
 
 /**
@@ -39,6 +61,8 @@ export function provideBudgets(): Provider[] {
     { provide: BudgetRepository, useClass: BudgetHttpRepository },
     { provide: BudgetCategoryOptionsRepository, useClass: BudgetCategoryOptionsHttpRepository },
     { provide: BudgetMovementsRepository, useClass: BudgetMovementsHttpRepository },
+    { provide: BudgetPlanRepository, useClass: BudgetPlanHttpRepository },
+    { provide: BudgetAccountOptionsRepository, useClass: BudgetAccountOptionsHttpRepository },
     ...BUDGET_USE_CASES,
   ];
 }

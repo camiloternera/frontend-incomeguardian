@@ -402,5 +402,22 @@
     "mixedTypes": "You selected income and expenses: you can only remove their category. To assign one, choose transactions of the same type.",
     "tooMany": "You can categorize up to {{max}} transactions at a time.",
     "unchangedNote": "Only the category changes: amounts, dates, accounts, installments and balances stay the same."
+  },
+  "budgetImpact": {
+    "title": "Impact on your budgets",
+    "note": "This is only a heads-up: you can save the transaction anyway.",
+    "exceeds": "This purchase will exceed your “{{name}}” budget by {{amount}} ({{month}}).",
+    "exceedsMonths": "This purchase will exceed your “{{name}}” budget in {{count}} months, by {{amount}} in total.",
+    "alreadyExceeded": "Your “{{name}}” budget is already exceeded; this transaction adds to the overrun.",
+    "fits": "It will use part of your “{{name}}” budget.",
+    "row": "{{month}}: +{{added}} → {{projected}} of {{limit}} ({{percent}}); {{remaining}} left.",
+    "rowOver": "{{month}}: +{{added}} → {{projected}} of {{limit}} ({{percent}}); exceeded by {{remaining}}.",
+    "estimated": "includes estimated interest",
+    "metric": {
+      "monthlyExpenses": "Monthly spending: counts each month’s installment.",
+      "cardPurchases": "New card purchases: counts the full value in the purchase month.",
+      "newDebt": "New card purchases and cash advances: counts the full value in the transaction month.",
+      "debtObligations": "Financial obligations: counts each installment in its payment month."
+    }
   }
 }

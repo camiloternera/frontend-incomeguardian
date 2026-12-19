@@ -4,7 +4,8 @@ import { BudgetCategoryOption, BudgetMonth, BudgetSummary } from '../domain/budg
 
 /** Acción completada que la vista confirma al usuario. */
 export interface BudgetNotice {
-  kind: 'saved' | 'removed' | 'reset';
+  /** `planSaved` y `planRemoved` son de los presupuestos multidimensionales. */
+  kind: 'saved' | 'removed' | 'reset' | 'planSaved' | 'planRemoved';
   name: string;
 }
 
@@ -24,6 +25,8 @@ export class BudgetWorkspace {
   readonly categories = signal<BudgetCategoryOption[]>([]);
   /** Fila abierta en el panel (`categoría-moneda`), para resaltarla. */
   readonly selectedKey = signal<string | null>(null);
+  /** Presupuesto multidimensional abierto en el panel, para resaltarlo. */
+  readonly selectedPlanId = signal<number | null>(null);
   /** Aviso de la última acción completada. */
   readonly notice = signal<BudgetNotice | null>(null);
 

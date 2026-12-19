@@ -48,7 +48,7 @@ const TYPES_BY_ID = new Map<number, BudgetCategoryType>([
 const SOURCES: readonly BudgetSource[] = ['recurring', 'month', 'none'];
 
 /** Respuesta con un valor que la app no conoce: se trata como inválida en vez de inventar uno. */
-class InvalidResponseError extends Error {}
+export class InvalidResponseError extends Error {}
 
 function toRow(dto: BudgetRowDto): BudgetRow {
   const source = SOURCES.find((item) => item === dto.source);
@@ -163,7 +163,7 @@ function toCategoryOption(dto: BudgetCategoryOptionDto): BudgetCategoryOption {
 }
 
 /** Extrae `data` del sobre de respuesta; un éxito sin `data` se trata como fallo. */
-function unwrap<T>(): OperatorFunction<ApiResponse<T>, T> {
+export function unwrap<T>(): OperatorFunction<ApiResponse<T>, T> {
   return map((response) => {
     if (!response?.isSuccess || response.data === null || response.data === undefined) {
       throw response;
@@ -174,7 +174,7 @@ function unwrap<T>(): OperatorFunction<ApiResponse<T>, T> {
 }
 
 /** Para las escrituras solo importa que el sobre diga éxito; `data` no se usa. */
-function unwrapVoid(): OperatorFunction<ApiResponse<unknown> | null, void> {
+export function unwrapVoid(): OperatorFunction<ApiResponse<unknown> | null, void> {
   return map((response) => {
     // Un 204 sin cuerpo también es éxito.
     if (response !== null && !response.isSuccess) {
@@ -195,7 +195,7 @@ function toBudgetError(error: unknown, transloco: TranslocoService): BudgetError
   return new BudgetError(message, isBudgetErrorCode(code) ? code : null);
 }
 
-function toErrors<T>(transloco: TranslocoService): OperatorFunction<T, T> {
+export function toErrors<T>(transloco: TranslocoService): OperatorFunction<T, T> {
   return pipe(catchError((error: unknown) => throwError(() => toBudgetError(error, transloco))));
 }
 

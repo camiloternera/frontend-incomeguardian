@@ -125,6 +125,14 @@
 
     <div class="flex flex-col gap-8 lg:grid lg:items-start" [class.lg:grid-cols-[minmax(0,1fr)_minmax(340px,400px)]]="panelOpen()">
       <div class="min-w-0 flex-col gap-8 sm:gap-10" [class]="panelOpen() ? 'hidden lg:flex' : 'flex'" data-testid="budget-browser">
+        <!-- Presupuestos multidimensionales (fase 05.1): global, categorías, cuentas, tarjetas y obligaciones -->
+        <app-budget-plans-section [monthQuery]="monthQuery()" />
+
+        <!-- Modelo mensual por categoría (fase 05): tope recurrente o propio del mes -->
+        <div class="flex max-w-[640px] flex-col gap-1 border-t border-ig-border pt-6">
+          <h2 data-testid="legacy-title" class="m-0 text-[20px] font-bold tracking-[-0.02em]">{{ t('budgets.list.legacyTitle') }}</h2>
+          <p class="m-0 text-[13px] text-ig-muted">{{ t('budgets.list.legacyBody') }}</p>
+        </div>
         @if (summary(); as current) {
           @if (blocks().length) {
             @if (activeBlock(); as block) {
