@@ -104,7 +104,8 @@ export class CategoryPanelComponent {
     /** Solo se elige al crear; en edición se muestra pero el backend no permite cambiarlo. */
     type: this.formBuilder.control<CategoryType>('expense'),
     name: ['', [notBlank, Validators.maxLength(CATEGORY_NAME_MAX_LENGTH)]],
-    description: ['', [notBlank, Validators.maxLength(CATEGORY_DESCRIPTION_MAX_LENGTH)]],
+    /** Opcional desde la fase 03: las predeterminadas y las creadas desde un movimiento no la traen. */
+    description: ['', [Validators.maxLength(CATEGORY_DESCRIPTION_MAX_LENGTH)]],
   });
 
   private readonly formValue = toSignal(this.categoryForm.valueChanges, { initialValue: this.categoryForm.getRawValue() });

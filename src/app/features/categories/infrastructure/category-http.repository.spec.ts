@@ -58,6 +58,7 @@ describe('CategoryHttpRepository', () => {
         hasTransactions: false,
         // Sin el campo, la categoría es del usuario.
         code: null,
+        defaultKey: null,
         createdAt: '2026-10-29T12:00:00+00:00',
         updatedAt: null,
       },
@@ -197,7 +198,68 @@ describe('CategoryHttpRepository', () => {
       .expectOne(`${URL}/7`)
       .flush(failure(CategoryErrorCode.NameMaxLength), { status: 400, statusText: 'Bad Request' });
 
-    expect((error as CategoryError).message).toBe('El nombre puede tener hasta 20 caracteres.');
+    expect((error as CategoryError).message).toBe('El nombre puede tener hasta 30 caracteres.');
+  });
+
+  it('maps the default catalog and its statuses (phase 03)', () => {
+    let result: unknown;
+    repository.defaults().subscribe((value) => (result = value));
+
+    const request = http.expectOne(`${URL}/defaults`);
+    expect(request.request.method).toBe('GET');
+    request.flush({
+      data: {
+        version: 1,
+        missing: 1,
+        added: 0,
+        items: [
+          { key: 'food', transactionTypeId: 2, name: 'Alimentación', status: 'present', isSystem: false, categoryId: 3, categoryName: 'Comida', categoryIsActive: true },
+          { key: 'salary', transactionTypeId: 1, name: 'Salario', status: 'missing', isSystem: false, categoryId: null, categoryName: null },
+          { key: 'sales', transactionTypeId: 1, name: 'Ventas', status: 'name_taken', isSystem: false, categoryId: 8, categoryName: 'Ventas' },
+          { key: 'financial_costs', transactionTypeId: 2, name: 'Costos financieros', status: 'present', isSystem: true, categoryId: 2, categoryName: 'Comisiones bancarias' },
+        ],
+      },
+      isSuccess: true,
+      message: 'ok',
+      errors: [],
+    });
+
+    expect(result).toEqual({
+      version: 1,
+      missing: 1,
+      added: 0,
+      items: [
+        { key: 'food', type: 'expense', name: 'Alimentación', status: 'present', isSystem: false, categoryName: 'Comida' },
+        { key: 'salary', type: 'income', name: 'Salario', status: 'missing', isSystem: false, categoryName: null },
+        { key: 'sales', type: 'income', name: 'Ventas', status: 'nameTaken', isSystem: false, categoryName: 'Ventas' },
+        { key: 'financial_costs', type: 'expense', name: 'Costos financieros', status: 'present', isSystem: true, categoryName: 'Comisiones bancarias' },
+      ],
+    });
+  });
+
+  it('adds the missing defaults with a POST and reports how many were added', () => {
+    let added: number | undefined;
+    repository.addDefaults().subscribe((value) => (added = value.added));
+
+    const request = http.expectOne(`${URL}/defaults`);
+    expect(request.request.method).toBe('POST');
+    request.flush({ data: { version: 1, missing: 0, added: 22, items: [] }, isSuccess: true, message: 'ok', errors: [] });
+
+    expect(added).toBe(22);
+  });
+
+  it('maps the template key of a category', () => {
+    let result: { defaultKey: string | null }[] | undefined;
+    repository.list().subscribe((value) => (result = value));
+
+    http.expectOne((req) => req.url === URL).flush({
+      data: [{ id: 1, name: 'Mercado', description: '', transactionTypeId: 2, transactionTypeName: 'Gasto', isActive: true, defaultKey: 'groceries', createdAt: 'x', updatedAt: null }],
+      isSuccess: true,
+      message: 'ok',
+      errors: [],
+    });
+
+    expect(result?.[0].defaultKey).toBe('groceries');
   });
 
   it('falls back to the backend message and a null code for unknown codes', () => {

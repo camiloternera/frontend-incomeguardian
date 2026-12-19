@@ -1,5 +1,5 @@
 import { Observable } from 'rxjs';
-import { Category, CategoryDraft, NewCategoryDraft } from './category';
+import { Category, CategoryDraft, DefaultCategoryCatalog, NewCategoryDraft } from './category';
 
 /**
  * Puerto: cómo llega el dominio de categorías al backend. Se implementa en infrastructure.
@@ -23,4 +23,13 @@ export abstract class CategoryRepository {
 
   /** Reactiva una categoría desactivada y la devuelve con `isActive` en true. */
   abstract activate(id: number): Observable<Category>;
+
+  /** El catálogo predeterminado, marcando cuáles ya tiene el usuario y cuáles le faltan. */
+  abstract defaults(): Observable<DefaultCategoryCatalog>;
+
+  /**
+   * Agrega las predeterminadas que faltan. No borra, no renombra ni reclasifica nada, y se puede
+   * repetir sin crear duplicados.
+   */
+  abstract addDefaults(): Observable<DefaultCategoryCatalog>;
 }

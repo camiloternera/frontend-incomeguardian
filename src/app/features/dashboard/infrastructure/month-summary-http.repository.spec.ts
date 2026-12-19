@@ -33,7 +33,22 @@ describe('MonthSummaryHttpRepository', () => {
 
   afterEach(() => http.verify());
 
-  it('asks for the year and month and maps each currency', () => {
+  it('R3 subtracts voluntary reserves when available is missing', () => {
+    let available: number | undefined;
+    repository.summary({ year: 2026, month: 11 }).subscribe((summary) => {
+      available = summary.currencies[0].availableToSpend;
+    });
+    const dto: MonthSummaryDto = {
+      year: 2026,
+      month: 11,
+      currencies: [{ currency: 'COP', income: 0, incomePayments: 0, spent: 0, cash: 1000, committed: 200, voluntaryReserves: 300, available: null }],
+    };
+    http.expectOne((req) => req.url === URL).flush(ok(dto));
+
+    expect(available).toBe(500);
+  });
+
+  it('asks for the year and month without a horizon and maps every figure of the contract', () => {
     let result: unknown;
     repository.summary({ year: 2026, month: 11 }).subscribe((value) => (result = value));
 
@@ -41,30 +56,77 @@ describe('MonthSummaryHttpRepository', () => {
     expect(request.request.method).toBe('GET');
     expect(request.request.params.get('year')).toBe('2026');
     expect(request.request.params.get('month')).toBe('11');
+    expect(request.request.params.has('horizon')).toBe(false);
 
-    const history = [
-      { year: 2026, month: 10, income: 5_900_000, spent: 3_600_000 },
-      { year: 2026, month: 11, income: 6_200_000, spent: 2_360_000 },
-    ];
     const categories = [
       { categoryId: 1, name: 'Vivienda', type: 'expense', spent: 1_150_000 },
-      { categoryId: 6, name: 'Ahorro', type: 'transfer', spent: 120_000 },
       // Gastos sin categoría: llegan con categoryId nulo y se conservan así.
-      { categoryId: null, name: 'Sin categorizar', type: 'expense', spent: 90_000 },
+      { categoryId: null, name: 'Sin categorizar', type: 'expense', spent: 550_000 },
     ];
     const dto: MonthSummaryDto = {
       year: 2026,
       month: 11,
+      today: '2026-11-08',
+      horizon: {
+        type: 'EndOfMonth',
+        requestedType: 'NextIncome',
+        startDate: '2026-11-08',
+        endDate: '2026-11-30',
+        isFallback: true,
+        expectedIncomeDay: null,
+        nextIncomeDate: null,
+      },
       currencies: [
-        { currency: 'COP', income: 6_200_000, incomePayments: 3, spent: 2_360_000, committed: 1_000_000, history, categories },
         {
-          currency: 'USD',
-          income: 1_200.5,
-          incomePayments: 1,
-          spent: 300,
-          committed: 0,
-          history: [{ year: 2026, month: 11, income: 1_200.5, spent: 300 }],
-          categories: [{ categoryId: 7, name: 'Software', type: 'expense', spent: 300 }],
+          currency: 'COP',
+          income: 4_500_000,
+          incomePayments: 2,
+          spent: 1_700_000,
+          committed: 200_000,
+          available: 3_800_000,
+          cash: 4_000_000,
+          balance: 2_800_000,
+          economicExpenses: 3_900_000,
+          economicResult: 600_000,
+          cushionBalance: 3_000_000,
+          totalDebt: 2_400_000,
+          voluntaryReserves: 0,
+          committedEstimated: 0,
+          expenseBreakdown: {
+            direct: 1_500_000,
+            installmentPrincipal: 200_000,
+            interest: 0,
+            fees: 0,
+            taxes: 0,
+            total: 1_700_000,
+            estimatedInterest: 0,
+          },
+          obligations: [
+            {
+              source: 'card_statement',
+              accountId: 9,
+              accountName: 'Visa',
+              statementYear: 2026,
+              statementMonth: 11,
+              dueDate: '2026-11-25',
+              amount: 200_000,
+              estimatedInterest: 0,
+              isOverdue: false,
+            },
+          ],
+          flow: {
+            income: 4_500_000,
+            expenses: 1_500_000,
+            cardPayments: 0,
+            toCushion: 0,
+            fromCushion: 0,
+            cardAdvances: 0,
+            outflow: 1_500_000,
+            net: 3_000_000,
+            inflow: 4_500_000,
+          },
+          history: [{ year: 2026, month: 11, income: 4_500_000, spent: 1_700_000, flowIncome: 4_500_000, outflow: 1_500_000, inflow: 4_500_000 }],
+          categories,
         },
       ],
     };
@@ -73,19 +135,186 @@ describe('MonthSummaryHttpRepository', () => {
     expect(result).toEqual({
       year: 2026,
       month: 11,
+      today: '2026-11-08',
+      horizon: {
+        type: 'EndOfMonth',
+        requestedType: 'NextIncome',
+        startDate: '2026-11-08',
+        endDate: '2026-11-30',
+        isFallback: true,
+        expectedIncomeDay: null,
+        nextIncomeDate: null,
+      },
       currencies: [
-        { currency: 'COP', income: 6_200_000, incomePayments: 3, spent: 2_360_000, committed: 1_000_000, history, categories },
         {
-          currency: 'USD',
-          income: 1_200.5,
-          incomePayments: 1,
-          spent: 300,
-          committed: 0,
-          history: [{ year: 2026, month: 11, income: 1_200.5, spent: 300 }],
-          categories: [{ categoryId: 7, name: 'Software', type: 'expense', spent: 300 }],
+          currency: 'COP',
+          income: 4_500_000,
+          incomePayments: 2,
+          spent: 1_700_000,
+          balance: 2_800_000,
+          economicExpenses: 3_900_000,
+          economicResult: 600_000,
+          operatingCash: 4_000_000,
+          cushionBalance: 3_000_000,
+          totalDebt: 2_400_000,
+          committed: 200_000,
+          committedEstimated: 0,
+          voluntaryReserves: 0,
+          availableToSpend: 3_800_000,
+          breakdown: {
+            direct: 1_500_000,
+            installmentPrincipal: 200_000,
+            interest: 0,
+            fees: 0,
+            taxes: 0,
+            total: 1_700_000,
+            estimatedInterest: 0,
+          },
+          obligations: [
+            {
+              accountId: 9,
+              accountName: 'Visa',
+              statementYear: 2026,
+              statementMonth: 11,
+              dueDate: '2026-11-25',
+              amount: 200_000,
+              estimatedInterest: 0,
+              isOverdue: false,
+            },
+          ],
+          flow: {
+            income: 4_500_000,
+            expenses: 1_500_000,
+            cardPayments: 0,
+            toCushion: 0,
+            fromCushion: 0,
+            cardAdvances: 0,
+            inflow: 4_500_000,
+            outflow: 1_500_000,
+            net: 3_000_000,
+          },
+          history: [{ year: 2026, month: 11, income: 4_500_000, spent: 1_700_000, inflow: 4_500_000, outflow: 1_500_000 }],
+          categories,
+        },
+      ],
+      uncategorized: 0,
+    });
+  });
+
+  it('sends the horizon, and the end date only for a custom date', () => {
+    repository.summary({ year: 2026, month: 12 }, { type: 'Next30Days' }).subscribe();
+    const rolling = http.expectOne((req) => req.url === URL);
+    expect(rolling.request.params.get('horizon')).toBe('Next30Days');
+    expect(rolling.request.params.has('horizonEnd')).toBe(false);
+    rolling.flush(ok({ year: 2026, month: 12, currencies: [] }));
+
+    repository.summary({ year: 2026, month: 12 }, { type: 'CustomDate', endDate: '2027-01-15' }).subscribe();
+    const custom = http.expectOne((req) => req.url === URL);
+    expect(custom.request.params.get('horizon')).toBe('CustomDate');
+    expect(custom.request.params.get('horizonEnd')).toBe('2027-01-15');
+    custom.flush(ok({ year: 2026, month: 12, currencies: [] }));
+  });
+
+  it('keeps a negative available as it comes and never recomputes it', () => {
+    let result: { currencies: { availableToSpend: number }[] } | undefined;
+    repository.summary({ year: 2026, month: 12 }).subscribe((value) => (result = value));
+
+    http.expectOne((req) => req.url === URL).flush(
+      ok({
+        year: 2026,
+        month: 12,
+        currencies: [{ currency: 'COP', income: 0, incomePayments: 0, spent: 0, committed: 2_530_000, available: -530_000, cash: 2_000_000 }],
+      }),
+    );
+
+    expect(result!.currencies[0].availableToSpend).toBe(-530_000);
+  });
+
+  it('reads the monthly spending detail of one currency', () => {
+    let result: unknown;
+    repository.monthlyExpenses({ year: 2027, month: 1 }, 'COP').subscribe((value) => (result = value));
+
+    const request = http.expectOne((req) => req.url === `${environment.apiUrl}/api/v1/dashboard/monthly-expenses`);
+    expect(request.request.params.get('year')).toBe('2027');
+    expect(request.request.params.get('month')).toBe('1');
+    expect(request.request.params.get('currency')).toBe('COP');
+    const breakdown = { direct: 0, installmentPrincipal: 200_000, interest: 0, fees: 0, taxes: 0, total: 200_000, estimatedInterest: 0 };
+    request.flush(
+      ok({
+        year: 2027,
+        month: 1,
+        currencies: [
+          {
+            currencyId: 1,
+            currency: 'COP',
+            breakdown,
+            items: [
+              {
+                component: 'installmentPrincipal',
+                transactionId: 5,
+                installmentNumber: 1,
+                installmentCount: 6,
+                date: '2026-12-17T15:00:00Z',
+                recognitionDate: '2027-01-10',
+                description: 'Nevera',
+                categoryId: null,
+                categoryName: 'Sin categorizar',
+                accountName: 'Visa',
+                amount: 200_000,
+                isEstimated: false,
+              },
+              // Un componente desconocido no se inventa: se descarta.
+              { ...{ component: 'gmf', transactionId: 6, installmentCount: 1, date: '', recognitionDate: '', categoryName: '', accountName: '', amount: 1, isEstimated: false } },
+            ],
+          },
+        ],
+      }),
+    );
+
+    expect(result).toEqual({
+      currency: 'COP',
+      breakdown,
+      items: [
+        {
+          component: 'installmentPrincipal',
+          transactionId: 5,
+          installmentNumber: 1,
+          installmentCount: 6,
+          date: '2026-12-17T15:00:00Z',
+          recognitionDate: '2027-01-10',
+          description: 'Nevera',
+          categoryId: null,
+          categoryName: 'Sin categorizar',
+          accountName: 'Visa',
+          amount: 200_000,
+          isEstimated: false,
         },
       ],
     });
+  });
+
+  it('saves the financial preferences', () => {
+    let result: unknown;
+    repository.saveFinancialPreferences({ expectedIncomeDay: 25, financialHorizon: 'NextIncome' }).subscribe((value) => (result = value));
+
+    const request = http.expectOne(`${environment.apiUrl}/api/v1/User/preferences/financial`);
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({ expectedIncomeDay: 25, financialHorizon: 'NextIncome' });
+    request.flush(ok({ theme: 'forest', language: 'es-CO', cushionGoalMonths: 6, expectedIncomeDay: 25, financialHorizon: 'NextIncome' }));
+
+    expect(result).toEqual({ expectedIncomeDay: 25, financialHorizon: 'NextIncome' });
+  });
+
+  it('keeps the horizon error codes and translates them', () => {
+    let error: unknown;
+    repository.summary({ year: 2026, month: 12 }, { type: 'CustomDate', endDate: '2026-01-01' }).subscribe({ error: (value) => (error = value) });
+
+    http
+      .expectOne((req) => req.url === URL)
+      .flush(failure(DashboardErrorCode.HorizonEndInvalid), { status: 400, statusText: 'Bad Request' });
+
+    expect((error as DashboardError).code).toBe(DashboardErrorCode.HorizonEndInvalid);
+    expect((error as DashboardError).message).toBe('The end date must be today or later.');
   });
 
   it('treats a missing history or categories as empty lists', () => {
@@ -152,7 +381,16 @@ describe('MonthSummaryHttpRepository', () => {
 
     http.expectOne(`${URL}?year=2026&month=1`).flush(ok({ year: 2026, month: 1, currencies: null }));
 
-    expect(result).toEqual({ year: 2026, month: 1, currencies: [] });
+    expect(result).toEqual({ year: 2026, month: 1, today: null, horizon: null, currencies: [], uncategorized: 0 });
+  });
+
+  it('maps how many incomes and expenses of the month have no category', () => {
+    let result: { uncategorized: number } | undefined;
+    repository.summary({ year: 2026, month: 3 }).subscribe((value) => (result = value));
+
+    http.expectOne(`${URL}?year=2026&month=3`).flush(ok({ year: 2026, month: 3, currencies: [], uncategorized: 4 }));
+
+    expect(result?.uncategorized).toBe(4);
   });
 
   it('keeps the PERIOD_INVALID code and translates it', () => {

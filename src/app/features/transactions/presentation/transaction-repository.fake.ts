@@ -16,6 +16,7 @@ import {
   TransactionRange,
   TransactionSummary,
   TransactionType,
+  UNCATEGORIZED_FILTER,
   previewDestinationAmount,
 } from '../domain/transaction';
 import {
@@ -75,6 +76,32 @@ export class FakeTransactionCategoryOptionsRepository extends TransactionCategor
     this.lastType = type;
 
     return respond(this, () => this.categories.filter((category) => type === undefined || category.type === type));
+  }
+
+  /** Categorías creadas desde el formulario, en orden. */
+  created: { type: TransactionType; name: string }[] = [];
+  /** Error que devolverá la próxima creación. */
+  createFailWith: unknown = null;
+
+  create(type: TransactionType, name: string): Observable<TransactionCategoryOption> {
+    this.created.push({ type, name });
+    const failure = this.createFailWith;
+    this.createFailWith = null;
+
+    if (failure) {
+      return throwError(() => failure);
+    }
+
+    const category: TransactionCategoryOption = {
+      id: Math.max(0, ...this.categories.map((item) => item.id)) + 1,
+      name,
+      type,
+      isActive: true,
+      code: null,
+    };
+    this.categories = [...this.categories, category];
+
+    return of(category);
   }
 }
 
@@ -137,7 +164,10 @@ export class FakeTransactionRepository extends TransactionRepository {
           (query.fromDate === undefined || item.date >= query.fromDate) &&
           (query.toDate === undefined || item.date <= query.toDate) &&
           (!search || (item.description ?? '').toLocaleLowerCase().includes(search)) &&
-          (query.categoryId === undefined || item.categoryId === query.categoryId) &&
+          (query.categoryId === undefined ||
+            (query.categoryId === UNCATEGORIZED_FILTER
+              ? item.categoryId === null && item.type !== 'transfer'
+              : item.categoryId === query.categoryId)) &&
           (query.accountId === undefined ||
             item.fromAccountId === query.accountId || item.toAccountId === query.accountId),
       );
@@ -255,6 +285,27 @@ export class FakeTransactionRepository extends TransactionRepository {
         annualInterestRate: draft.type === 'expense' ? draft.annualInterestRate : null,
       });
       this.transactions = this.transactions.map((item, position) => (position === index ? updated : item));
+
+      return updated;
+    });
+  }
+
+  /** Cambios de categoría pedidos, en orden. */
+  categorized: { id: number; categoryId: number | null }[] = [];
+
+  categorize(id: number, categoryId: number | null): Observable<Transaction> {
+    this.categorized.push({ id, categoryId });
+
+    return respond(this, () => {
+      const found = this.transactions.find((item) => item.id === id);
+
+      if (!found) {
+        throw new TransactionError('Not found', TransactionErrorCode.NotFound);
+      }
+
+      // Solo cambia la categoría: el monto y las cuentas quedan igual.
+      const updated = { ...found, categoryId };
+      this.transactions = this.transactions.map((item) => (item.id === id ? updated : item));
 
       return updated;
     });

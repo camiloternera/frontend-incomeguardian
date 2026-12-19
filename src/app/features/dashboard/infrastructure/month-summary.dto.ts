@@ -1,9 +1,12 @@
-/** Un mes del historial de ingreso y gasto. */
+/** Un mes del historial de ingreso, gasto mensual y flujo de caja. */
 export interface MonthFlowDto {
   year: number;
   month: number;
   income: number;
   spent: number;
+  flowIncome?: number | null;
+  outflow?: number | null;
+  inflow?: number | null;
 }
 
 /** Gasto de una categoría en el mes. */
@@ -15,20 +18,111 @@ export interface CategorySpentDto {
   spent: number;
 }
 
-/** Cifras de una moneda en `GET /api/v1/dashboard/summary`. */
+export interface ExpenseBreakdownDto {
+  direct: number;
+  installmentPrincipal: number;
+  interest: number;
+  fees: number;
+  taxes: number;
+  total: number;
+  estimatedInterest: number;
+}
+
+export interface PendingObligationDto {
+  source: string;
+  accountId: number;
+  accountName: string;
+  statementYear: number;
+  statementMonth: number;
+  dueDate: string;
+  amount: number;
+  estimatedInterest: number;
+  isOverdue: boolean;
+}
+
+export interface CashFlowDto {
+  income: number;
+  expenses: number;
+  cardPayments: number;
+  toCushion: number;
+  fromCushion: number;
+  cardAdvances: number;
+  outflow: number;
+  net: number;
+  inflow: number;
+}
+
+export interface HorizonDto {
+  type: string;
+  requestedType: string;
+  startDate: string;
+  endDate: string;
+  isFallback: boolean;
+  expectedIncomeDay?: number | null;
+  nextIncomeDate?: string | null;
+}
+
+/**
+ * Cifras de una moneda en `GET /api/v1/dashboard/summary`. Por compatibilidad, `spent` es el gasto mensual,
+ * `cash` el saldo operativo y `available` el disponible para gastar.
+ */
 export interface CurrencyMonthDto {
   currency: string;
   income: number;
   incomePayments: number;
   spent: number;
   committed: number;
+  available?: number | null;
+  cash?: number | null;
+  balance?: number | null;
+  economicExpenses?: number | null;
+  economicResult?: number | null;
+  cushionBalance?: number | null;
+  totalDebt?: number | null;
+  voluntaryReserves?: number | null;
+  committedEstimated?: number | null;
+  expenseBreakdown?: ExpenseBreakdownDto | null;
+  obligations?: PendingObligationDto[] | null;
+  flow?: CashFlowDto | null;
   history?: MonthFlowDto[] | null;
   categories?: CategorySpentDto[] | null;
 }
 
-/** Respuesta de `GET /api/v1/dashboard/summary?year&month`. */
+/** Respuesta de `GET /api/v1/dashboard/summary?year&month&horizon&horizonEnd`. */
 export interface MonthSummaryDto {
   year: number;
   month: number;
+  today?: string | null;
+  horizon?: HorizonDto | null;
   currencies?: CurrencyMonthDto[] | null;
+  /** Ingresos y gastos del mes sin categoría; ausente en backends anteriores a la fase 03. */
+  uncategorized?: number | null;
+}
+
+export interface MonthlyExpenseItemDto {
+  component: string;
+  transactionId: number;
+  installmentNumber?: number | null;
+  installmentCount: number;
+  date: string;
+  recognitionDate: string;
+  description?: string | null;
+  categoryId?: number | null;
+  categoryName: string;
+  accountName: string;
+  amount: number;
+  isEstimated: boolean;
+}
+
+/** Respuesta de `GET /api/v1/dashboard/monthly-expenses?year&month&currency`. */
+export interface MonthlyExpensesDto {
+  year: number;
+  month: number;
+  currencies?: { currencyId: number; currency: string; breakdown: ExpenseBreakdownDto; items?: MonthlyExpenseItemDto[] | null }[] | null;
+}
+
+/** Cuerpo y respuesta de `PUT /api/v1/User/preferences/financial`. */
+export interface FinancialPreferencesDto {
+  expectedIncomeDay: number | null;
+  financialHorizon: string;
 }

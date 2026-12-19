@@ -420,10 +420,13 @@
             </div>
           }
 
-          <!-- Categoría: obligatoria en todo movimiento -->
+          <!-- Categoría: opcional (fase 03); el pago de tarjeta y el avance reciben la de sistema -->
           <div class="flex flex-col gap-2">
             <label class="text-[13px] font-bold" for="transaction-category">
               {{ t('transactions.form.categoryLabel') }}
+              @if (categoryIsFree()) {
+                <span class="font-normal text-ig-muted">{{ t('transactions.form.optional') }}</span>
+              }
             </label>
             @switch (categoriesStatus()) {
               @case ('loading') {
@@ -446,49 +449,117 @@
                 </div>
               }
               @default {
-                @if (missingCategories()) {
-                  <div
+                @if (autoSystemCategory(); as code) {
+                  <p
                     id="transaction-category"
-                    data-testid="no-categories"
-                    class="flex flex-col items-start gap-3 rounded-lg border border-dashed p-4"
-                    [class]="categoryError() ? 'border-ig-text' : 'border-ig-border'"
+                    data-testid="auto-category"
+                    class="m-0 flex min-h-11 items-center rounded-lg border border-dashed border-ig-border px-3 text-[14px]"
                   >
-                    <p class="m-0 text-[14px]">{{ t('transactions.form.noCategories.' + type()) }}</p>
-                    <a
-                      data-testid="create-first-category"
-                      class="inline-flex min-h-11 items-center gap-2 rounded-lg border border-ig-border px-4 text-[14px] font-bold text-ig-text no-underline hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
-                      routerLink="/categories/new"
-                      [queryParams]="{ type: type() }"
-                    >
-                      <svg lucidePlus [size]="16" aria-hidden="true"></svg>
-                      {{ t('transactions.form.createCategoryButton.' + type()) }}
-                    </a>
-                  </div>
+                    {{ t('transactions.form.autoCategory', { name: t('transactions.systemCategories.' + code) }) }}
+                  </p>
                 } @else {
                   <app-select
                     data-testid="transaction-category"
                     inputId="transaction-category"
                     formControlName="categoryId"
                     [options]="categoryOptions()"
-                    [placeholder]="t('transactions.form.categoryPlaceholder')"
+                    [placeholder]="t('transactions.form.noCategory')"
                     [invalid]="categoryError() !== null"
                     [describedBy]="
                       categoryError() ? 'transaction-category-error' : 'transaction-category-help'
                     "
                   >
-                    <a
-                      selectFooter
-                      data-testid="create-category"
-                      class="flex min-h-11 items-center gap-3 rounded-md px-3 text-[14px] font-medium text-ig-accent-text no-underline hover:bg-ig-accent/10 focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:-outline-offset-2"
-                      routerLink="/categories/new"
-                      [queryParams]="{ type: type() }"
+                    @if (categoryIsFree() && !creatingCategory()) {
+                      <button
+                        selectFooter
+                        data-testid="create-category"
+                        class="flex min-h-11 w-full items-center gap-3 rounded-md border-0 bg-transparent px-3 text-left text-[14px] font-medium text-ig-accent-text hover:bg-ig-accent/10 focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:-outline-offset-2"
+                        type="button"
+                        (mousedown)="$event.preventDefault()"
+                        (click)="startCategoryCreation()"
+                      >
+                        <svg lucidePlus [size]="16" aria-hidden="true"></svg>
+                        {{ t('transactions.form.createCategory.' + type()) }}
+                      </button>
+                    }
+                  </app-select>
+                  @if (categoryIsFree() && !creatingCategory()) {
+                    <button
+                      data-testid="create-category-inline"
+                      class="inline-flex min-h-11 items-center gap-2 self-start rounded-lg border-0 bg-transparent px-1 text-[13px] font-bold text-ig-accent-text hover:underline focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                      type="button"
+                      (click)="startCategoryCreation()"
                     >
                       <svg lucidePlus [size]="16" aria-hidden="true"></svg>
-                      {{ t('transactions.form.createCategory.' + type()) }}
-                    </a>
-                  </app-select>
+                      {{ t('transactions.form.newCategory.open') }}
+                    </button>
+                  }
                 }
               }
+            }
+            @if (creatingCategory()) {
+              <div
+                data-testid="new-category"
+                class="flex flex-col gap-3 rounded-lg border border-ig-border bg-ig-surface-raised p-3"
+                role="group"
+                [attr.aria-label]="t('transactions.form.createCategory.' + type())"
+              >
+                <div class="flex items-baseline justify-between gap-3">
+                  <label class="text-[13px] font-bold" for="transaction-new-category">
+                    {{ t('transactions.form.newCategory.label.' + type()) }}
+                  </label>
+                  <span class="text-[12px] text-ig-muted" aria-hidden="true">
+                    {{ newCategoryLength() }}/{{ newCategoryNameMax }}
+                  </span>
+                </div>
+                <input
+                  #newCategoryInput
+                  id="transaction-new-category"
+                  data-testid="new-category-name"
+                  class="min-h-12 w-full rounded-lg border bg-ig-surface px-3 text-[16px] text-ig-text outline-none placeholder:text-ig-muted focus-visible:border-ig-accent lg:min-h-11 lg:text-[14px]"
+                  [class]="newCategoryMessage() ? 'border-ig-text' : 'border-ig-border'"
+                  type="text"
+                  autocomplete="off"
+                  [maxLength]="newCategoryNameMax"
+                  [placeholder]="t('transactions.form.newCategory.placeholder')"
+                  [formControl]="newCategoryName"
+                  [attr.aria-invalid]="newCategoryMessage() !== null"
+                  [attr.aria-describedby]="newCategoryMessage() ? 'transaction-new-category-error' : null"
+                  (keydown.enter)="submitNewCategory($event)"
+                  (keydown.escape)="$event.stopPropagation(); cancelCategoryCreation()"
+                />
+                @if (newCategoryMessage(); as message) {
+                  <p
+                    id="transaction-new-category-error"
+                    data-testid="new-category-error"
+                    class="m-0 flex items-start gap-2 text-[13px] leading-snug text-ig-text"
+                    role="alert"
+                  >
+                    <svg lucideCircleAlert [size]="16" class="mt-px shrink-0" aria-hidden="true"></svg>
+                    {{ isFieldMessage(message) ? t(message.key, message.params) : message }}
+                  </p>
+                }
+                <div class="flex flex-wrap gap-2">
+                  <button
+                    data-testid="new-category-save"
+                    class="min-h-11 rounded-lg border-0 bg-ig-accent px-4 text-[14px] font-bold text-ig-on-accent hover:opacity-90 focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                    type="button"
+                    [disabled]="isCreatingCategory()"
+                    (click)="submitNewCategory()"
+                  >
+                    {{ isCreatingCategory() ? t('transactions.form.newCategory.saving') : t('transactions.form.newCategory.save') }}
+                  </button>
+                  <button
+                    data-testid="new-category-cancel"
+                    class="min-h-11 rounded-lg border border-ig-border bg-transparent px-4 text-[14px] font-bold text-ig-text hover:bg-ig-surface focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                    type="button"
+                    (click)="cancelCategoryCreation()"
+                  >
+                    {{ t('transactions.form.newCategory.cancel') }}
+                  </button>
+                </div>
+                <p class="m-0 text-[12px] text-ig-muted">{{ t('transactions.form.newCategory.help') }}</p>
+              </div>
             }
             @if (categoryError(); as message) {
               <p
@@ -500,9 +571,9 @@
                 <svg lucideCircleAlert [size]="16" class="mt-px shrink-0" aria-hidden="true"></svg>
                 {{ t(message.key, message.params) }}
               </p>
-            } @else if (categoriesStatus() === 'ready' && !missingCategories()) {
+            } @else if (categoriesStatus() === 'ready' && !autoSystemCategory()) {
               <p id="transaction-category-help" data-testid="category-help" class="m-0 text-[12px] text-ig-muted">
-                {{ t('transactions.form.categoryHelp') }}
+                {{ categoryIsFree() ? t('transactions.form.categoryHelp') : t('transactions.form.systemCategoryHelp') }}
               </p>
             }
           </div>

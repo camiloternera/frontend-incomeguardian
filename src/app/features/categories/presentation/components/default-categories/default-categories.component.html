@@ -1,0 +1,113 @@
+<section
+  *transloco="let t"
+  data-testid="default-categories"
+  class="flex flex-col gap-5 rounded-lg border border-ig-border bg-ig-surface p-5 sm:p-6"
+  aria-labelledby="default-categories-title"
+>
+  <div class="flex items-start justify-between gap-4">
+    <div class="flex min-w-0 flex-col gap-1">
+      <h2
+        #heading
+        id="default-categories-title"
+        tabindex="-1"
+        class="m-0 text-[18px] font-bold tracking-[-0.02em] outline-none"
+      >
+        {{ t('categories.defaults.title') }}
+      </h2>
+      <p class="m-0 max-w-[560px] text-[14px] leading-normal text-ig-muted">{{ t('categories.defaults.body') }}</p>
+    </div>
+    <button
+      data-testid="default-categories-close"
+      class="-mr-2 -mt-2 inline-grid size-11 shrink-0 place-items-center rounded-lg border-0 bg-transparent text-ig-muted hover:bg-ig-surface-raised hover:text-ig-text focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+      type="button"
+      [attr.aria-label]="t('categories.defaults.close')"
+      (click)="closed.emit()"
+    >
+      <svg lucideX [size]="18" aria-hidden="true"></svg>
+    </button>
+  </div>
+
+  @switch (status()) {
+    @case ('loading') {
+      <p class="m-0 text-[14px] text-ig-muted" role="status">{{ t('categories.defaults.loading') }}</p>
+    }
+    @case ('error') {
+      <div class="flex flex-wrap items-center gap-3">
+        <p data-testid="default-categories-error" class="m-0 text-[14px]" role="alert">{{ error() }}</p>
+        <button
+          class="min-h-11 rounded-lg border border-ig-border bg-transparent px-4 text-[14px] font-bold text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+          type="button"
+          (click)="load()"
+        >
+          {{ t('categories.list.retry') }}
+        </button>
+      </div>
+    }
+    @default {
+      <p data-testid="default-categories-summary" class="m-0 text-[14px] font-medium" role="status">
+        @if (missing() === 0) {
+          {{ t('categories.defaults.complete') }}
+        } @else {
+          {{ t('categories.defaults.summary', { missing: missing(), total: total() }) }}
+        }
+      </p>
+
+      <div class="grid gap-5 sm:grid-cols-2">
+        @for (group of groups(); track group.type) {
+          <div [attr.data-testid]="'default-group-' + group.type" class="flex flex-col gap-3">
+            <h3 class="m-0 text-[13px] font-bold uppercase tracking-[0.04em] text-ig-muted">
+              {{ t('categories.defaults.types.' + group.type) }}
+            </h3>
+            <ul class="m-0 flex list-none flex-wrap gap-2 p-0">
+              @for (item of group.missing; track item.key) {
+                <li
+                  [attr.data-testid]="'default-missing-' + item.key"
+                  class="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-dashed border-ig-accent/70 px-3 text-[13px] text-ig-text"
+                >
+                  <svg lucidePlus [size]="14" class="text-ig-accent-text" aria-hidden="true"></svg>
+                  {{ item.name }}
+                  <span class="sr-only">{{ t('categories.defaults.status.missing') }}</span>
+                </li>
+              }
+              @for (item of group.present; track item.key) {
+                <li
+                  [attr.data-testid]="'default-present-' + item.key"
+                  class="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-ig-border bg-ig-surface-raised px-3 text-[13px] text-ig-muted"
+                >
+                  <svg lucideCheck [size]="14" aria-hidden="true"></svg>
+                  {{ item.categoryName ?? item.name }}
+                  <span class="sr-only">{{ t('categories.defaults.status.present') }}</span>
+                </li>
+              }
+            </ul>
+            @for (item of group.nameTaken; track item.key) {
+              <p [attr.data-testid]="'default-taken-' + item.key" class="m-0 text-[12px] leading-snug text-ig-muted">
+                {{ t('categories.defaults.status.nameTaken', { name: item.name }) }}
+              </p>
+            }
+          </div>
+        }
+      </div>
+
+      @if (error()) {
+        <p data-testid="default-categories-error" class="m-0 text-[14px]" role="alert">{{ error() }}</p>
+      }
+
+      <div class="flex flex-wrap items-center gap-3">
+        @if (missing() > 0) {
+          <button
+            data-testid="default-categories-add"
+            class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-ig-accent bg-ig-accent px-5 text-[14px] font-bold text-ig-on-accent focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+            type="button"
+            [disabled]="isAdding()"
+            (click)="add()"
+          >
+            <svg lucidePlus [size]="16" aria-hidden="true"></svg>
+            {{ isAdding() ? t('categories.defaults.adding') : t('categories.defaults.add', { count: missing() }) }}
+          </button>
+        }
+        <p class="m-0 text-[12px] text-ig-muted">{{ t('categories.defaults.safe') }}</p>
+      </div>
+    }
+  }
+</section>

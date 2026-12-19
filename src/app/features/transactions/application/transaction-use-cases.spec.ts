@@ -22,6 +22,8 @@ import {
 } from '../domain/transaction.repository';
 import { TRANSACTION_USE_CASES } from '../transactions.providers';
 import {
+  CategorizeTransactionUseCase,
+  CreateTransactionCategoryUseCase,
   CreateTransactionUseCase,
   DeleteTransactionUseCase,
   GetExchangeRateUseCase,
@@ -116,6 +118,13 @@ class MemoryTransactionRepository extends TransactionRepository {
     return of(undefined);
   }
 
+  categorized: { id: number; categoryId: number | null }[] = [];
+
+  categorize(id: number, categoryId: number | null): Observable<Transaction> {
+    this.categorized.push({ id, categoryId });
+    return of({ ...TRANSACTION, id, categoryId });
+  }
+
   previewInstallments(request: InstallmentPreviewRequest): Observable<InstallmentPreview> {
     this.previews.push(request);
     return of(PREVIEW);
@@ -148,6 +157,13 @@ class MemoryCategoryOptionsRepository extends TransactionCategoryOptionsReposito
       { id: 2, name: 'arriendo', type: 'expense', isActive: true, code: null },
       { id: 3, name: 'Éxtras', type: 'expense', isActive: true, code: null },
     ]);
+  }
+
+  created: { type: TransactionType; name: string }[] = [];
+
+  create(type: TransactionType, name: string): Observable<TransactionCategoryOption> {
+    this.created.push({ type, name });
+    return of({ id: 50, name, type, isActive: true, code: null });
   }
 }
 
@@ -288,6 +304,29 @@ describe('transaction use cases', () => {
 
     expect(categories.types).toEqual(['expense']);
     expect(names).toEqual(['arriendo', 'Éxtras', 'Salario']);
+  });
+
+  it('changes only the category of a transaction, also to none', () => {
+    const categorize = TestBed.inject(CategorizeTransactionUseCase);
+    let result: Transaction | undefined;
+    categorize.execute(7, 3).subscribe((value) => (result = value));
+    categorize.execute(7, null).subscribe();
+
+    expect(transactions.categorized).toEqual([
+      { id: 7, categoryId: 3 },
+      { id: 7, categoryId: null },
+    ]);
+    expect(result?.amount).toBe(TRANSACTION.amount);
+  });
+
+  it('creates a category of the transaction type with a trimmed name', () => {
+    let created: TransactionCategoryOption | undefined;
+    TestBed.inject(CreateTransactionCategoryUseCase)
+      .execute('expense', '  Mascotas ')
+      .subscribe((value) => (created = value));
+
+    expect(categories.created).toEqual([{ type: 'expense', name: 'Mascotas' }]);
+    expect(created).toEqual(expect.objectContaining({ id: 50, type: 'expense' }));
   });
 
   it('asks for the rate of the given date', () => {

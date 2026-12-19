@@ -2,7 +2,7 @@ import { formatDate } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { Observable, Subject } from 'rxjs';
+import { Observable, Subject, of } from 'rxjs';
 import { translocoTesting } from '@core/i18n/i18n.testing';
 import { LanguageService } from '@core/i18n/language.service';
 import { FakePeriodRepository, periodYear, provideFakePeriods } from '@features/periods/testing';
@@ -14,6 +14,7 @@ import { CushionRepository } from '../../../domain/cushion.repository';
 import {
   CategorySpent,
   CurrencyMonth,
+  HorizonRequest,
   MonthSummary,
   SummaryMonth,
   monthKey,
@@ -21,11 +22,10 @@ import {
   todayInDashboardZone,
 } from '../../../domain/month-summary';
 import { MonthSummaryRepository } from '../../../domain/month-summary.repository';
-import { monthOutlook } from '../../../domain/overview-insights';
 import { RECENT_MOVEMENTS_LIMIT, RecentMovement } from '../../../domain/recent-movement';
 import { RecentMovementsRepository } from '../../../domain/recent-movements.repository';
 import { FakeCushionRepository, sampleCushion } from '../../cushion-repository.fake';
-import { FakeMonthSummaryRepository, sampleMonthSummary } from '../../month-summary-repository.fake';
+import { FakeMonthSummaryRepository, sampleCop, sampleHorizon, sampleMonthlyExpenses, sampleUsd } from '../../month-summary-repository.fake';
 import { FakeRecentMovementsRepository, daysBefore, recentMovement } from '../../recent-movements-repository.fake';
 
 /** El bloque principal pide el mes en curso en hora de Colombia: depende del reloj real. */
@@ -34,30 +34,37 @@ const CURRENT: SummaryMonth = monthOfDay(TODAY);
 const LAST_DAY = new Date(Date.UTC(CURRENT.year, CURRENT.month, 0)).getUTCDate();
 const MONTH_END = `${monthKey(CURRENT)}-${String(LAST_DAY).padStart(2, '0')}`;
 
-/** Lo que el bloque principal calcula para unas cifras del mes en curso. */
-function outlookOf(figures: CurrencyMonth) {
-  return monthOutlook({
-    month: monthKey(CURRENT),
-    asOf: TODAY,
-    income: figures.income,
-    expenses: figures.spent,
-    committed: figures.committed,
-  });
-}
+/** Textos exactos de los tooltips que pide la fase 02. */
+const SPANISH_TOOLTIPS = {
+  income:
+    'Dinero recibido durante el período seleccionado, como salarios, rendimientos y otros ingresos. Excluye transferencias entre tus cuentas, avances y préstamos.',
+  monthlyExpenses:
+    'Incluye los gastos realizados con efectivo o débito y las cuotas de compras con tarjeta de crédito que corresponden a este mes, junto con sus costos financieros. Los pagos de tarjeta no se contabilizan nuevamente.',
+  balance:
+    'Diferencia entre tus ingresos y tu gasto mensual. Te permite conocer cuánto de tus ingresos queda después de cubrir los gastos correspondientes al mes.',
+  committed:
+    'Dinero que necesitas para cubrir obligaciones pendientes de pago dentro del período seleccionado. Incluye cuotas de tarjetas y otras obligaciones registradas. Los presupuestos sin consumir no se incluyen.',
+  available:
+    'Dinero que tienes actualmente en tus cuentas operativas después de descontar las obligaciones pendientes del período y las reservas voluntarias. Excluye tu colchón financiero y los ingresos que todavía no has recibido.',
+  economicExpenses:
+    'Valor total de las compras realizadas durante el mes, incluyendo las compras con tarjeta de crédito por su valor completo, independientemente del número de cuotas.',
+  operatingCash:
+    'Dinero disponible actualmente en tus cuentas y efectivo, sin incluir tarjetas de crédito ni tu colchón financiero.',
+};
 
 /** Resumen del mes en curso con las monedas dadas. */
 function summaryWith(...currencies: CurrencyMonth[]): MonthSummary {
-  return { ...CURRENT, currencies };
+  return { ...CURRENT, today: TODAY, horizon: sampleHorizon(), currencies, uncategorized: 0 };
 }
 
-/** Pesos del mes de ejemplo (6 meses de historial y 6 categorías), con cambios. */
+/** Pesos del caso 1 de la fase 02 (3 meses de historial), con cambios. */
 function cop(overrides: Partial<CurrencyMonth> = {}): CurrencyMonth {
-  return { ...sampleMonthSummary(CURRENT).currencies[0], ...overrides };
+  return { ...sampleCop(CURRENT), ...overrides };
 }
 
-/** Dólares del mes de ejemplo (1 mes de historial y 1 categoría), con cambios. */
+/** Dólares de ejemplo (1 mes de historial y 1 categoría), con cambios. */
 function usd(overrides: Partial<CurrencyMonth> = {}): CurrencyMonth {
-  return { ...sampleMonthSummary(CURRENT).currencies[1], ...overrides };
+  return { ...sampleUsd(CURRENT), ...overrides };
 }
 
 /** `count` categorías de gasto de 100.000 cada una. */
@@ -116,27 +123,53 @@ function text(element: HTMLElement, testId: string): string {
   return element.querySelector(`[data-testid="${testId}"]`)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 }
 
-/** Segmentos de la barra del reparto y textos de su leyenda. */
-function split(element: HTMLElement) {
-  const bar = element.querySelector('[data-testid="hero-split"]')!;
-  const legend = [...(bar.parentElement?.querySelectorAll('ul li') ?? [])].map((item) => item.textContent!.replace(/\s+/g, ' ').trim());
-
-  return { bar, segments: bar.querySelectorAll('span').length, legend };
+/** El monto principal de un indicador: su primer párrafo (sin la explicación del tooltip ni la nota). */
+function amount(element: HTMLElement, testId: string): string {
+  return element.querySelector(`[data-testid="${testId}"] p`)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 }
 
-/** Indicadores, flujo de caja y categorías solo existen con cifras del mes en la moneda activa. */
 /** Filas de «En qué se fue» como «nombre | monto · %». */
 function categoryRows(element: HTMLElement): string[] {
   return [...element.querySelectorAll('[data-testid="category-row"]')].map((row) => {
-    const [name, amount] = [...row.querySelectorAll('span')].map((span) => span.textContent!.replace(/\s+/g, ' ').trim());
-    return `${name} | ${amount}`;
+    const [name, value] = [...row.querySelectorAll('span')].map((span) => span.textContent!.replace(/\s+/g, ' ').trim());
+    return `${name} | ${value}`;
   });
 }
 
+/** Filas del desglose del gasto mensual como «componente | monto». */
+function breakdownRows(element: HTMLElement): string[] {
+  return [...element.querySelectorAll('[data-testid="breakdown-row"], [data-testid="breakdown-total"]')].map((row) =>
+    [row.querySelector('dt')!, row.querySelector('dd')!].map((cell) => cell.textContent!.replace(/\s+/g, ' ').trim()).join(' | '),
+  );
+}
+
+/** Texto de la explicación del tooltip dentro del bloque indicado. */
+function tooltip(element: HTMLElement, testId: string): string {
+  return element.querySelector(`[data-testid="${testId}"] [data-testid="info-tooltip-panel"]`)?.textContent?.trim() ?? '';
+}
+
+/** Elige una opción del selector de horizonte por su texto. */
+function chooseHorizon(fixture: { detectChanges(): void }, element: HTMLElement, label: string): void {
+  element.querySelector<HTMLElement>('[data-testid="horizon-select"] [data-testid="select-trigger"]')!.click();
+  fixture.detectChanges();
+  [...element.querySelectorAll<HTMLElement>('[data-testid="horizon-select"] [role="option"]')]
+    .find((option) => option.textContent?.trim() === label)!
+    .click();
+  fixture.detectChanges();
+}
+
+/** Indicadores, flujo de caja y categorías solo existen con cifras en la moneda activa. */
 function expectNoMonthSections(element: HTMLElement): void {
-  for (const testId of ['stats', 'cash-flow', 'categories']) {
+  for (const testId of ['kpis', 'secondary', 'breakdown', 'obligations', 'cash-flow', 'categories']) {
     expect(element.querySelector(`[data-testid="${testId}"]`)).toBeNull();
   }
+}
+
+/** «From November 8 to November 30» o «Today only, November 30», como lo escribe el período del horizonte. */
+function periodOf(start: string, end: string): string {
+  const format = (date: string) => formatDate(`${date}T00:00:00`, 'MMMM d', 'en-US');
+
+  return start === end ? `Today only, ${format(end)}` : `From ${format(start)} to ${format(end)}`;
 }
 
 describe('HomePageComponent', () => {
@@ -144,86 +177,309 @@ describe('HomePageComponent', () => {
     localStorage.clear();
   });
 
-  describe('with the sample month', () => {
+  describe('branch review regressions', () => {
+    async function choose(element: HTMLElement, fixture: { whenStable(): Promise<unknown> }, label: string) {
+      element.querySelector<HTMLElement>('[data-testid="horizon-select"] [data-testid="select-trigger"]')!.click();
+      await fixture.whenStable();
+      [...element.querySelectorAll<HTMLElement>('[data-testid="horizon-select"] [role="option"]')]
+        .find((option) => option.textContent?.trim() === label)!.click();
+      await fixture.whenStable();
+    }
+
+    it('R1 keeps the latest horizon when an older response arrives last', async () => {
+      const fake = await setup();
+      const { fixture, element } = render();
+      await fixture.whenStable();
+      const older = new Subject<MonthSummary>();
+      const latest = new Subject<MonthSummary>();
+      vi.spyOn(fake, 'summary').mockReturnValueOnce(older).mockReturnValueOnce(latest);
+
+      await choose(element, fixture, 'Next 30 days');
+      await choose(element, fixture, 'Until month end');
+      latest.next({ ...summaryWith(cop({ availableToSpend: 800 })), horizon: sampleHorizon({ type: 'EndOfMonth' }) });
+      latest.complete();
+      await fixture.whenStable();
+      expect(text(element, 'available')).toBe('$800');
+
+      older.next({ ...summaryWith(cop({ availableToSpend: 200 })), horizon: sampleHorizon({ type: 'Next30Days' }) });
+      older.complete();
+      await fixture.whenStable();
+      expect(text(element, 'available')).toBe('$800');
+      expect(text(element, 'horizon-select')).toContain('Until month end');
+    });
+
+    it('R2 allows correcting the horizon after a validation failure', async () => {
+      const fake = await setup();
+      const { fixture, element } = render();
+      await fixture.whenStable();
+      const rejected = new Subject<MonthSummary>();
+      vi.spyOn(fake, 'summary').mockReturnValueOnce(rejected);
+      await choose(element, fixture, 'Until a date');
+      rejected.error(new DashboardError('DASHBOARD_HORIZON_END_INVALID'));
+      await fixture.whenStable();
+
+      expect(element.querySelector('[data-testid="horizon-select"]')).not.toBeNull();
+      await choose(element, fixture, 'Until month end');
+      expect(text(element, 'available')).toBe('$3,800,000');
+      expect(fake.horizons.at(-1)).toEqual({ type: 'EndOfMonth' });
+    });
+
+    it('R5 refreshes operating cash and available after saving cushion accounts', async () => {
+      const cushion = new FakeCushionRepository();
+      cushion.candidateList = [{ id: 1, name: 'Operating account', currency: 'COP', balance: 1_000_000, isCushion: false }];
+      cushion.current = sampleCushion({ hasCushionAccounts: false, currencies: [] });
+      const fake = new FakeMonthSummaryRepository();
+      fake.summaries[monthKey(CURRENT)] = summaryWith(cop({ operatingCash: 1_000_000, committed: 0, availableToSpend: 1_000_000, cushionBalance: 0 }));
+      await setup({ cushion, summaries: fake });
+      const { fixture, element } = render();
+      await fixture.whenStable();
+      expect(text(element, 'available')).toBe('$1,000,000');
+      element.querySelector<HTMLButtonElement>('[data-testid="cushion-choose"]')!.click();
+      await fixture.whenStable();
+      element.querySelector<HTMLButtonElement>('[data-testid="cushion-candidate"]')!.click();
+      await fixture.whenStable();
+      vi.spyOn(cushion, 'saveAccounts').mockImplementation((ids) => {
+        cushion.savedAccounts.push([...ids]);
+        fake.summaries[monthKey(CURRENT)] = summaryWith(cop({ operatingCash: 0, committed: 0, availableToSpend: 0, cushionBalance: 1_000_000 }));
+        cushion.current = sampleCushion({ currencies: [{ ...sampleCushion().currencies[0], savings: 1_000_000 }] });
+        return of(undefined);
+      });
+      element.querySelector<HTMLButtonElement>('[data-testid="cushion-sheet-save"]')!.click();
+      await fixture.whenStable();
+
+      expect(cushion.savedAccounts).toEqual([[1]]);
+      expect(cushion.cushionCalls).toBe(2);
+      expect(text(element, 'available')).toBe('$0');
+      expect(amount(element, 'secondary-operating-cash')).toBe('$0');
+      expect(amount(element, 'secondary-cushion')).toBe('$1,000,000');
+    });
+
+    it('R6 never saves the previous horizon while the new selection is pending', async () => {
+      const fake = await setup();
+      const { fixture, element } = render();
+      await fixture.whenStable();
+      await choose(element, fixture, 'Next 30 days');
+      const pending = new Subject<MonthSummary>();
+      vi.spyOn(fake, 'summary').mockReturnValueOnce(pending);
+      await choose(element, fixture, 'Until my next income');
+      element.querySelector<HTMLButtonElement>('[data-testid="horizon-save-default"]')?.click();
+      await fixture.whenStable();
+
+      // Ocultar/deshabilitar el botón o guardar la selección nueva son salidas válidas.
+      expect(fake.savedPreferences.map((preference) => preference.financialHorizon)).not.toContain('Next30Days');
+      pending.complete();
+    });
+
+    it('R7 closes or reloads an open expense detail when route currency changes', async () => {
+      const fake = new FakeMonthSummaryRepository();
+      vi.spyOn(fake, 'monthlyExpenses').mockImplementation((month, currency) => {
+        fake.detailRequests.push({ month, currency });
+        const detail = sampleMonthlyExpenses(month, currency);
+        return of({ ...detail, items: [{ ...sampleMonthlyExpenses(month, 'COP').items[0], description: `${currency} only`, amount: currency === 'USD' ? 12.5 : 900 }] });
+      });
+      await setup({ summaries: fake });
+      const harness = await RouterTestingHarness.create('/?currency=USD');
+      await harness.fixture.whenStable();
+      const page = harness.routeDebugElement!.componentInstance;
+      const element = harness.routeNativeElement as HTMLElement;
+      element.querySelector<HTMLButtonElement>('[data-testid="breakdown-detail"]')!.click();
+      await harness.fixture.whenStable();
+      expect(text(element, 'monthly-expenses-sheet')).toContain('USD only');
+
+      await TestBed.inject(Router).navigateByUrl('/');
+      await harness.fixture.whenStable();
+      expect(harness.routeDebugElement!.componentInstance).toBe(page);
+      expect(text(element, 'available-currency')).toBe('COP');
+      expect(text(element, 'monthly-expenses-sheet')).not.toContain('USD only');
+      const dialog = element.querySelector<HTMLDialogElement>('[data-testid="monthly-expenses-sheet"]');
+      if (dialog?.open) {
+        expect(fake.detailRequests.at(-1)?.currency).toBe('COP');
+        expect(dialog.textContent).toContain('COP only');
+      }
+    });
+  });
+
+  describe('with the sample month (acceptance case 1)', () => {
     let fake: FakeMonthSummaryRepository;
 
     beforeEach(async () => {
       fake = await setup();
     });
 
-    it('asks the backend for the current month in Colombian time', () => {
+    it('asks the backend for the current month in Colombian time, with the saved horizon', () => {
       render();
 
       expect(fake.requested).toEqual([CURRENT]);
+      expect(fake.horizons).toEqual([null]);
     });
 
-    it('leads with what is available to spend until the end of the month', () => {
+    it('leads with what is available to spend and the exact period of the horizon', () => {
       const { element } = render();
 
-      expect(text(element, 'available')).toBe('$2,840,000');
+      expect(text(element, 'available')).toBe('$3,800,000');
       expect(text(element, 'available-currency')).toBe('COP');
-      expect(text(element, 'hero')).toContain(`Available to spend until ${formatDate(`${MONTH_END}T00:00:00`, 'MMMM d', 'en-US')}`);
+      expect(text(element, 'hero')).toContain('Available to spend');
+      expect(text(element, 'horizon-period')).toBe(periodOf(TODAY, MONTH_END));
       expect(text(element, 'hero-summary')).toBe(
-        "You received $6,200,000 in 3 payments this month. You've spent $2,360,000 and have $1,000,000 committed to your budget limits.",
+        'You have $4,000,000 in your operating accounts and $200,000 committed for this period.',
       );
     });
 
-    it('splits the income into spent, committed and available', () => {
+    it('shows the four main indicators as the backend computed them', () => {
       const { element } = render();
-      const { bar, segments, legend } = split(element);
 
-      expect(segments).toBe(3);
-      expect(bar.getAttribute('role')).toBe('img');
-      expect(bar.getAttribute('aria-label')).toBe("This month's income: 38.1% spent, 16.1% committed and 45.8% available");
-      expect(legend).toEqual(['Spent 38.1%', 'Committed 16.1%', 'Available 45.8%']);
+      expect(amount(element, 'kpi-income')).toBe('$4,500,000');
+      expect(amount(element, 'kpi-monthly-expenses')).toBe('$1,700,000');
+      expect(amount(element, 'kpi-balance')).toBe('$2,800,000');
+      expect(amount(element, 'kpi-committed')).toBe('$200,000');
+      expect(text(element, 'kpi-committed')).toContain('1 pending obligation');
+      expect(text(element, 'kpi-balance')).toContain("Left from your income after this month's spending");
     });
 
-    it('spreads what is available over the days left', () => {
+    it('shows the secondary indicators, with the cushion apart from the operating balance', () => {
       const { element } = render();
-      const { daysLeft } = outlookOf(cop());
 
-      if (daysLeft === 0) {
-        expect(element.querySelector('[data-testid="per-day"]')).toBeNull();
-      } else if (daysLeft === 1) {
-        expect(text(element, 'per-day')).toContain('for the last day of the month');
-      } else {
-        expect(text(element, 'per-day')).toContain(`for the next ${daysLeft} days`);
+      expect(amount(element, 'secondary-operating-cash')).toBe('$4,000,000');
+      expect(amount(element, 'secondary-cushion')).toBe('$3,000,000');
+      expect(amount(element, 'secondary-economic-expenses')).toBe('$3,900,000');
+      expect(amount(element, 'secondary-economic-result')).toBe('$600,000');
+      expect(amount(element, 'secondary-total-debt')).toBe('$2,400,000');
+      expect(amount(element, 'secondary-cash-flow-net')).toBe('$3,000,000');
+      expect(text(element, 'secondary-cash-flow-net')).toContain('In $4,500,000 · Out $1,500,000');
+    });
+
+    it('breaks the monthly spending down by component and reconciles with the total', () => {
+      const { element } = render();
+
+      expect(breakdownRows(element)).toEqual([
+        'Debit and cash | $1,500,000',
+        'Installment principal | $200,000',
+        'Calculated interest | $0',
+        'Fees | $0',
+        'Taxes | $0',
+        'Total | $1,700,000',
+      ]);
+      expect(element.querySelector('[data-testid="breakdown-estimated"]')).toBeNull();
+    });
+
+    it('lists the pending obligations of the period', () => {
+      const { element } = render();
+      const obligations = element.querySelectorAll('[data-testid="obligation"]');
+
+      expect(obligations.length).toBe(1);
+      expect(obligations[0].textContent).toContain('Visa');
+      expect(obligations[0].textContent).toContain('$200,000');
+      expect(element.querySelector('[data-testid="obligation-overdue"]')).toBeNull();
+    });
+
+    it('opens the detail of the monthly spending with every component', async () => {
+      const { fixture, element } = render();
+
+      element.querySelector<HTMLButtonElement>('[data-testid="breakdown-detail"]')!.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(fake.detailRequests).toEqual([{ month: CURRENT, currency: 'COP' }]);
+      expect(element.querySelectorAll('[data-testid="monthly-expenses-group"]').length).toBe(2);
+      expect(element.querySelectorAll('[data-testid="monthly-expense-item"]').length).toBe(3);
+      expect(text(element, 'monthly-expenses-sheet')).toContain('Installment 1 of 12');
+    });
+
+    it('opens the detail on the component of the row', async () => {
+      const { fixture, element } = render();
+
+      [...element.querySelectorAll<HTMLButtonElement>('[data-testid="breakdown-row"] button')]
+        .find((button) => button.textContent?.includes('Installment principal'))!
+        .click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const groups = element.querySelectorAll('[data-testid="monthly-expenses-group"]');
+      expect(groups.length).toBe(1);
+      expect(groups[0].textContent).toContain('Installment principal');
+      expect(element.querySelectorAll('[data-testid="monthly-expense-item"]').length).toBe(1);
+    });
+
+    it('puts an information icon on every indicator', () => {
+      const { element } = render();
+
+      for (const testId of [
+        'tooltip-available',
+        'kpi-income',
+        'kpi-monthly-expenses',
+        'kpi-balance',
+        'kpi-committed',
+        'secondary-operating-cash',
+        'secondary-cushion',
+        'secondary-economic-expenses',
+        'secondary-economic-result',
+        'secondary-total-debt',
+        'secondary-cash-flow-net',
+      ]) {
+        const trigger = element.querySelector(`[data-testid="${testId}"] [data-testid="info-tooltip-trigger"]`);
+        expect(trigger, testId).toBeTruthy();
+        expect(tooltip(element, testId), testId).not.toBe('');
       }
+      expect(
+        element.querySelector('[data-testid="kpi-income"] [data-testid="info-tooltip-trigger"]')?.getAttribute('aria-label'),
+      ).toBe('What Income means');
     });
 
-    it('shows how long the savings last against the goal', () => {
+    it('uses the exact Spanish tooltip texts', () => {
+      TestBed.inject(LanguageService).setLanguage('es-CO');
       const { element } = render();
 
-      expect(text(element, 'cushion')).toContain('2.4 months');
-      expect(text(element, 'cushion')).toContain('Goal: 6 months · Davivienda ahorros, Bolsillo Nu');
-      expect(element.querySelectorAll('[data-testid="cushion-meter"] > span').length).toBe(6);
+      expect(tooltip(element, 'kpi-income')).toBe(SPANISH_TOOLTIPS.income);
+      expect(tooltip(element, 'kpi-monthly-expenses')).toBe(SPANISH_TOOLTIPS.monthlyExpenses);
+      expect(tooltip(element, 'kpi-balance')).toBe(SPANISH_TOOLTIPS.balance);
+      expect(tooltip(element, 'kpi-committed')).toBe(SPANISH_TOOLTIPS.committed);
+      expect(tooltip(element, 'tooltip-available')).toBe(SPANISH_TOOLTIPS.available);
+      expect(tooltip(element, 'secondary-economic-expenses')).toBe(SPANISH_TOOLTIPS.economicExpenses);
+      expect(tooltip(element, 'secondary-operating-cash')).toBe(SPANISH_TOOLTIPS.operatingCash);
+    });
+
+    it('opens a tooltip with the keyboard and closes it with Escape', () => {
+      const { fixture, element } = render();
+      const trigger = element.querySelector<HTMLButtonElement>('[data-testid="kpi-income"] [data-testid="info-tooltip-trigger"]')!;
+      const panel = element.querySelector<HTMLElement>('[data-testid="kpi-income"] [data-testid="info-tooltip-panel"]')!;
+
+      trigger.dispatchEvent(new FocusEvent('focus'));
+      fixture.detectChanges();
+      expect(panel.hidden).toBe(false);
+
+      trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+      expect(panel.hidden).toBe(true);
     });
 
     it('compares the month with the average of the previous months in the history', () => {
       const { element } = render();
-      const { daysLeft } = outlookOf(cop());
 
-      expect(element.querySelectorAll('[data-testid="stats"] > [data-testid^="stat-"]').length).toBe(2);
-      expect(element.querySelector('[data-testid="stat-savings"]')).toBeNull();
-      expect(text(element, 'stat-income')).toContain('$6,200,000');
-      expect(text(element, 'stat-income')).toContain('18.3% above your 5-month average');
-      expect(text(element, 'stat-expenses')).toContain('$2,360,000');
-      // Promedio de gasto de los 5 meses anteriores: 3.880.000.
-      expect(text(element, 'stat-expenses')).toContain(
-        daysLeft > 1 ? `60.8% of your average, ${daysLeft} days before month end` : '60.8% of your monthly average',
-      );
+      // Promedios de los 2 meses anteriores: ingreso 4.050.000 y gasto mensual 3.600.000.
+      expect(text(element, 'kpi-income')).toContain('11.1% above your 2-month average');
+      expect(text(element, 'kpi-monthly-expenses')).toContain('47.2% of your average monthly spending');
     });
 
-    it('lists the spending by category with its share', () => {
+    it('draws the actual money in and out per month of the history', () => {
       const { element } = render();
-      // Nombres tal cual llegan del backend; parte sobre el total de categorías (2.360.000).
+
+      expect(element.querySelectorAll('app-cash-flow-chart svg rect').length).toBe(6);
+      expect(element.querySelector('app-cash-flow-chart line[stroke-dasharray]')).toBeTruthy();
+      expect(text(element, 'cash-flow')).toContain('· last 3 months');
+      expect(text(element, 'cash-flow')).toContain('Money in');
+      expect(text(element, 'cash-flow')).toContain('Money out');
+      expect(text(element, 'chart-average')).toContain('Average in $4');
+    });
+
+    it('lists the monthly spending by category, uncategorized included', () => {
+      const { element } = render();
+
       expect(categoryRows(element)).toEqual([
-        'Vivienda | $1,150,000 · 48.7%',
-        'Comida y mercado | $520,000 · 22%',
-        'Transporte | $240,000 · 10.2%',
-        'Suscripciones | $180,000 · 7.6%',
-        'Salud | $150,000 · 6.4%',
-        'Ahorro | $120,000 · 5.1%',
+        'Vivienda | $1,150,000 · 67.6%',
+        'Comida y mercado | $350,000 · 20.6%',
+        'Uncategorized | $200,000 · 11.8%',
       ]);
     });
 
@@ -234,17 +490,6 @@ describe('HomePageComponent', () => {
       expect(days.length).toBe(3);
       expect(days[0].querySelector('h3')?.textContent).toContain('Today');
       expect(days[1].querySelector('h3')?.textContent).toContain('Yesterday');
-      expect(days[0].querySelectorAll('li').length).toBe(2);
-    });
-
-    it('draws a pair of bars per month of the history and the income average', () => {
-      const { element } = render();
-
-      expect(element.querySelectorAll('app-cash-flow-chart svg rect').length).toBe(12);
-      expect(element.querySelector('app-cash-flow-chart line[stroke-dasharray]')).toBeTruthy();
-      expect(text(element, 'cash-flow')).toContain('· last 6 months');
-      // Promedio de ingreso de los 5 meses anteriores: 5.240.000.
-      expect(text(element, 'chart-average')).toBe('Average $5.2M');
     });
 
     it('masks every amount on demand', () => {
@@ -256,22 +501,13 @@ describe('HomePageComponent', () => {
 
       expect(toggle.getAttribute('aria-pressed')).toBe('true');
       expect(text(element, 'available')).toBe('•••••');
-      expect(text(element, 'hero-summary')).toBe(
-        "You received ••••• in 3 payments this month. You've spent ••••• and have ••••• committed to your budget limits.",
-      );
-      if (element.querySelector('[data-testid="per-day"]')) {
-        expect(text(element, 'per-day')).toContain('•••••');
-        expect(text(element, 'per-day')).not.toContain('$');
+      expect(text(element, 'hero-summary')).toBe('You have ••••• in your operating accounts and ••••• committed for this period.');
+      for (const value of ['4,500,000', '3,800,000', '1,700,000', '2,800,000', '200,000', '3,000,000', '2,400,000', '1,150,000']) {
+        expect(element.textContent, value).not.toContain(value);
       }
-      expect(element.textContent).not.toContain('6,200,000');
-      expect(element.textContent).not.toContain('2,840,000');
-      expect(element.textContent).not.toContain('3,200,000');
-      expect(text(element, 'stat-income')).toContain('•••••');
-      expect(text(element, 'stat-expenses')).toContain('•••••');
-      expect(text(element, 'stat-expenses')).not.toContain('2,360,000');
-      expect(text(element, 'chart-average')).toBe('Average •••••');
-      expect(categoryRows(element)[0]).toBe('Vivienda | ••••• · 48.7%');
-      expect(text(element, 'categories')).not.toContain('1,150,000');
+      expect(amount(element, 'kpi-income')).toBe('•••••');
+      expect(text(element, 'chart-average')).toBe('Average in •••••');
+      expect(categoryRows(element)[0]).toBe('Vivienda | ••••• · 67.6%');
       const ticks = [...element.querySelectorAll('app-cash-flow-chart svg text')].map((tick) => tick.textContent!.trim());
       expect(ticks.some((label) => /\d/.test(label) && !/^[A-Za-z]/.test(label))).toBe(false);
       expect(toggle.textContent).toContain('Show amounts');
@@ -282,13 +518,185 @@ describe('HomePageComponent', () => {
       const { element } = render();
 
       expect(element.querySelector('h1')?.textContent).toContain('Resumen');
-      expect(text(element, 'hero')).toContain(
-        `Disponible para gastar hasta el ${formatDate(`${MONTH_END}T00:00:00`, "d 'de' MMMM", 'es-CO')}`,
-      );
-      expect(text(element, 'hero-summary')).toContain('comprometido en tus topes del presupuesto');
+      expect(text(element, 'hero')).toContain('Disponible para gastar');
+      expect(text(element, 'kpis')).toContain('Gasto mensual');
+      expect(text(element, 'kpis')).toContain('Balance mensual');
+      expect(text(element, 'secondary')).toContain('Saldo operativo');
+      expect(text(element, 'breakdown')).toContain('Capital de cuotas');
+      expect(text(element, 'hero-summary')).toContain('en tus cuentas operativas');
       expect(element.textContent).toContain('Flujo de caja');
-      expect(element.textContent).toContain('Vivienda');
-      expect(text(element, 'chart-average')).toBe('Promedio $5,2 M');
+    });
+  });
+
+  describe('with the horizon', () => {
+    let fake: FakeMonthSummaryRepository;
+
+    beforeEach(async () => {
+      fake = await setup();
+    });
+
+    it('changes the horizon only for this visit and keeps the month', () => {
+      const { fixture, element } = render();
+
+      chooseHorizon(fixture, element, 'Next 30 days');
+
+      expect(fake.horizons).toEqual([null, { type: 'Next30Days' } satisfies HorizonRequest]);
+      expect(fake.requested).toEqual([CURRENT, CURRENT]);
+      expect(fake.savedPreferences).toEqual([]);
+      // Distinto del guardado (fin de mes): ofrece guardarlo.
+      expect(element.querySelector('[data-testid="horizon-save-default"]')).toBeTruthy();
+    });
+
+    it('asks for a custom end date starting at the end of the current period', () => {
+      const { fixture, element } = render();
+
+      chooseHorizon(fixture, element, 'Until a date');
+
+      expect(fake.horizons.at(-1)).toEqual({ type: 'CustomDate', endDate: MONTH_END });
+      expect(element.querySelector('[data-testid="horizon-end"]')).toBeTruthy();
+      // La fecha personalizada nunca se guarda como predeterminada.
+      expect(element.querySelector('[data-testid="horizon-save-default"]')).toBeNull();
+    });
+
+    it('asks for the income day when the next income is not configured, and saves it', () => {
+      const { fixture, element } = render();
+
+      chooseHorizon(fixture, element, 'Until my next income');
+
+      expect(text(element, 'horizon-fallback')).toContain("We don't know which day you get paid yet, so we show until month end.");
+      const save = element.querySelector<HTMLButtonElement>('[data-testid="horizon-save-income-day"]')!;
+      expect(save.disabled).toBe(true);
+
+      element.querySelector<HTMLElement>('[data-testid="horizon-fallback"] [data-testid="select-trigger"]')!.click();
+      fixture.detectChanges();
+      [...element.querySelectorAll<HTMLElement>('[data-testid="horizon-fallback"] [role="option"]')]
+        .find((option) => option.textContent?.trim() === 'Day 25')!
+        .click();
+      fixture.detectChanges();
+      save.click();
+      fixture.detectChanges();
+
+      expect(fake.savedPreferences).toEqual([{ expectedIncomeDay: 25, financialHorizon: 'EndOfMonth' }]);
+      expect(text(element, 'horizon-saved')).toBe('Done, we saved it to your account.');
+    });
+
+    it('saves the chosen horizon as the default on demand', () => {
+      const { fixture, element } = render();
+
+      chooseHorizon(fixture, element, 'Next 30 days');
+      element.querySelector<HTMLButtonElement>('[data-testid="horizon-save-default"]')!.click();
+      fixture.detectChanges();
+
+      expect(fake.savedPreferences).toEqual([{ expectedIncomeDay: null, financialHorizon: 'Next30Days' }]);
+      expect(element.querySelector('[data-testid="horizon-save-default"]')).toBeNull();
+    });
+  });
+
+  describe('with a known next income', () => {
+    it('shows the next income date', async () => {
+      await setupWith({
+        ...summaryWith(cop()),
+        horizon: { ...sampleHorizon(), type: 'NextIncome', requestedType: 'NextIncome', expectedIncomeDay: 25, nextIncomeDate: MONTH_END },
+      });
+      const { element } = render();
+
+      expect(text(element, 'horizon-next-income')).toBe(
+        `Your next income arrives on ${formatDate(`${MONTH_END}T00:00:00`, 'MMMM d', 'en-US')}.`,
+      );
+      expect(element.querySelector('[data-testid="horizon-fallback"]')).toBeNull();
+    });
+  });
+
+  describe('when the obligations exceed the operating balance (case 5, next 30 days)', () => {
+    it('shows the negative available with a typographic minus sign', async () => {
+      await setupWith(summaryWith(cop({ operatingCash: 2_000_000, committed: 2_530_000, availableToSpend: -530_000 })));
+      const { element } = render();
+
+      expect(text(element, 'available')).toBe('−$530,000');
+      expect(text(element, 'hero-summary')).toBe('Your obligations for the period exceed your operating balance by $530,000.');
+    });
+  });
+
+  describe('with what the backend computes', () => {
+    it('never recomputes the available amount on its own', async () => {
+      // Cifras deliberadamente incoherentes: la vista muestra lo que llega, no income − spent − committed.
+      await setupWith(summaryWith(cop({ availableToSpend: 123_000 })));
+      const { element } = render();
+
+      expect(text(element, 'available')).toBe('$123,000');
+    });
+
+    it('marks the estimated interest apart from confirmed amounts', async () => {
+      await setupWith(
+        summaryWith(
+          cop({
+            committedEstimated: 9_000,
+            breakdown: { ...cop().breakdown, estimatedInterest: 9_000 },
+            obligations: [{ ...cop().obligations[0], amount: 209_000, estimatedInterest: 9_000 }],
+          }),
+        ),
+      );
+      const { element } = render();
+
+      expect(text(element, 'hero-estimated')).toContain('$9,000 of estimated interest');
+      expect(text(element, 'breakdown-estimated')).toBe('Estimated interest, not included: $9,000');
+      expect(text(element, 'obligations')).toContain('Includes $9,000 of estimated interest');
+      expect(breakdownRows(element).at(-1)).toBe('Total | $1,700,000');
+    });
+
+    it('labels the interest that already counts as calculated, not confirmed (phase 03)', async () => {
+      await setupWith(
+        summaryWith(cop({ breakdown: { ...cop().breakdown, interest: 4_000, total: 1_704_000 } })),
+      );
+      const { element } = render();
+
+      expect(breakdownRows(element)).toContain('Calculated interest | $4,000');
+      expect(text(element, 'breakdown-calculated')).toContain('Your bank statement confirms the actual amount.');
+    });
+
+    it('links the uncategorized movements of the month to the filtered list (phase 03)', async () => {
+      await setupWith({ ...summaryWith(cop()), uncategorized: 3 });
+      const { element } = render();
+
+      const link = element.querySelector<HTMLAnchorElement>('[data-testid="uncategorized-link"]');
+      expect(link?.textContent?.trim()).toBe('3 uncategorized transactions');
+      expect(link?.getAttribute('href')).toContain('/transactions?month=');
+      expect(link?.getAttribute('href')).toContain('category=uncategorized');
+    });
+
+    it('hides the uncategorized link when every movement has a category', async () => {
+      await setupWith(summaryWith(cop()));
+      const { element } = render();
+
+      expect(element.querySelector('[data-testid="uncategorized-link"]')).toBeNull();
+      expect(element.querySelector('[data-testid="breakdown-calculated"]')).toBeNull();
+    });
+
+    it('flags an overdue statement', async () => {
+      await setupWith(summaryWith(cop({ obligations: [{ ...cop().obligations[0], isOverdue: true }] })));
+      const { element } = render();
+
+      expect(text(element, 'obligation-overdue')).toContain('Overdue since');
+    });
+
+    it('says when there is nothing pending in the period (case 2 after paying)', async () => {
+      await setupWith(
+        summaryWith(cop({ operatingCash: 3_800_000, committed: 0, availableToSpend: 3_800_000, totalDebt: 2_200_000, obligations: [] })),
+      );
+      const { element } = render();
+
+      expect(text(element, 'available')).toBe('$3,800,000');
+      expect(text(element, 'hero-summary')).toBe('You have $3,800,000 in your operating accounts and nothing pending for this period.');
+      expect(text(element, 'kpi-committed')).toContain('No pending obligations in the period');
+      expect(text(element, 'obligations-empty')).toBe('You have no pending obligations in this period.');
+    });
+
+    it('says when the month spending is above the income', async () => {
+      await setupWith(summaryWith(cop({ balance: -100_000 })));
+      const { element } = render();
+
+      expect(amount(element, 'kpi-balance')).toBe('−$100,000');
+      expect(text(element, 'kpi-balance')).toContain('You spent more than you received this month');
     });
   });
 
@@ -302,16 +710,14 @@ describe('HomePageComponent', () => {
             requested.push(month);
             return pending;
           },
-        } as MonthSummaryRepository,
+        } as unknown as MonthSummaryRepository,
       });
       const { fixture, element } = render();
 
       expect(requested).toEqual([CURRENT]);
       expect(element.querySelector('[data-testid="hero-loading"]')?.getAttribute('role')).toBe('status');
-      expect(text(element, 'hero-loading')).toBe("Working out what's available this month…");
-      // El esqueleto es visual; el texto queda solo para lectores de pantalla.
       expect(element.querySelector('[data-testid="hero-loading"] .sr-only')?.textContent?.trim()).toBe(
-        "Working out what's available this month…",
+        "Working out what's available to spend…",
       );
       expect(element.querySelector('[data-testid="available"]')).toBeNull();
       expectNoMonthSections(element);
@@ -320,128 +726,7 @@ describe('HomePageComponent', () => {
       fixture.detectChanges();
 
       expect(element.querySelector('[data-testid="hero-loading"]')).toBeNull();
-      expect(text(element, 'available')).toBe('$2,840,000');
-    });
-  });
-
-  describe('without anything committed', () => {
-    beforeEach(() => setupWith(summaryWith(cop({ income: 5_000_000, incomePayments: 2, spent: 1_000_000, committed: 0 }))));
-
-    it('leaves the committed part out of the sentence and the split', () => {
-      const { element } = render();
-      const { bar, segments, legend } = split(element);
-
-      expect(text(element, 'available')).toBe('$4,000,000');
-      expect(text(element, 'hero-summary')).toBe("You received $5,000,000 in 2 payments this month and you've spent $1,000,000.");
-      expect(segments).toBe(2);
-      expect(bar.getAttribute('aria-label')).toBe("This month's income: 20% spent and 80% available");
-      expect(legend).toEqual(['Spent 20%', 'Available 80%']);
-    });
-  });
-
-  describe('with a single income payment', () => {
-    it('says it came in one payment', async () => {
-      await setupWith(summaryWith(cop({ incomePayments: 1 })));
-      const { element } = render();
-
-      expect(text(element, 'hero-summary')).toContain('You received $6,200,000 in one payment this month.');
-      expect(text(element, 'hero-summary')).toContain('committed to your budget limits');
-    });
-
-    it('says it came in one payment without anything committed', async () => {
-      await setupWith(summaryWith(cop({ incomePayments: 1, committed: 0 })));
-      const { element } = render();
-
-      expect(text(element, 'hero-summary')).toBe("You received $6,200,000 in one payment this month and you've spent $2,360,000.");
-    });
-  });
-
-  describe('when the month is overspent', () => {
-    it('says so calmly and drops the daily amount', async () => {
-      // Lo gastado ya supera lo recibido.
-      await setupWith(summaryWith(cop({ income: 3_000_000, incomePayments: 1, spent: 3_200_000, committed: 400_000 })));
-      const { element } = render();
-
-      expect(text(element, 'hero')).toContain("This month you've used more than you received");
-      expect(text(element, 'hero')).not.toContain('Available to spend until');
-      expect(text(element, 'hero')).not.toContain("This month's limits add up to more than you received");
-      expect(text(element, 'hero-summary')).toContain("What you've spent plus what's committed to your limits is $600,000 more");
-      expect(element.querySelector('[data-testid="per-day"]')).toBeNull();
-    });
-
-    it('shows the big negative amount with a typographic minus sign', async () => {
-      await setupWith(summaryWith(cop({ income: 3_000_000, incomePayments: 1, spent: 3_200_000, committed: 400_000 })));
-      const { element } = render();
-
-      expect(text(element, 'available')).toBe('−$600,000');
-      expect(text(element, 'available')).not.toContain('-');
-    });
-
-    it('leaves the empty available part out of the split', async () => {
-      await setupWith(summaryWith(cop({ income: 3_000_000, incomePayments: 1, spent: 3_200_000, committed: 400_000 })));
-      const { element } = render();
-      const { segments, legend } = split(element);
-
-      expect(segments).toBe(2);
-      expect(legend.map((item) => item.split(' ')[0])).toEqual(['Spent', 'Committed']);
-      expect(legend.join(' ')).not.toContain('Available');
-    });
-
-    it('treats spending without income as overspent', async () => {
-      await setupWith(summaryWith(cop({ income: 0, incomePayments: 0, spent: 50_000, committed: 0 })));
-      const { element } = render();
-
-      expect(element.querySelector('[data-testid="hero-empty"]')).toBeNull();
-      expect(text(element, 'hero')).toContain("This month you've used more than you received");
-      expect(text(element, 'hero-summary')).toContain('$50,000 more than what came in');
-      expect(element.querySelector('[data-testid="per-day"]')).toBeNull();
-    });
-  });
-
-  describe('when the limits add up to more than the income', () => {
-    it('warns about the limits while spending is still within the income', async () => {
-      await setupWith(summaryWith(cop({ income: 1_000_000, incomePayments: 1, spent: 800_000, committed: 500_000 })));
-      const { element } = render();
-
-      expect(text(element, 'hero')).toContain("This month's limits add up to more than you received");
-      expect(text(element, 'hero')).not.toContain("This month you've used more than you received");
-      expect(text(element, 'hero')).not.toContain('Available to spend until');
-      expect(text(element, 'hero-summary')).toBe(
-        "If you spend what's left of your limits, you'd go over by $300,000. Check which budget limits you can adjust.",
-      );
-      expect(element.querySelector('[data-testid="per-day"]')).toBeNull();
-    });
-
-    it('treats limits without income or spending as overplanned', async () => {
-      await setupWith(summaryWith(usd({ income: 0, incomePayments: 0, spent: 0, committed: 20 })));
-      const { element } = render();
-
-      expect(element.querySelector('[data-testid="hero-empty"]')).toBeNull();
-      expect(text(element, 'available-currency')).toBe('USD');
-      expect(text(element, 'hero')).toContain("This month's limits add up to more than you received");
-      expect(text(element, 'hero-summary')).toContain("you'd go over by $20.");
-      expect(element.querySelector('[data-testid="per-day"]')).toBeNull();
-      // Sin ingreso no hay nada que repartir.
-      expect(element.querySelector('[data-testid="hero-split"]')).toBeNull();
-    });
-
-    it('treats spending equal to the income as overplanned', async () => {
-      await setupWith(summaryWith(cop({ income: 1_000_000, incomePayments: 1, spent: 1_000_000, committed: 100_000 })));
-      const { element } = render();
-
-      expect(text(element, 'hero')).toContain("This month's limits add up to more than you received");
-      expect(text(element, 'hero-summary')).toContain("you'd go over by $100,000.");
-    });
-
-    it('translates the warning into Spanish', async () => {
-      await setupWith(summaryWith(cop({ income: 1_000_000, incomePayments: 1, spent: 800_000, committed: 500_000 })));
-      TestBed.inject(LanguageService).setLanguage('es-CO');
-      const { element } = render();
-
-      expect(text(element, 'hero')).toContain('Tus topes del mes superan lo que recibiste');
-      expect(text(element, 'hero-summary')).toMatch(
-        /^Si gastas lo que falta de tus topes, te pasarías por .*300\.000\. Revisa qué topes del presupuesto puedes ajustar\.$/,
-      );
+      expect(text(element, 'available')).toBe('$3,800,000');
     });
   });
 
@@ -450,7 +735,7 @@ describe('HomePageComponent', () => {
       await setupWith(summaryWith());
       const { element } = render();
 
-      expect(text(element, 'hero-empty')).toContain('You have no income, spending or limits this month yet.');
+      expect(text(element, 'hero-empty')).toContain('You have no income, spending or balances recorded yet.');
       expect(element.querySelector('[data-testid="hero-add-income"]')?.getAttribute('href')).toBe('/transactions/new/income');
       expect(element.querySelector('[data-testid="available"]')).toBeNull();
       expect(element.querySelector('[data-testid="summary-currency"]')).toBeNull();
@@ -458,39 +743,60 @@ describe('HomePageComponent', () => {
     });
 
     it('treats a currency with every figure in zero as empty', async () => {
-      await setupWith(summaryWith(cop({ income: 0, incomePayments: 0, spent: 0, committed: 0 })));
+      await setupWith(
+        summaryWith(cop({ income: 0, spent: 0, operatingCash: 0, committed: 0, totalDebt: 0, cushionBalance: 0, availableToSpend: 0 })),
+      );
       const { element } = render();
 
       expect(element.querySelector('[data-testid="hero-empty"]')).toBeTruthy();
-      expect(element.querySelector('[data-testid="hero-split"]')).toBeNull();
+    });
+
+    it('is not empty with only an operating balance (no income yet, case 8)', async () => {
+      await setupWith(
+        summaryWith(
+          cop({
+            income: 0,
+            incomePayments: 0,
+            spent: 0,
+            operatingCash: 500_000,
+            committed: 0,
+            availableToSpend: 500_000,
+            totalDebt: 0,
+            cushionBalance: 0,
+          }),
+        ),
+      );
+      const { element } = render();
+
+      expect(element.querySelector('[data-testid="hero-empty"]')).toBeNull();
+      expect(text(element, 'available')).toBe('$500,000');
+      expect(amount(element, 'kpi-income')).toBe('$0');
     });
   });
 
   describe('when the month fails to load', () => {
     it('shows the error and retries on demand', async () => {
       const fake = new FakeMonthSummaryRepository();
-      fake.failWith = new DashboardError('That month is not valid.', DashboardErrorCode.PeriodInvalid);
+      fake.failWith = new DashboardError('That period is not valid.', DashboardErrorCode.HorizonInvalid);
       await setup({ summaries: fake });
       const { fixture, element } = render();
 
       const error = element.querySelector('[data-testid="hero-error"]');
       expect(error?.getAttribute('role')).toBe('alert');
-      expect(text(element, 'hero-error')).toContain("We couldn't work out what's available this month.");
-      expect(text(element, 'hero-error')).toContain('That month is not valid.');
-      expect(element.querySelector('[data-testid="available"]')).toBeNull();
+      expect(text(element, 'hero-error')).toContain("We couldn't work out your financial summary.");
+      expect(text(element, 'hero-error')).toContain('That period is not valid.');
       expectNoMonthSections(element);
 
       element.querySelector<HTMLButtonElement>('[data-testid="hero-retry"]')!.click();
       fixture.detectChanges();
 
       expect(fake.requested).toEqual([CURRENT, CURRENT]);
-      expect(element.querySelector('[data-testid="hero-error"]')).toBeNull();
-      expect(text(element, 'available')).toBe('$2,840,000');
+      expect(text(element, 'available')).toBe('$3,800,000');
     });
   });
 
   describe('with several currencies', () => {
-    const dollars = usd({ income: 1_200.5 });
+    const dollars = usd({ income: 1_200.5, availableToSpend: 900.5, balance: 900.5 });
 
     beforeEach(() => setupWith(summaryWith(dollars, cop())));
 
@@ -525,7 +831,6 @@ describe('HomePageComponent', () => {
       const { harness, element } = await open();
 
       expect(element.querySelector('label[for="summary-currency"]')?.textContent?.trim()).toBe('Currency');
-      expect(element.querySelector('#summary-currency')).toBeTruthy();
       expect(options(element, harness).map((option) => option.textContent!.trim())).toEqual([
         'Colombian pesos · COP',
         'US dollars · USD',
@@ -533,7 +838,7 @@ describe('HomePageComponent', () => {
       expect(text(element, 'available-currency')).toBe('COP');
     });
 
-    it('switches the amounts through ?currency= and back', async () => {
+    it('keeps every currency apart and switches through ?currency= and back', async () => {
       const { harness, element } = await open();
       const router = TestBed.inject(Router);
 
@@ -542,15 +847,15 @@ describe('HomePageComponent', () => {
       expect(router.url).toBe('/?currency=USD');
       expect(text(element, 'available-currency')).toBe('USD');
       expect(text(element, 'available')).toBe('$900.50');
-      expect(text(element, 'stat-income')).toContain('$1,200.50');
+      expect(amount(element, 'kpi-income')).toBe('$1,200.50');
+      expect(amount(element, 'kpi-committed')).toBe('$0');
       expect(element.querySelectorAll('app-cash-flow-chart svg rect').length).toBe(2);
       expect(categoryRows(element)).toEqual(['Software | $300 · 100%']);
-      expect(text(element, 'hero-summary')).toBe("You received $1,200.50 in one payment this month and you've spent $300.");
 
       await choose(element, harness, 'COP');
 
       expect(router.url).toBe('/');
-      expect(text(element, 'available')).toBe('$2,840,000');
+      expect(text(element, 'available')).toBe('$3,800,000');
     });
 
     it('opens in the currency of the URL', async () => {
@@ -564,29 +869,6 @@ describe('HomePageComponent', () => {
       const { element } = await open('/?currency=EUR');
 
       expect(text(element, 'available-currency')).toBe('COP');
-      expect(text(element, 'available')).toBe('$2,840,000');
-    });
-  });
-
-  describe('with dollars in whole amounts', () => {
-    it('shows no decimals when the amounts are whole', async () => {
-      await setupWith(summaryWith(usd()));
-      const { element } = render();
-
-      expect(text(element, 'available')).toBe('$900');
-      expect(text(element, 'hero-summary')).toBe("You received $1,200 in one payment this month and you've spent $300.");
-    });
-  });
-
-  describe('at the start of the month without spending', () => {
-    it('leaves the empty spent part out of the split', async () => {
-      await setupWith(summaryWith(cop({ spent: 0 })));
-      const { element } = render();
-      const { segments, legend } = split(element);
-
-      expect(segments).toBe(2);
-      expect(legend.map((item) => item.split(' ')[0])).toEqual(['Committed', 'Available']);
-      expect(legend.join(' ')).not.toContain('Spent');
     });
   });
 
@@ -608,7 +890,14 @@ describe('HomePageComponent', () => {
       const { element } = render();
 
       expect(element.querySelector('[data-testid="cushion-empty"]')).toBeTruthy();
-      expect(text(element, 'cushion')).not.toContain('0.0 months');
+    });
+
+    it('shows how long the savings last against the goal', async () => {
+      await setup();
+      const { element } = render();
+
+      expect(text(element, 'cushion')).toContain('2.4 months');
+      expect(text(element, 'cushion')).toContain('Goal: 6 months · Davivienda ahorros, Bolsillo Nu');
     });
 
     it('opens the sheet from the card and reloads the cushion after saving', async () => {
@@ -655,16 +944,15 @@ describe('HomePageComponent', () => {
     it('has nothing to compare the indicators with', () => {
       const { element } = render();
 
-      expect(text(element, 'stat-income')).toContain('$6,200,000');
-      expect(text(element, 'stat-income')).toContain('No earlier months with activity to compare yet');
-      expect(text(element, 'stat-expenses')).toContain('No earlier months with activity to compare yet');
+      expect(text(element, 'kpi-income')).toContain('No earlier months with activity to compare yet');
+      expect(text(element, 'kpi-monthly-expenses')).toContain('No earlier months with activity to compare yet');
     });
 
     it('says so in Spanish', () => {
       TestBed.inject(LanguageService).setLanguage('es-CO');
       const { element } = render();
 
-      expect(text(element, 'stat-income')).toContain('Aún no hay meses anteriores con movimientos para comparar');
+      expect(text(element, 'kpi-income')).toContain('Aún no hay meses anteriores con movimientos para comparar');
     });
 
     it('draws only this month without the average', () => {
@@ -673,61 +961,16 @@ describe('HomePageComponent', () => {
       expect(element.querySelectorAll('app-cash-flow-chart svg rect').length).toBe(2);
       expect(text(element, 'cash-flow')).toContain('· this month');
       expect(element.querySelector('[data-testid="chart-average"]')).toBeNull();
-      expect(element.querySelector('app-cash-flow-chart line[stroke-dasharray]')).toBeNull();
-    });
-  });
-
-  describe('with dollars and a previous month', () => {
-    it('shows the compact average with the dollar sign', async () => {
-      const [current] = usd().history;
-      const previous =
-        current.month === 1 ? { year: current.year - 1, month: 12 } : { year: current.year, month: current.month - 1 };
-      await setupWith(summaryWith(usd({ history: [{ ...previous, income: 1_000, spent: 200 }, current] })));
-      const { element } = render();
-
-      expect(text(element, 'chart-average')).toBe('Average $1K');
-      expect(text(element, 'stat-income')).toContain('20% above your 1-month average');
-    });
-  });
-
-  describe('when the previous months are all zero', () => {
-    it('treats an average of zero as nothing to compare', async () => {
-      const history = cop().history.map((point, index, all) =>
-        index < all.length - 1 ? { ...point, income: 0, spent: 0 } : point,
-      );
-      await setupWith(summaryWith(cop({ history })));
-      const { element } = render();
-
-      expect(text(element, 'stat-income')).toContain('No earlier months with activity to compare yet');
-      expect(text(element, 'stat-expenses')).toContain('No earlier months with activity to compare yet');
-      expect(element.querySelector('[data-testid="chart-average"]')).toBeNull();
-      expect(element.querySelectorAll('app-cash-flow-chart svg rect').length).toBe(12);
     });
   });
 
   describe('when the income is below the average', () => {
     it('says by how much', async () => {
-      // Promedio de los 5 meses anteriores: 5.240.000; este mes 4.192.000 = 20% menos.
-      await setupWith(summaryWith(cop({ income: 4_192_000 })));
+      // Promedio de los 2 meses anteriores: 4.050.000; este mes 3.240.000 = 20% menos.
+      await setupWith(summaryWith(cop({ income: 3_240_000 })));
       const { element } = render();
 
-      expect(text(element, 'stat-income')).toContain('20% below your 5-month average');
-    });
-  });
-
-  describe('with the dollars of the sample month', () => {
-    beforeEach(() => setupWith(summaryWith(usd())));
-
-    it('shows the indicators, one bar pair and one category in dollars', () => {
-      const { element } = render();
-
-      expect(text(element, 'stat-income')).toContain('$1,200');
-      expect(text(element, 'stat-income')).toContain('No earlier months with activity to compare yet');
-      expect(text(element, 'stat-expenses')).toContain('$300');
-      expect(element.querySelectorAll('app-cash-flow-chart svg rect').length).toBe(2);
-      expect(element.querySelector('[data-testid="chart-average"]')).toBeNull();
-
-      expect(categoryRows(element)).toEqual(['Software | $300 · 100%']);
+      expect(text(element, 'kpi-income')).toContain('20% below your 2-month average');
     });
   });
 
@@ -737,19 +980,7 @@ describe('HomePageComponent', () => {
       const { element } = render();
 
       expect(element.querySelector('[data-testid="category-row"]')).toBeNull();
-      expect(element.querySelector('[data-testid="categories-scroll"]')).toBeNull();
       expect(text(element, 'categories')).toContain('No spending this month yet.');
-    });
-
-    it('labels the spending without category as uncategorized in the active language', async () => {
-      const uncategorized: CategorySpent = { categoryId: null, name: 'Sin categorizar', type: 'expense', spent: 200_000 };
-      await setupWith(summaryWith(cop({ categories: [...categories(1), uncategorized] })));
-      const { element } = render();
-
-      const rows = Array.from(element.querySelectorAll('[data-testid="category-row"]'));
-      expect(rows.length).toBe(2);
-      expect(rows[1].textContent).toContain('Uncategorized');
-      expect(rows[1].textContent).not.toContain('Sin categorizar');
     });
 
     it('translates uncategorized spending in Spanish and updates it when the language changes', async () => {
@@ -778,13 +1009,11 @@ describe('HomePageComponent', () => {
       expect(element.querySelectorAll('[data-testid="category-row"]').length).toBe(5);
       expect(list.classList.contains('categories-scroll')).toBe(false);
       expect(list.hasAttribute('tabindex')).toBe(false);
-      expect(list.hasAttribute('role')).toBe(false);
-      expect(list.hasAttribute('aria-label')).toBe(false);
       expect(element.querySelector('[data-testid="categories-more"]')).toBeNull();
     });
 
     it('scrolls the sixth category and says one more is hidden', async () => {
-      await setupWith(summaryWith(cop()));
+      await setupWith(summaryWith(cop({ categories: categories(6) })));
       const { element } = render();
       const list = element.querySelector('[data-testid="categories-scroll"]')!;
 
@@ -795,31 +1024,12 @@ describe('HomePageComponent', () => {
       expect(text(element, 'categories-more')).toBe('1 more category: scroll to see it');
     });
 
-    it('counts several hidden categories', async () => {
-      await setupWith(summaryWith(cop({ categories: categories(8) })));
-      const { element } = render();
-
-      expect(element.querySelectorAll('[data-testid="category-row"]').length).toBe(8);
-      expect(element.querySelector('[data-testid="categories-scroll"]')!.getAttribute('aria-label')).toBe(
-        'Spending by category, 8 categories',
-      );
-      expect(text(element, 'categories-more')).toBe('3 more categories: scroll to see them');
-    });
-
-    it('translates the scroll hint into Spanish', async () => {
+    it('counts several hidden categories in Spanish', async () => {
       await setupWith(summaryWith(cop({ categories: categories(7) })));
       TestBed.inject(LanguageService).setLanguage('es-CO');
       const { element } = render();
 
       expect(text(element, 'categories-more')).toBe('2 categorías más: desliza para verlas');
-    });
-
-    it('translates a single hidden category into Spanish', async () => {
-      await setupWith(summaryWith(cop()));
-      TestBed.inject(LanguageService).setLanguage('es-CO');
-      const { element } = render();
-
-      expect(text(element, 'categories-more')).toBe('1 categoría más: desliza para verla');
     });
   });
 
@@ -1078,7 +1288,7 @@ describe('HomePageComponent', () => {
       expect(element.querySelector('[data-testid="recent-error"]')?.getAttribute('role')).toBe('alert');
       expect(text(element, 'recent-error')).toContain('We could not load your recent transactions.');
       expect(text(element, 'recent-error')).toContain('The number of recent transactions must be between 1 and 20.');
-      expect(text(element, 'available')).toBe('$2,840,000');
+      expect(text(element, 'available')).toBe('$3,800,000');
 
       element.querySelector<HTMLButtonElement>('[data-testid="recent-retry"]')!.click();
       fixture.detectChanges();

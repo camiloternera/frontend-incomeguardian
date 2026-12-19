@@ -20,6 +20,7 @@ import {
   TransactionRange,
   TransactionSummary,
   TransactionType,
+  UNCATEGORIZED_FILTER,
   isTransactionType,
 } from '../domain/transaction';
 import { TransactionError, isTransactionErrorCode } from '../domain/transaction-error';
@@ -221,7 +222,10 @@ function toListParams(query: TransactionQuery): HttpParams {
   if (search) {
     params = params.set('search', search);
   }
-  if (query.categoryId !== undefined) {
+  // «Sin categorizar» no es una categoría: el backend lo pide con su propio parámetro.
+  if (query.categoryId === UNCATEGORIZED_FILTER) {
+    params = params.set('uncategorized', true);
+  } else if (query.categoryId !== undefined) {
     params = params.set('categoryId', query.categoryId);
   }
   if (query.accountId !== undefined) {
@@ -357,6 +361,12 @@ export class TransactionHttpRepository extends TransactionRepository {
       .pipe(unwrap(), map(() => undefined), toErrors(this.transloco));
   }
 
+  categorize(id: number, categoryId: number | null): Observable<Transaction> {
+    return this.http
+      .patch<ApiResponse<TransactionDto>>(`${this.baseUrl}/${id}/category`, { categoryId })
+      .pipe(unwrap(), map(toTransaction), toErrors(this.transloco));
+  }
+
   previewInstallments(request: InstallmentPreviewRequest): Observable<InstallmentPreview> {
     return this.http
       .post<ApiResponse<InstallmentPreviewDto>>(`${this.baseUrl}/installments/preview`, toPreviewRequest(request))
@@ -401,6 +411,15 @@ export class TransactionCategoryOptionsHttpRepository extends TransactionCategor
       map((dtos) => dtos.map(toCategoryOption)),
       toErrors(this.transloco),
     );
+  }
+
+  create(type: TransactionType, name: string): Observable<TransactionCategoryOption> {
+    // La descripción es opcional en el backend: desde el formulario solo se pide el nombre.
+    const body = { name: name.trim(), description: '', transactionTypeId: CATEGORY_TYPE_IDS[type] };
+
+    return this.http
+      .post<ApiResponse<TransactionCategoryOptionDto>>(this.url, body)
+      .pipe(unwrap(), map(toCategoryOption), toErrors(this.transloco));
   }
 }
 

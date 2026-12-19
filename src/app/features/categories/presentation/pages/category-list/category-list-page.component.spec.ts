@@ -7,7 +7,7 @@ import { Category } from '../../../domain/category';
 import { CategoryError, CategoryErrorCode } from '../../../domain/category-error';
 import { FakeCategoryRepository, fakeCategoriesRoutes } from '../../category-repository.fake';
 
-const SYSTEM_CATEGORY: Category = { id: 30, name: 'Pago tarjeta', description: 'Pagos de tus tarjetas', type: 'transfer', isActive: true, hasTransactions: false, code: 'CARD_PAYMENT', createdAt: '2026-10-01T00:00:00Z', updatedAt: null };
+const SYSTEM_CATEGORY: Category = { id: 30, name: 'Pago tarjeta', description: 'Pagos de tus tarjetas', type: 'transfer', isActive: true, hasTransactions: false, code: 'CARD_PAYMENT', defaultKey: null, createdAt: '2026-10-01T00:00:00Z', updatedAt: null };
 
 describe('CategoryListPageComponent', () => {
   let fake: FakeCategoryRepository;
@@ -33,8 +33,8 @@ describe('CategoryListPageComponent', () => {
     localStorage.clear();
     fake = new FakeCategoryRepository();
     fake.categories.push(
-      { id: 2, name: 'Alimentación', description: 'Mercado y comidas fuera', type: 'expense', isActive: true, hasTransactions: false, code: null, createdAt: '2026-10-01T00:00:00Z', updatedAt: null },
-      { id: 10, name: 'Coworking', description: 'Escritorio y café', type: 'transfer', isActive: true, hasTransactions: false, code: null, createdAt: '2026-10-02T00:00:00Z', updatedAt: '2026-10-14T00:00:00Z' },
+      { id: 2, name: 'Alimentación', description: 'Mercado y comidas fuera', type: 'expense', isActive: true, hasTransactions: false, code: null, defaultKey: null, createdAt: '2026-10-01T00:00:00Z', updatedAt: null },
+      { id: 10, name: 'Coworking', description: 'Escritorio y café', type: 'transfer', isActive: true, hasTransactions: false, code: null, defaultKey: null, createdAt: '2026-10-02T00:00:00Z', updatedAt: '2026-10-14T00:00:00Z' },
     );
     await TestBed.configureTestingModule({
       imports: [translocoTesting()],
@@ -63,7 +63,7 @@ describe('CategoryListPageComponent', () => {
 
   it('lists the deactivated categories in their own tab, ordered by type, and reactivates them', async () => {
     fake.categories.push(
-      { id: 11, name: 'Bonos', description: 'Extras', type: 'income', isActive: false, hasTransactions: false, code: null, createdAt: '2026-09-01T00:00:00Z', updatedAt: null },
+      { id: 11, name: 'Bonos', description: 'Extras', type: 'income', isActive: false, hasTransactions: false, code: null, defaultKey: null, createdAt: '2026-09-01T00:00:00Z', updatedAt: null },
     );
     const { harness, element } = await open();
 
@@ -118,6 +118,7 @@ describe('CategoryListPageComponent', () => {
         isActive: true,
         hasTransactions: false,
         code: null,
+        defaultKey: null,
         createdAt: '2026-10-20T00:00:00Z',
         updatedAt: null,
       })),
