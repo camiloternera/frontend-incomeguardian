@@ -1,5 +1,9 @@
 import { Provider } from '@angular/core';
-import { GetMonthSummaryUseCase } from './application/get-month-summary.use-case';
+import {
+  GetMonthSummaryUseCase,
+  GetMonthlyExpensesUseCase,
+  SaveFinancialPreferencesUseCase,
+} from './application/get-month-summary.use-case';
 import { GetCushionCandidatesUseCase, GetCushionUseCase, SaveCushionUseCase } from './application/cushion-use-cases';
 import { GetRecentMovementsUseCase } from './application/get-recent-movements.use-case';
 import { CushionRepository } from './domain/cushion.repository';
@@ -26,6 +30,8 @@ export function provideDashboard(): Provider[] {
     GetCushionCandidatesUseCase,
     SaveCushionUseCase,
     GetMonthSummaryUseCase,
+    GetMonthlyExpensesUseCase,
+    SaveFinancialPreferencesUseCase,
     GetRecentMovementsUseCase,
   ];
 }

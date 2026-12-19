@@ -7,32 +7,22 @@
     "addMovement": "Add transaction",
     "hero": {
       "label": "Your month at a glance",
-      "availableUntil": "Available to spend until {{date}}",
-      "overspentTitle": "This month you've used more than you received",
-      "summary": "You received {{income}} in {{payments}} payments this month. You've spent {{expenses}} and have {{committed}} committed to your budget limits.",
-      "summaryOnePayment": "You received {{income}} in one payment this month. You've spent {{expenses}} and have {{committed}} committed to your budget limits.",
-      "overspentBody": "What you've spent plus what's committed to your limits is {{amount}} more than what came in. Check which budget limits you can adjust.",
-      "split": "This month's income: {{spent}} spent, {{committed}} committed and {{available}} available",
-      "spent": "Spent",
-      "committed": "Committed",
-      "available": "Available",
-      "perDay": "≈ {{amount}} a day for the next {{days}} days",
-      "perDayLast": "≈ {{amount}} for the last day of the month",
-      "summaryNoCommitted": "You received {{income}} in {{payments}} payments this month and you've spent {{expenses}}.",
-      "summaryOnePaymentNoCommitted": "You received {{income}} in one payment this month and you've spent {{expenses}}.",
-      "splitNoCommitted": "This month's income: {{spent}} spent and {{available}} available",
-      "loading": "Working out what's available this month…",
-      "loadError": "We couldn't work out what's available this month.",
+      "availableTitle": "Available to spend",
+      "summary": "You have {{cash}} in your operating accounts and {{committed}} committed for this period.",
+      "summaryNoCommitted": "You have {{cash}} in your operating accounts and nothing pending for this period.",
+      "negative": "Your obligations for the period exceed your operating balance by {{amount}}.",
+      "estimated": "Committed includes {{amount}} of estimated interest: the bank hasn't closed that statement yet.",
+      "loading": "Working out what's available to spend…",
+      "loadError": "We couldn't work out your financial summary.",
       "retry": "Try again",
-      "empty": "You have no income, spending or limits this month yet. Record your first income to see what's available.",
+      "refreshing": "Updating…",
+      "empty": "You have no income, spending or balances recorded yet. Record your first income to see what's available.",
       "emptyAction": "Record income",
       "currencyLabel": "Currency",
       "currency": {
         "COP": "Colombian pesos",
         "USD": "US dollars"
-      },
-      "overplannedTitle": "This month's limits add up to more than you received",
-      "overplannedBody": "If you spend what's left of your limits, you'd go over by {{amount}}. Check which budget limits you can adjust."
+      }
     },
     "cushion": {
       "title": "Your cushion",
@@ -81,16 +71,17 @@
       "belowAverage": "{{pct}} below your {{count}}-month average",
       "ofAverage": "{{pct}} of your monthly average",
       "ofAverageDays": "{{pct}} of your average, {{days}} days before month end",
-      "noAverage": "No earlier months with activity to compare yet"
+      "noAverage": "No earlier months with activity to compare yet",
+      "ofAverageMonthly": "{{pct}} of your average monthly spending"
     },
     "cashFlow": {
       "title": "Cash flow",
       "period": "last {{count}} months",
-      "income": "Income",
-      "expenses": "Expenses",
-      "average": "Average {{amount}}",
-      "chartLabel": "Income and expenses over the last months",
-      "periodOne": "this month"
+      "periodOne": "this month",
+      "income": "Money in",
+      "expenses": "Money out",
+      "average": "Average in {{amount}}",
+      "chartLabel": "Actual money in and out over the last months"
     },
     "categories": {
       "title": "Where it went",
@@ -145,6 +136,97 @@
       "cancel": "Cancel",
       "save": "Save",
       "saving": "Saving…"
+    },
+    "horizon": {
+      "label": "Committed period",
+      "EndOfMonth": "Until month end",
+      "NextIncome": "Until my next income",
+      "Next30Days": "Next 30 days",
+      "CustomDate": "Until a date",
+      "period": "From {{start}} to {{end}}",
+      "periodToday": "Today only, {{date}}",
+      "endLabel": "Last day of the period",
+      "nextIncome": "Your next income arrives on {{date}}.",
+      "fallback": "We don't know which day you get paid yet, so we show until month end.",
+      "incomeDayLabel": "Day of the month you get paid",
+      "incomeDayOption": "Day {{day}}",
+      "saveIncomeDay": "Save day",
+      "saveDefault": "Always use this period",
+      "saving": "Saving…",
+      "saved": "Done, we saved it to your account.",
+      "saveError": "We couldn't save your preference."
+    },
+    "kpis": {
+      "label": "This month's indicators",
+      "income": "Income",
+      "monthlyExpenses": "Monthly spending",
+      "balance": "Monthly balance",
+      "committed": "Committed",
+      "available": "Available to spend",
+      "balanceNegative": "You spent more than you received this month",
+      "balancePositive": "Left from your income after this month's spending",
+      "committedCount": "{{count}} pending obligations",
+      "committedCountOne": "1 pending obligation",
+      "committedNone": "No pending obligations in the period"
+    },
+    "secondary": {
+      "label": "Other indicators",
+      "operatingCash": "Operating balance",
+      "cushion": "Cushion",
+      "economicExpenses": "Economic spending",
+      "economicResult": "Economic result",
+      "totalDebt": "Total debt",
+      "cashFlow": "Cash flow",
+      "cashFlowDetail": "In {{inflow}} · Out {{outflow}}"
+    },
+    "tooltips": {
+      "open": "What {{name}} means",
+      "income": "Money received during the selected period, such as salaries, returns and other income. Excludes transfers between your accounts, cash advances and loans.",
+      "monthlyExpenses": "Includes spending paid in cash or by debit and the credit card installments that fall in this month, along with their financial costs. Card payments are not counted again.",
+      "balance": "The difference between your income and your monthly spending. It shows how much of your income is left after covering this month's spending.",
+      "committed": "Money you need to cover obligations pending payment within the selected period. Includes card installments and other recorded obligations. Unspent budgets are not included.",
+      "available": "Money you currently have in your operating accounts after subtracting the period's pending obligations and voluntary reserves. Excludes your financial cushion and income you haven't received yet.",
+      "economicExpenses": "Total value of the purchases made during the month, including credit card purchases at their full value regardless of the number of installments.",
+      "operatingCash": "Money currently available in your accounts and cash, excluding credit cards and your financial cushion.",
+      "cushion": "Current balance of the accounts you marked as your cushion. It's part of your net worth, but it doesn't count toward your operating balance or what's available to spend.",
+      "economicResult": "The difference between your income and your economic spending for the month.",
+      "totalDebt": "Outstanding balance of all your active credit cards, including installments that aren't due yet.",
+      "cashFlow": "Actual money in and out of your operating accounts this month: income, cash advances and cushion withdrawals versus direct spending, card payments and transfers to the cushion."
+    },
+    "breakdown": {
+      "title": "Monthly spending",
+      "direct": "Debit and cash",
+      "installmentPrincipal": "Installment principal",
+      "interest": "Interest",
+      "fees": "Fees",
+      "taxes": "Taxes",
+      "total": "Total",
+      "estimated": "Estimated interest, not included: {{amount}}",
+      "seeDetail": "See transactions and installments",
+      "showComponent": "See {{name}}"
+    },
+    "obligations": {
+      "title": "Obligations in the period",
+      "empty": "You have no pending obligations in this period.",
+      "statement": "{{month}} statement",
+      "due": "Due {{date}}",
+      "overdue": "Overdue since {{date}}",
+      "estimated": "Includes {{amount}} of estimated interest"
+    },
+    "expenseSheet": {
+      "title": "Monthly spending for {{month}}",
+      "subtitle": "The transactions and installments behind each amount.",
+      "close": "Close",
+      "loading": "Loading the detail…",
+      "error": "We couldn't load the monthly spending detail.",
+      "retry": "Try again",
+      "empty": "No transactions in this component.",
+      "all": "All",
+      "installment": "Installment {{number}} of {{count}}",
+      "countsOn": "Counts on {{date}}",
+      "estimated": "Estimated",
+      "estimatedNote": "Estimated interest doesn't add to the total until the bank closes the statement.",
+      "filterLabel": "Component"
     }
   },
   "errors": {
@@ -153,6 +235,10 @@
     "ACCOUNT_CUSHION_CREDIT_CARD": "A credit card can't be part of the cushion.",
     "ACCOUNT_CUSHION_INACTIVE": "A deactivated account can't be part of the cushion.",
     "ACCOUNT_NOT_FOUND": "One of the accounts no longer exists. Open the sheet again.",
-    "USER_CUSHION_GOAL_INVALID": "The goal must be between 1 and 24 months."
+    "USER_CUSHION_GOAL_INVALID": "The goal must be between 1 and 24 months.",
+    "DASHBOARD_HORIZON_INVALID": "That period is not valid.",
+    "DASHBOARD_HORIZON_END_INVALID": "The end date must be today or later.",
+    "USER_EXPECTED_INCOME_DAY_INVALID": "The income day must be between 1 and 31.",
+    "USER_FINANCIAL_HORIZON_INVALID": "That period can't be saved as the default."
   }
 }

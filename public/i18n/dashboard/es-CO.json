@@ -7,32 +7,22 @@
     "addMovement": "Registrar movimiento",
     "hero": {
       "label": "Tu mes de un vistazo",
-      "availableUntil": "Disponible para gastar hasta el {{date}}",
-      "overspentTitle": "Este mes ya usaste más de lo que recibiste",
-      "summary": "Recibiste {{income}} en {{payments}} pagos este mes. Ya gastaste {{expenses}} y tienes {{committed}} comprometido en tus topes del presupuesto.",
-      "summaryOnePayment": "Recibiste {{income}} en un pago este mes. Ya gastaste {{expenses}} y tienes {{committed}} comprometido en tus topes del presupuesto.",
-      "overspentBody": "Entre lo gastado y lo comprometido en tus topes van {{amount}} más de lo que entró. Revisa qué topes del presupuesto puedes ajustar.",
-      "split": "Reparto del ingreso del mes: {{spent}} gastado, {{committed}} comprometido y {{available}} disponible",
-      "spent": "Gastado",
-      "committed": "Comprometido",
-      "available": "Disponible",
-      "perDay": "≈ {{amount}} por día durante los próximos {{days}} días",
-      "perDayLast": "≈ {{amount}} para el último día del mes",
-      "summaryNoCommitted": "Recibiste {{income}} en {{payments}} pagos este mes y ya gastaste {{expenses}}.",
-      "summaryOnePaymentNoCommitted": "Recibiste {{income}} en un pago este mes y ya gastaste {{expenses}}.",
-      "splitNoCommitted": "Reparto del ingreso del mes: {{spent}} gastado y {{available}} disponible",
-      "loading": "Calculando lo disponible del mes…",
-      "loadError": "No pudimos calcular lo disponible del mes.",
+      "availableTitle": "Disponible para gastar",
+      "summary": "Tienes {{cash}} en tus cuentas operativas y {{committed}} comprometido en este período.",
+      "summaryNoCommitted": "Tienes {{cash}} en tus cuentas operativas y ninguna obligación pendiente en este período.",
+      "negative": "Tus obligaciones del período superan tu saldo operativo en {{amount}}.",
+      "estimated": "El comprometido incluye {{amount}} de intereses estimados: el banco aún no ha hecho ese corte.",
+      "loading": "Calculando lo disponible para gastar…",
+      "loadError": "No pudimos calcular tu resumen financiero.",
       "retry": "Intentar de nuevo",
-      "empty": "Todavía no tienes ingresos, gastos ni topes este mes. Registra tu primer ingreso para ver cuánto tienes disponible.",
+      "refreshing": "Actualizando…",
+      "empty": "Todavía no tienes ingresos, gastos ni saldos registrados. Registra tu primer ingreso para ver cuánto tienes disponible.",
       "emptyAction": "Registrar un ingreso",
       "currencyLabel": "Moneda",
       "currency": {
         "COP": "Pesos colombianos",
         "USD": "Dólares"
-      },
-      "overplannedTitle": "Tus topes del mes superan lo que recibiste",
-      "overplannedBody": "Si gastas lo que falta de tus topes, te pasarías por {{amount}}. Revisa qué topes del presupuesto puedes ajustar."
+      }
     },
     "cushion": {
       "title": "Tu colchón",
@@ -81,16 +71,17 @@
       "belowAverage": "{{pct}} bajo tu promedio de {{count}} meses",
       "ofAverage": "{{pct}} de tu promedio mensual",
       "ofAverageDays": "{{pct}} de tu promedio, a {{days}} días del cierre",
-      "noAverage": "Aún no hay meses anteriores con movimientos para comparar"
+      "noAverage": "Aún no hay meses anteriores con movimientos para comparar",
+      "ofAverageMonthly": "{{pct}} de tu gasto mensual promedio"
     },
     "cashFlow": {
       "title": "Flujo de caja",
       "period": "últimos {{count}} meses",
-      "income": "Ingresos",
-      "expenses": "Gastos",
-      "average": "Promedio {{amount}}",
-      "chartLabel": "Ingresos y gastos de los últimos meses",
-      "periodOne": "este mes"
+      "periodOne": "este mes",
+      "income": "Entradas",
+      "expenses": "Salidas",
+      "average": "Promedio de entradas {{amount}}",
+      "chartLabel": "Entradas y salidas efectivas de los últimos meses"
     },
     "categories": {
       "title": "En qué se fue",
@@ -145,6 +136,97 @@
       "cancel": "Cancelar",
       "save": "Guardar",
       "saving": "Guardando…"
+    },
+    "horizon": {
+      "label": "Período del comprometido",
+      "EndOfMonth": "Hasta fin de mes",
+      "NextIncome": "Hasta mi próximo ingreso",
+      "Next30Days": "Próximos 30 días",
+      "CustomDate": "Hasta una fecha",
+      "period": "Del {{start}} al {{end}}",
+      "periodToday": "Solo hoy, {{date}}",
+      "endLabel": "Último día del período",
+      "nextIncome": "Tu próximo ingreso llega el {{date}}.",
+      "fallback": "Aún no sabemos qué día recibes tu ingreso, así que mostramos hasta fin de mes.",
+      "incomeDayLabel": "Día del mes en que recibes tu ingreso",
+      "incomeDayOption": "Día {{day}}",
+      "saveIncomeDay": "Guardar día",
+      "saveDefault": "Usar siempre este período",
+      "saving": "Guardando…",
+      "saved": "Listo, lo guardamos en tu cuenta.",
+      "saveError": "No pudimos guardar tu preferencia."
+    },
+    "kpis": {
+      "label": "Indicadores del mes",
+      "income": "Ingresos",
+      "monthlyExpenses": "Gasto mensual",
+      "balance": "Balance mensual",
+      "committed": "Comprometido",
+      "available": "Disponible para gastar",
+      "balanceNegative": "Gastaste más de lo que recibiste este mes",
+      "balancePositive": "Queda de tus ingresos tras el gasto del mes",
+      "committedCount": "{{count}} obligaciones pendientes",
+      "committedCountOne": "1 obligación pendiente",
+      "committedNone": "Sin obligaciones pendientes en el período"
+    },
+    "secondary": {
+      "label": "Otros indicadores",
+      "operatingCash": "Saldo operativo",
+      "cushion": "Colchón",
+      "economicExpenses": "Gasto económico",
+      "economicResult": "Resultado económico",
+      "totalDebt": "Deuda total",
+      "cashFlow": "Flujo de efectivo",
+      "cashFlowDetail": "Entradas {{inflow}} · Salidas {{outflow}}"
+    },
+    "tooltips": {
+      "open": "Qué significa {{name}}",
+      "income": "Dinero recibido durante el período seleccionado, como salarios, rendimientos y otros ingresos. Excluye transferencias entre tus cuentas, avances y préstamos.",
+      "monthlyExpenses": "Incluye los gastos realizados con efectivo o débito y las cuotas de compras con tarjeta de crédito que corresponden a este mes, junto con sus costos financieros. Los pagos de tarjeta no se contabilizan nuevamente.",
+      "balance": "Diferencia entre tus ingresos y tu gasto mensual. Te permite conocer cuánto de tus ingresos queda después de cubrir los gastos correspondientes al mes.",
+      "committed": "Dinero que necesitas para cubrir obligaciones pendientes de pago dentro del período seleccionado. Incluye cuotas de tarjetas y otras obligaciones registradas. Los presupuestos sin consumir no se incluyen.",
+      "available": "Dinero que tienes actualmente en tus cuentas operativas después de descontar las obligaciones pendientes del período y las reservas voluntarias. Excluye tu colchón financiero y los ingresos que todavía no has recibido.",
+      "economicExpenses": "Valor total de las compras realizadas durante el mes, incluyendo las compras con tarjeta de crédito por su valor completo, independientemente del número de cuotas.",
+      "operatingCash": "Dinero disponible actualmente en tus cuentas y efectivo, sin incluir tarjetas de crédito ni tu colchón financiero.",
+      "cushion": "Saldo actual de las cuentas que marcaste como colchón. Es parte de tu patrimonio, pero no cuenta en tu saldo operativo ni en lo disponible para gastar.",
+      "economicResult": "Diferencia entre tus ingresos y tu gasto económico del mes.",
+      "totalDebt": "Saldo pendiente de todas tus tarjetas de crédito activas, incluidas las cuotas que aún no vencen.",
+      "cashFlow": "Entradas y salidas efectivas de tus cuentas operativas en el mes: ingresos, avances y retiros del colchón frente a gastos directos, pagos de tarjeta y traslados al colchón."
+    },
+    "breakdown": {
+      "title": "Gasto mensual",
+      "direct": "Débito y efectivo",
+      "installmentPrincipal": "Capital de cuotas",
+      "interest": "Intereses",
+      "fees": "Comisiones",
+      "taxes": "Impuestos",
+      "total": "Total",
+      "estimated": "Intereses estimados, no incluidos: {{amount}}",
+      "seeDetail": "Ver movimientos y cuotas",
+      "showComponent": "Ver {{name}}"
+    },
+    "obligations": {
+      "title": "Obligaciones del período",
+      "empty": "No tienes obligaciones pendientes en este período.",
+      "statement": "Extracto de {{month}}",
+      "due": "Vence el {{date}}",
+      "overdue": "Vencida el {{date}}",
+      "estimated": "Incluye {{amount}} de interés estimado"
+    },
+    "expenseSheet": {
+      "title": "Gasto mensual de {{month}}",
+      "subtitle": "Los movimientos y cuotas que forman cada valor.",
+      "close": "Cerrar",
+      "loading": "Cargando el detalle…",
+      "error": "No pudimos cargar el detalle del gasto mensual.",
+      "retry": "Intentar de nuevo",
+      "empty": "No hay movimientos en este componente.",
+      "all": "Todo",
+      "installment": "Cuota {{number}} de {{count}}",
+      "countsOn": "Cuenta el {{date}}",
+      "estimated": "Estimado",
+      "estimatedNote": "Los intereses estimados no suman al total hasta que el banco haga el corte.",
+      "filterLabel": "Componente"
     }
   },
   "errors": {
@@ -153,6 +235,10 @@
     "ACCOUNT_CUSHION_CREDIT_CARD": "Una tarjeta de crédito no puede ser parte del colchón.",
     "ACCOUNT_CUSHION_INACTIVE": "Una cuenta desactivada no puede ser parte del colchón.",
     "ACCOUNT_NOT_FOUND": "Una de las cuentas ya no existe. Vuelve a abrir la hoja.",
-    "USER_CUSHION_GOAL_INVALID": "La meta debe estar entre 1 y 24 meses."
+    "USER_CUSHION_GOAL_INVALID": "La meta debe estar entre 1 y 24 meses.",
+    "DASHBOARD_HORIZON_INVALID": "Ese período no es válido.",
+    "DASHBOARD_HORIZON_END_INVALID": "La fecha final debe ser hoy o una fecha posterior.",
+    "USER_EXPECTED_INCOME_DAY_INVALID": "El día de ingreso debe estar entre 1 y 31.",
+    "USER_FINANCIAL_HORIZON_INVALID": "Ese período no se puede guardar como predeterminado."
   }
 }
