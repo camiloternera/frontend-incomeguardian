@@ -1,6 +1,8 @@
 import {
+  BUDGETABLE_CATEGORY_TYPES,
   BudgetRow,
   BudgetSummary,
+  BudgetTotal,
   barPercent,
   blocksOf,
   daysLeftInMonth,
@@ -8,9 +10,15 @@ import {
   installmentPurchases,
   parseMonth,
   shiftMonth,
+  emptyTotal,
   totalPercent,
   usageOf,
+  usagePercent,
 } from './budget';
+
+function total(overrides: Partial<BudgetTotal> & Pick<BudgetTotal, 'currency'>): BudgetTotal {
+  return { ...emptyTotal(overrides.currency), ...overrides };
+}
 
 function row(overrides: Partial<BudgetRow>): BudgetRow {
   return {
@@ -26,8 +34,13 @@ function row(overrides: Partial<BudgetRow>): BudgetRow {
     recurringAmount: null,
     source: 'recurring',
     monthAmount: null,
-    installmentsRaise: 0,
+    overrunAmount: 0,
     installmentsSpent: 0,
+    scheduledAmount: 0,
+    recognizedAmount: 40,
+    estimatedInterest: 0,
+    projectedSpent: 40,
+    projectedAvailable: 60,
     installments: [],
     ...overrides,
   };
@@ -50,10 +63,25 @@ describe('usageOf y barPercent', () => {
   });
 });
 
+describe('usagePercent', () => {
+  it('devuelve el porcentaje real sin tope en 100 y null sin límite', () => {
+    // Caso 2: límite 400.000 y consumo 450.000 → 112,5 %.
+    expect(usagePercent(row({ budgetAmount: 400000, spentAmount: 450000, percentUsed: 112.5 }))).toBe(112.5);
+    expect(usagePercent(row({ budgetAmount: 400000, spentAmount: 450000, percentUsed: null }))).toBe(112.5);
+    expect(usagePercent(row({ source: 'none', budgetAmount: 0, spentAmount: 38, percentUsed: null }))).toBeNull();
+  });
+});
+
+describe('BUDGETABLE_CATEGORY_TYPES', () => {
+  it('solo admite presupuestos en categorías de gasto', () => {
+    expect(BUDGETABLE_CATEGORY_TYPES).toEqual(['expense']);
+  });
+});
+
 describe('totalPercent', () => {
   it('redondea y no divide por cero', () => {
-    expect(totalPercent({ currency: 'COP', budget: 3490000, spent: 2368100, available: 1121900, installmentsSpent: 0 })).toBe(68);
-    expect(totalPercent({ currency: 'COP', budget: 0, spent: 10, available: -10, installmentsSpent: 0 })).toBeNull();
+    expect(totalPercent(total({ currency: 'COP', budget: 3490000, spent: 2368100, available: 1121900 }))).toBe(68);
+    expect(totalPercent(total({ currency: 'COP', budget: 0, spent: 10, available: -10 }))).toBeNull();
   });
 });
 
@@ -63,10 +91,11 @@ describe('blocksOf', () => {
       year: 2026,
       month: 11,
       isClosed: false,
+      isFuture: false,
       rows: [row({ categoryId: 8, currency: 'USD' }), row({ categoryId: 1 }), row({ categoryId: 2 })],
       totals: [
-        { currency: 'USD', budget: 100, spent: 40, available: 60, installmentsSpent: 0 },
-        { currency: 'COP', budget: 200, spent: 80, available: 120, installmentsSpent: 0 },
+        total({ currency: 'USD', budget: 100, spent: 40, available: 60 }),
+        total({ currency: 'COP', budget: 200, spent: 80, available: 120 }),
       ],
     };
 
@@ -84,6 +113,7 @@ describe('hasBudget', () => {
       year: 2026,
       month: 11,
       isClosed: false,
+      isFuture: false,
       rows: [row({ categoryId: 1 }), row({ categoryId: 5, source: 'none' })],
       totals: [],
     };
@@ -117,8 +147,9 @@ describe('installmentPurchases', () => {
       accountId: 9,
       accountName: 'Visa',
       purchaseDate: '2026-11-03',
+      dueDate: '2026-12-05',
       amount: 1000,
-      budgetAdjustment: 0,
+      isScheduled: false,
     });
 
     const purchases = installmentPurchases({ installments: [installment(1, 1), installment(2, 3), installment(3, 12)] });

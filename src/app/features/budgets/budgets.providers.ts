@@ -1,5 +1,6 @@
 import { Provider } from '@angular/core';
 import {
+  GetBudgetProjectionUseCase,
   GetBudgetSummaryUseCase,
   ListBudgetCategoryOptionsUseCase,
   ListBudgetMovementsUseCase,
@@ -21,6 +22,7 @@ import {
 /** Casos de uso del dominio; los tests los registran junto con puertos falsos. */
 export const BUDGET_USE_CASES: Provider[] = [
   GetBudgetSummaryUseCase,
+  GetBudgetProjectionUseCase,
   SaveBudgetUseCase,
   RemoveBudgetUseCase,
   ResetMonthBudgetUseCase,

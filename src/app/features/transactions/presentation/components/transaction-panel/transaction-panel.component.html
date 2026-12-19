@@ -844,46 +844,93 @@
                           </dl>
                         </div>
 
-                        @if (plan.budgetAdjustments.length) {
-                          <div data-testid="budget-adjustments" class="flex flex-col gap-3 rounded-lg border border-ig-border bg-ig-surface-raised p-4">
+                        @if (plan.budgetImpact.length) {
+                          @let impacts = showAllBudgetImpact() ? plan.budgetImpact : plan.budgetImpact.slice(0, budgetImpactPreviewCount);
+                          <section
+                            data-testid="budget-impact"
+                            class="flex flex-col gap-3 rounded-lg border border-ig-border bg-ig-surface-raised p-4"
+                            aria-labelledby="budget-impact-title"
+                          >
                             <div class="flex flex-col gap-1">
-                              <p class="m-0 text-[14px] font-bold">
-                                {{ t('transactions.form.installments.budgetTitle', { category: categoryName() ?? '', count: plan.budgetAdjustments.length }) }}
+                              <p id="budget-impact-title" class="m-0 text-[14px] font-bold">
+                                {{ t('transactions.form.installments.impactTitle', { category: categoryName() ?? '' }) }}
                               </p>
-                              <p class="m-0 text-[13px] text-ig-muted">{{ t('transactions.form.installments.budgetBody') }}</p>
+                              <p data-testid="budget-impact-note" class="m-0 text-[13px] text-ig-muted">
+                                {{ t('transactions.form.installments.impactBody') }}
+                              </p>
                             </div>
-                            <table class="w-full border-collapse text-[13px] tabular-nums">
-                              <thead>
-                                <tr class="text-ig-muted">
-                                  <th scope="col" class="py-1 text-left font-medium">{{ t('transactions.form.installments.budgetMonth') }}</th>
-                                  <th scope="col" class="py-1 text-right font-medium">{{ t('transactions.form.installments.budgetNow') }}</th>
-                                  <th scope="col" class="py-1 text-right font-medium">{{ t('transactions.form.installments.budgetNew') }}</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                @for (adjustment of plan.budgetAdjustments.slice(0, 3); track adjustment.year + '-' + adjustment.month) {
-                                  <tr class="border-t border-ig-border">
-                                    <td class="py-1">{{ monthDate(adjustment) | date: 'MMM y' : 'UTC' : locale() }}</td>
-                                    <td class="py-1 text-right text-ig-muted">
-                                      {{ adjustment.currentAmount === null ? t('transactions.form.installments.noBudget') : money(adjustment.currentAmount, adjustment.currency) }}
-                                    </td>
-                                    <td class="py-1 text-right font-bold">{{ money(adjustment.newAmount, adjustment.currency) }}</td>
-                                  </tr>
-                                }
-                              </tbody>
-                            </table>
-                            @if (plan.budgetAdjustments.length > 3) {
-                              @let last = plan.budgetAdjustments[plan.budgetAdjustments.length - 1];
-                              <p class="m-0 text-[12px] text-ig-muted">
+                            <ul class="m-0 flex list-none flex-col p-0">
+                              @for (impact of impacts; track impact.installmentNumber) {
+                                @let over = impact.overrun > 0;
+                                <li
+                                  [attr.data-testid]="'budget-impact-' + impact.installmentNumber"
+                                  class="flex flex-col gap-2 border-t border-ig-border py-3 first:border-t-0 first:pt-0 last:pb-0"
+                                >
+                                  <div class="flex items-baseline justify-between gap-3">
+                                    <span class="text-[13px] font-bold">
+                                      {{ monthDate(impact) | date: 'MMM y' : 'UTC' : locale() }}
+                                      <span class="font-normal text-ig-muted">
+                                        · {{ t('transactions.form.installments.impactInstallment', { number: impact.installmentNumber }) }}
+                                      </span>
+                                    </span>
+                                    @if (impact.percentUsed !== null) {
+                                      <span
+                                        data-testid="budget-impact-percent"
+                                        class="shrink-0 text-[12px] tabular-nums"
+                                        [class]="over ? 'font-bold text-ig-text' : 'text-ig-muted'"
+                                        >{{ impactPercent(impact.percentUsed) }}</span
+                                      >
+                                    }
+                                  </div>
+                                  <dl class="m-0 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-[13px] tabular-nums">
+                                    <dt class="text-ig-muted">{{ t('transactions.form.installments.impactLimit') }}</dt>
+                                    <dd data-testid="budget-impact-limit" class="m-0 text-right">
+                                      {{ impact.budgetAmount === null ? t('transactions.form.installments.noBudget') : money(impact.budgetAmount, impact.currency) }}
+                                    </dd>
+                                    <dt class="text-ig-muted">{{ t('transactions.form.installments.impactCurrent') }}</dt>
+                                    <dd class="m-0 text-right">{{ money(impact.currentSpent, impact.currency) }}</dd>
+                                    <dt class="text-ig-muted">{{ t('transactions.form.installments.impactInstallmentAmount') }}</dt>
+                                    <dd class="m-0 text-right">+ {{ money(impact.installmentAmount, impact.currency) }}</dd>
+                                    <dt class="text-ig-muted">{{ t('transactions.form.installments.impactProjected') }}</dt>
+                                    <dd data-testid="budget-impact-projected" class="m-0 text-right font-bold">
+                                      {{ money(impact.projectedSpent, impact.currency) }}
+                                    </dd>
+                                    @if (impact.projectedAvailable !== null) {
+                                      <dt class="text-ig-muted">{{ t('transactions.form.installments.impactRemaining') }}</dt>
+                                      <dd
+                                        data-testid="budget-impact-remaining"
+                                        class="m-0 text-right font-bold"
+                                        [class]="impact.projectedAvailable < 0 ? 'text-ig-text' : 'text-ig-accent-text'"
+                                      >
+                                        {{ money(impact.projectedAvailable, impact.currency) }}
+                                      </dd>
+                                    }
+                                  </dl>
+                                  @if (over) {
+                                    <p data-testid="budget-impact-overrun" class="m-0 flex items-center gap-1.5 text-[12px] font-bold">
+                                      <svg lucideCircleAlert [size]="14" class="shrink-0" aria-hidden="true"></svg>
+                                      {{ t('transactions.form.installments.impactOverrun', { amount: money(impact.overrun, impact.currency) }) }}
+                                    </p>
+                                  }
+                                </li>
+                              }
+                            </ul>
+                            @if (plan.budgetImpact.length > budgetImpactPreviewCount) {
+                              <button
+                                data-testid="budget-impact-toggle"
+                                type="button"
+                                class="min-h-11 self-start rounded-lg border border-ig-border bg-transparent px-3 text-[13px] font-bold text-ig-text hover:bg-ig-surface focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                                [attr.aria-expanded]="showAllBudgetImpact()"
+                                (click)="showAllBudgetImpact.set(!showAllBudgetImpact())"
+                              >
                                 {{
-                                  t('transactions.form.installments.budgetMore', {
-                                    count: plan.budgetAdjustments.length - 3,
-                                    month: (monthDate(last) | date: 'MMM y' : 'UTC' : locale())
-                                  })
+                                  showAllBudgetImpact()
+                                    ? t('transactions.form.installments.impactShowLess')
+                                    : t('transactions.form.installments.impactShowAll', { count: plan.budgetImpact.length })
                                 }}
-                              </p>
+                              </button>
                             }
-                          </div>
+                          </section>
                         }
                       } @else if (first) {
                         <p data-testid="installments-single" class="m-0 text-[13px] text-ig-muted">

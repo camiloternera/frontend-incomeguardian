@@ -1,4 +1,4 @@
-import { DatePipe, formatDate } from '@angular/common';
+import { DatePipe, formatDate, formatNumber } from '@angular/common';
 import {
   Component,
   ElementRef,
@@ -159,6 +159,9 @@ interface FieldMessage {
 
 /** Ruta del listado, a la que vuelve el panel al cerrarse. */
 const LIST_URL = '/transactions';
+
+/** Meses del impacto en el presupuesto que se muestran antes de «Ver todos». */
+const BUDGET_IMPACT_PREVIEW_COUNT = 3;
 
 /** Orden del selector de tipo: el gasto es el movimiento más frecuente. */
 const TYPE_ORDER: readonly TransactionType[] = ['expense', 'income', 'transfer'];
@@ -648,8 +651,12 @@ export class TransactionPanelComponent {
   });
 
   protected readonly installmentPreview = signal<InstallmentPreviewState>({ status: 'idle' });
+  /** Muestra todos los meses del impacto en el presupuesto, no solo los primeros. */
+  protected readonly showAllBudgetImpact = signal(false);
+  /** Meses del impacto en el presupuesto que se ven sin expandir. */
+  protected readonly budgetImpactPreviewCount = BUDGET_IMPACT_PREVIEW_COUNT;
 
-  /** Nombre de la categoría elegida, para el aviso de los topes que subirán. */
+  /** Nombre de la categoría elegida, para el impacto proyectado en su presupuesto. */
   protected readonly categoryName = computed(() => {
     const id = this.formValue().categoryId;
 
@@ -1157,6 +1164,11 @@ export class TransactionPanelComponent {
   }
 
   /** Mes `{year, month}` como fecha `YYYY-MM-01` para formatearlo con el pipe en UTC. */
+  /** Porcentaje consumido proyectado, redondeado a un decimal: «112,5 %». */
+  protected impactPercent(percent: number): string {
+    return `${formatNumber(percent, this.locale(), '1.0-1')} %`;
+  }
+
   protected monthDate(month: { year: number; month: number }): string {
     return `${month.year}-${String(month.month).padStart(2, '0')}-01`;
   }

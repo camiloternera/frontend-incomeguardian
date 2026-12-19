@@ -19,8 +19,9 @@ function installment(overrides: Partial<BudgetInstallment> & Pick<BudgetInstallm
     accountId: 9,
     accountName: 'Visa Oro',
     purchaseDate: '2026-10-20',
+    dueDate: '2026-11-02',
     amount: 50000,
-    budgetAdjustment: 0,
+    isScheduled: false,
     ...overrides,
   };
 }
@@ -61,55 +62,75 @@ describe('BudgetMonthDetailComponent', () => {
     return [...element.querySelectorAll('[data-testid="budget-spent-lines"] li')].map((item) => text(item));
   }
 
-  it('hides the breakdown of the limit when installments did not raise it', async () => {
-    const element = await render(
-      budgetRow({ categoryId: 1, categoryName: 'Hogar', budgetAmount: 800000, recurringAmount: 800000, installments: [installment({ transactionId: 41, budgetAdjustment: 50000 })] }),
-    );
+  function value(element: HTMLElement, testId: string): string {
+    return text(element.querySelector(`[data-testid="${testId}"]`));
+  }
 
-    expect(element.querySelector('[data-testid="budget-cap-lines"]')).toBeNull();
-  });
-
-  it('breaks down the limit into the recurring amount and each installment that raised it', async () => {
+  it('Case 1: an installment consumes the budget without changing the limit', async () => {
+    // Límite 400.000; una cuota de 200.000 vence este mes.
     const element = await render(
       budgetRow({
         categoryId: 1,
         categoryName: 'Hogar',
-        budgetAmount: 900000,
-        recurringAmount: 800000,
-        installmentsRaise: 100000,
-        installments: [
-          installment({ transactionId: 41, budgetAdjustment: 50000 }),
-          installment({ transactionId: 42, description: null, number: 3, installments: 12, budgetAdjustment: 50000 }),
-          // Una cuota que no subió el tope no aparece en el desglose.
-          installment({ transactionId: 43, description: 'Nevera', budgetAdjustment: 0 }),
-        ],
+        budgetAmount: 400000,
+        recurringAmount: 400000,
+        spentAmount: 200000,
+        installmentsSpent: 200000,
+        installments: [installment({ transactionId: 41, amount: 200000 })],
       }),
     );
 
-    expect(text(element.querySelector('#budget-cap-title'))).toBe('November 2026 budget');
-    const cap = text(element.querySelector('[data-testid="budget-cap-lines"]'));
-    expect(cap).toContain('Recurring budget');
-    expect(cap).toContain('800,000');
-    expect(cap).toContain('Installment 2/6 of Televisor');
-    expect(cap).toContain('Installment 3/12 of No description');
-    expect(cap).not.toContain('Nevera');
-    expect(cap).toContain("This month's budget");
-    expect(cap).toContain('900,000');
+    expect(text(element.querySelector('#budget-breakdown-title'))).toContain('How November 2026 is going');
+    expect(value(element, 'breakdown-limit')).toBe('COP 400,000');
+    expect(value(element, 'breakdown-spent')).toBe('COP 200,000');
+    expect(value(element, 'breakdown-installments')).toBe('COP 200,000');
+    expect(value(element, 'breakdown-remaining')).toBe('COP 200,000');
+    expect(element.querySelector('[data-testid="breakdown-overrun"]')).toBeNull();
+    expect(value(element, 'breakdown-note')).toContain('purchases and installments use it, but never change it');
   });
 
-  it('leaves out the recurring line when there is no recurring limit', async () => {
+  it('Case 2: shows a negative remaining budget and the overrun', async () => {
+    const element = await render(
+      budgetRow({ categoryId: 1, categoryName: 'Hogar', budgetAmount: 400000, spentAmount: 450000 }),
+    );
+
+    expect(value(element, 'breakdown-limit')).toBe('COP 400,000');
+    expect(value(element, 'breakdown-spent')).toBe('COP 450,000');
+    expect(value(element, 'breakdown-remaining')).toBe('-COP 50,000');
+    expect(value(element, 'breakdown-overrun')).toBe('COP 50,000');
+  });
+
+  it('separates recognized, scheduled and projected spending', async () => {
     const element = await render(
       budgetRow({
         categoryId: 1,
         categoryName: 'Hogar',
-        budgetAmount: 50000,
-        recurringAmount: null,
-        installmentsRaise: 50000,
-        installments: [installment({ transactionId: 41, budgetAdjustment: 50000 })],
+        budgetAmount: 500000,
+        spentAmount: 300000,
+        scheduledAmount: 250000,
+        recognizedAmount: 50000,
+        estimatedInterest: 12000,
+        projectedSpent: 312000,
+        projectedAvailable: 188000,
+        installments: [installment({ transactionId: 41, amount: 250000, isScheduled: true })],
       }),
     );
 
-    expect(text(element.querySelector('[data-testid="budget-cap-lines"]'))).not.toContain('Recurring budget');
+    expect(value(element, 'breakdown-recognized')).toBe('COP 50,000');
+    expect(value(element, 'breakdown-scheduled')).toBe('+ COP 250,000');
+    expect(value(element, 'breakdown-interest')).toBe('+ COP 12,000');
+    expect(value(element, 'breakdown-projected')).toBe('COP 312,000');
+    expect(value(element, 'breakdown-projected-remaining')).toBe('COP 188,000');
+    expect(element.querySelector('[data-testid="spent-line-scheduled"]')?.textContent?.trim()).toBe('Scheduled');
+  });
+
+  it('says there is no budget and hides the remaining for a category without limit', async () => {
+    const element = await render(budgetRow({ categoryId: 5, categoryName: 'Salud', source: 'none', spentAmount: 38200 }));
+
+    expect(value(element, 'breakdown-limit')).toBe('No budget');
+    expect(element.querySelector('[data-testid="breakdown-remaining"]')).toBeNull();
+    expect(element.querySelector('[data-testid="breakdown-overrun"]')).toBeNull();
+    expect(element.querySelector('[data-testid="breakdown-scheduled"]')).toBeNull();
   });
 
   it('asks the standard account movements of the category, month and currency', async () => {
@@ -134,8 +155,8 @@ describe('BudgetMonthDetailComponent', () => {
         categoryId: 1,
         categoryName: 'Hogar',
         installments: [
-          installment({ transactionId: 41, purchaseDate: '2026-10-20' }),
-          installment({ transactionId: 44, description: 'Audífonos', number: 1, installments: 1, purchaseDate: '2026-11-08', amount: 20000 }),
+          installment({ transactionId: 41, purchaseDate: '2026-10-20', dueDate: '2026-11-02' }),
+          installment({ transactionId: 44, description: 'Audífonos', number: 1, installments: 1, purchaseDate: '2026-11-08', dueDate: '2026-11-25', amount: 20000 }),
         ],
       }),
     );
@@ -151,6 +172,7 @@ describe('BudgetMonthDetailComponent', () => {
     expect(movement).toContain('Bancolombia');
     expect(movement).toContain('30,000');
     expect(purchase).toContain('Installment 2 of 6');
+    expect(purchase).toContain('due Nov 2');
     expect(element.querySelector('[data-testid="budget-spent-lines"] a[href="/transactions/41"]')).toBeTruthy();
     expect(element.querySelector('[data-testid="budget-spent-lines"] a[href="/transactions/7"]')).toBeTruthy();
   });
@@ -185,14 +207,16 @@ describe('BudgetMonthDetailComponent', () => {
       budgetRow({
         categoryId: 1,
         categoryName: 'Hogar',
-        budgetAmount: 900000,
-        recurringAmount: 800000,
-        installmentsRaise: 100000,
-        installments: [installment({ transactionId: 41, budgetAdjustment: 100000 })],
+        budgetAmount: 400000,
+        spentAmount: 450000,
+        installments: [installment({ transactionId: 41 })],
       }),
     );
 
-    expect(text(element.querySelector('#budget-spent-title'))).toBe('Lo que cuenta este mes');
-    expect(text(element.querySelector('[data-testid="budget-cap-lines"]'))).toContain('Cuota 2/6');
+    expect(text(element.querySelector('#budget-spent-title'))).toBe('Lo que consume este mes');
+    expect(value(element, 'breakdown-overrun')).toContain('50.000');
+    expect(text(element.querySelector('[data-testid="budget-spent-lines"]'))).toContain('Cuota 2 de 6');
+    expect(text(element.querySelector('[data-testid="budget-spent-lines"]'))).toContain('vence el');
+    expect(text(element.querySelector('[data-testid="budget-breakdown"]'))).toContain('Presupuesto restante');
   });
 });

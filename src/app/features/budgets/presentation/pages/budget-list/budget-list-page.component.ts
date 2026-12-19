@@ -1,4 +1,4 @@
-import { NgTemplateOutlet } from '@angular/common';
+import { NgTemplateOutlet, formatNumber } from '@angular/common';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -10,13 +10,20 @@ import { GENERIC_ERROR_KEY } from '@core/http/api-error';
 import { LanguageService } from '@core/i18n/language.service';
 import { ThemeService } from '@core/theme/theme.service';
 import { PeriodOverlaysComponent, ReopenPeriodButtonComponent, injectPeriodChanges } from '@features/periods';
+import { InfoTooltipComponent } from '@shared/ui/info-tooltip/info-tooltip.component';
 import { SelectComponent, SelectOption } from '@shared/ui/select/select.component';
-import { GetBudgetSummaryUseCase, ListBudgetCategoryOptionsUseCase } from '../../../application/budget-use-cases';
+import {
+  GetBudgetProjectionUseCase,
+  GetBudgetSummaryUseCase,
+  ListBudgetCategoryOptionsUseCase,
+} from '../../../application/budget-use-cases';
 import {
   BudgetCategoryOption,
   BudgetMonth,
   BudgetRow,
+  BudgetSummary,
   BudgetUsage,
+  BUDGET_PROJECTION_MONTHS_DEFAULT,
   barPercent,
   blocksOf,
   compareMonths,
@@ -30,6 +37,7 @@ import {
   totalPercent,
   installmentPurchases,
   usageOf,
+  usagePercent,
 } from '../../../domain/budget';
 import { BudgetError } from '../../../domain/budget-error';
 import { formatMoney, monthLabel, monthName } from '../../budget-format';
@@ -62,6 +70,16 @@ interface RowView {
   spent: string;
   available: string;
   tone: Tone;
+  /** Porcentaje consumido real con un decimal («112,5 %»); null sin límite. */
+  percent: string | null;
+  /** «Cuotas incluidas en el consumo»; null si no hubo. */
+  installmentsSpent: string | null;
+  /** Parte del consumo programada (cuotas cuyo extracto no ha cerrado); null si no hay. */
+  scheduled: string | null;
+  /** Presupuesto excedido; null si no se excedió o no hay límite. */
+  overrun: string | null;
+  /** Consumo proyectado con intereses estimados; null si no hay intereses estimados. */
+  projected: string | null;
   /** Se puede abrir en el panel: mes abierto o futuro y categoría activa. */
   editable: boolean;
   /** El panel se abre solo para consultar (mes futuro): cambia la etiqueta del enlace. */
@@ -79,11 +97,46 @@ interface BlockView {
   tone: Tone;
   /** Porcentaje usado del total; null si no hay tope en esa moneda. */
   percent: number | null;
-  /** «De eso, en compras a cuotas»; null si no hubo. */
+  /** «Cuotas incluidas en el consumo»; null si no hubo. */
   installmentsSpent: string | null;
+  /** Suma de lo excedido por categoría; null si nada se excedió. */
+  overrun: string | null;
+  /** Consumo y restante proyectados con intereses estimados; null si no difieren del consumo. */
+  projected: { spent: string; available: string; negative: boolean } | null;
+  /** Gasto sin categoría: cuenta en el gasto del mes pero no consume presupuesto; null si no hubo. */
+  uncategorized: string | null;
   bar: number;
   rows: RowView[];
 }
+
+/** Una categoría en un mes de la proyección. */
+interface ProjectionRowView {
+  key: string;
+  name: string;
+  /** Límite; null sin presupuesto. */
+  limit: string | null;
+  projectedSpent: string;
+  /** Restante proyectado; null sin presupuesto. */
+  projectedAvailable: string | null;
+  negative: boolean;
+  /** Parte programada del consumo (cuotas aún no facturadas); null si no hay. */
+  scheduled: string | null;
+}
+
+/** Un mes de la proyección, en la moneda visible. */
+interface ProjectionMonthView {
+  key: string;
+  label: string;
+  isFuture: boolean;
+  rows: ProjectionRowView[];
+}
+
+/** Estado de la proyección de los próximos meses. */
+type ProjectionState =
+  | { status: 'closed' }
+  | { status: 'loading' }
+  | { status: 'ready'; months: BudgetSummary[] }
+  | { status: 'error'; message: string };
 
 /** Ruta del listado, a la que vuelven el panel y los enlaces. */
 export const BUDGETS_URL = '/budgets';
@@ -105,6 +158,7 @@ export const BUDGETS_URL = '/budgets';
     PeriodOverlaysComponent,
     ReopenPeriodButtonComponent,
     SelectComponent,
+    InfoTooltipComponent,
     LucideChevronLeft,
     LucideChevronRight,
     LucideLock,
@@ -117,6 +171,7 @@ export const BUDGETS_URL = '/budgets';
 })
 export class BudgetListPageComponent {
   private readonly getSummary = inject(GetBudgetSummaryUseCase);
+  private readonly getProjection = inject(GetBudgetProjectionUseCase);
   private readonly listCategories = inject(ListBudgetCategoryOptionsUseCase);
   private readonly workspace = inject(BudgetWorkspace);
   private readonly transloco = inject(TranslocoService);
@@ -135,6 +190,9 @@ export class BudgetListPageComponent {
   protected readonly selectedKey = this.workspace.selectedKey;
   protected readonly loadError = signal('');
   protected readonly panelOpen = signal(false);
+  /** Proyección de los próximos meses desde el mes visible; cerrada hasta que se pide. */
+  protected readonly projection = signal<ProjectionState>({ status: 'closed' });
+  protected readonly projectionMonths = BUDGET_PROJECTION_MONTHS_DEFAULT;
   /** Moneda pedida en la URL (`?currency=USD`); `null` muestra la primera del resumen. */
   private readonly currency = signal<string | null>(null);
   /** Filtro de moneda; refleja `activeCurrency` y al cambiar escribe la URL. */
@@ -151,8 +209,13 @@ export class BudgetListPageComponent {
   );
 
   protected readonly isCurrentMonth = computed(() => compareMonths(this.month(), this.currentMonth) === 0);
-  /** Un mes futuro se consulta en solo lectura: muestra los topes y las cuotas ya programadas. */
-  protected readonly isFutureMonth = computed(() => compareMonths(this.month(), this.currentMonth) > 0);
+  /**
+   * Un mes futuro se consulta en solo lectura: su consumo son las cuotas programadas y los gastos ya registrados con
+   * esa fecha. Vale lo que diga el backend y, mientras llega, la fecha local.
+   */
+  protected readonly isFutureMonth = computed(
+    () => this.summary()?.isFuture === true || compareMonths(this.month(), this.currentMonth) > 0,
+  );
   /** Hasta dónde se puede avanzar: el último mes con cuotas posibles. */
   protected readonly isLastViewableMonth = computed(
     () => compareMonths(this.month(), lastViewableMonth(this.currentMonth)) >= 0,
@@ -217,14 +280,22 @@ export class BudgetListPageComponent {
     return blocksOf(summary).map(({ currency, total, rows }) => {
       const percent = totalPercent(total);
 
+      const money = (amount: number) => formatMoney(amount, currency, locale);
+
       return {
         currency,
-        budget: formatMoney(total.budget, currency, locale),
-        spent: formatMoney(total.spent, currency, locale),
-        available: formatMoney(total.available, currency, locale),
+        budget: money(total.budget),
+        spent: money(total.spent),
+        available: money(total.available),
         tone: toneOf(total.available),
         percent,
-        installmentsSpent: total.installmentsSpent > 0 ? formatMoney(total.installmentsSpent, currency, locale) : null,
+        installmentsSpent: total.installmentsSpent > 0 ? money(total.installmentsSpent) : null,
+        overrun: total.overrun > 0 ? money(total.overrun) : null,
+        projected:
+          total.projectedSpent !== total.spent
+            ? { spent: money(total.projectedSpent), available: money(total.projectedAvailable), negative: total.projectedAvailable < 0 }
+            : null,
+        uncategorized: total.uncategorizedSpent > 0 ? money(total.uncategorizedSpent) : null,
         bar: percent === null ? 0 : Math.min(100, percent),
         rows: rows.map((row) => this.toView(row, !summary.isClosed, this.isFutureMonth())),
       };
@@ -254,6 +325,40 @@ export class BudgetListPageComponent {
     }));
   });
 
+  /** Meses de la proyección en la moneda visible: por categoría, límite, consumo proyectado y restante proyectado. */
+  protected readonly projectionView = computed<ProjectionMonthView[]>(() => {
+    const state = this.projection();
+    const currency = this.activeCurrency();
+    const locale = this.locale();
+
+    if (state.status !== 'ready' || !currency) {
+      return [];
+    }
+
+    const money = (amount: number) => formatMoney(amount, currency, locale);
+
+    return state.months.map((summary) => ({
+      key: formatMonthKey(summary),
+      label: monthLabel(summary, locale),
+      isFuture: summary.isFuture,
+      rows: summary.rows
+        .filter((row) => row.currency === currency && (row.source !== 'none' || row.projectedSpent > 0))
+        .map((row) => {
+          const hasLimit = row.source !== 'none';
+
+          return {
+            key: rowKey(row.categoryId, row.currency),
+            name: row.categoryName,
+            limit: hasLimit ? money(row.budgetAmount) : null,
+            projectedSpent: money(row.projectedSpent),
+            projectedAvailable: hasLimit ? money(row.projectedAvailable) : null,
+            negative: hasLimit && row.projectedAvailable < 0,
+            scheduled: row.scheduledAmount > 0 ? money(row.scheduledAmount) : null,
+          };
+        }),
+    }));
+  });
+
   protected readonly noticeCopy = computed<Copy | null>(() => {
     const notice = this.notice();
 
@@ -261,6 +366,7 @@ export class BudgetListPageComponent {
   });
 
   private request: Subscription | null = null;
+  private projectionRequest: Subscription | null = null;
 
   constructor() {
     let first = true;
@@ -321,8 +427,36 @@ export class BudgetListPageComponent {
     this.load();
   }
 
+  /** Abre o cierra la proyección de los próximos meses; al abrirla la pide desde el mes visible. */
+  protected toggleProjection(): void {
+    if (this.projection().status === 'closed') {
+      this.loadProjection();
+    } else {
+      this.projectionRequest?.unsubscribe();
+      this.projection.set({ status: 'closed' });
+    }
+  }
+
+  protected retryProjection(): void {
+    this.loadProjection();
+  }
+
+  private loadProjection(): void {
+    this.projection.set({ status: 'loading' });
+    this.projectionRequest?.unsubscribe();
+    this.projectionRequest = this.getProjection.execute(this.month(), this.projectionMonths).subscribe({
+      next: ({ months }) => this.projection.set({ status: 'ready', months }),
+      error: (error: unknown) => this.projection.set({ status: 'error', message: this.messageOf(error) }),
+    });
+  }
+
   protected dismissNotice(): void {
     this.notice.set(null);
+  }
+
+  /** Nombre accesible de un ícono de ayuda: «Qué significa {nombre}». */
+  protected tooltipLabel(nameKey: string): string {
+    return this.transloco.translate('budgets.tooltips.open', { name: this.transloco.translate(nameKey) });
   }
 
   /** Ruta del panel de una fila: `/budgets/{categoría}/{moneda}`. */
@@ -338,6 +472,11 @@ export class BudgetListPageComponent {
 
     this.loadError.set('');
     this.request?.unsubscribe();
+    // La proyección abierta parte del mes visible: se vuelve a pedir con él.
+    if (this.projection().status !== 'closed') {
+      this.loadProjection();
+    }
+
     this.request = this.getSummary.execute(this.month()).subscribe({
       next: (summary) => this.summary.set(summary),
       error: (error: unknown) => {
@@ -375,27 +514,23 @@ export class BudgetListPageComponent {
     const usage = usageOf(row);
     const money = (amount: number) => formatMoney(amount, row.currency, locale);
     const type = this.transloco.translate(`budgets.list.type.${row.categoryType ?? 'unknown'}`);
-    const percent = `${Math.round(row.percentUsed ?? (row.budgetAmount > 0 ? (row.spentAmount / row.budgetAmount) * 100 : 0))} %`;
+    const realPercent = usagePercent(row);
+    const percent = realPercent === null ? null : `${formatNumber(realPercent, locale, '1.0-1')} %`;
 
     const source: Copy = {
-      key:
-        usage === 'paused'
-          ? 'budgets.list.source.paused'
-          : row.installmentsRaise > 0
-            ? 'budgets.list.source.raisedByInstallments'
-            : `budgets.list.source.${row.source}`,
+      key: usage === 'paused' ? 'budgets.list.source.paused' : `budgets.list.source.${row.source}`,
     };
     const purchases = installmentPurchases(row).length;
     const note: Copy =
       usage === 'unbudgeted'
         ? { key: 'budgets.list.usage.unbudgeted', params: { spent: money(row.spentAmount) } }
-        : usage === 'over'
-          ? { key: 'budgets.list.usage.over', params: { amount: money(Math.abs(row.availableAmount)) } }
-          : usage === 'partial'
-            ? { key: 'budgets.list.usage.partial', params: { percent } }
-            : { key: `budgets.list.usage.${usage}` };
+        : usage === 'paused'
+          ? { key: 'budgets.list.usage.paused' }
+          : { key: 'budgets.list.usage.consumed', params: { percent } };
     const shortNote: Copy =
-      usage === 'partial' ? { key: 'budgets.list.shortUsage.partial', params: { percent } } : { key: `budgets.list.shortUsage.${usage}` };
+      usage === 'paused' || usage === 'unbudgeted'
+        ? { key: `budgets.list.shortUsage.${usage}` }
+        : { key: `budgets.list.shortUsage.${usage}`, params: { percent } };
 
     let meta =
       usage === 'paused'
@@ -422,6 +557,11 @@ export class BudgetListPageComponent {
       spent: money(row.spentAmount),
       available: money(row.availableAmount),
       tone: toneOf(row.availableAmount),
+      percent,
+      installmentsSpent: row.installmentsSpent > 0 ? money(row.installmentsSpent) : null,
+      scheduled: row.scheduledAmount > 0 ? money(row.scheduledAmount) : null,
+      overrun: row.source !== 'none' && row.overrunAmount > 0 ? money(row.overrunAmount) : null,
+      projected: row.estimatedInterest > 0 ? money(row.projectedSpent) : null,
       editable: openMonth && !inactive && row.categoryType !== null,
       viewOnly: futureMonth,
       installmentsChip: purchases > 0 ? { key: 'budgets.list.installmentsChip', params: { count: purchases } } : null,

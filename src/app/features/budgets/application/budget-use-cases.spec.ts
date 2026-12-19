@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { BudgetCategoryOptionsRepository, BudgetRepository } from '../domain/budget.repository';
 import { FakeBudgetCategoryOptionsRepository, FakeBudgetRepository } from '../presentation/budget-repository.fake';
 import { BUDGET_USE_CASES } from '../budgets.providers';
-import { ListBudgetCategoryOptionsUseCase, SaveBudgetUseCase } from './budget-use-cases';
+import { GetBudgetProjectionUseCase, ListBudgetCategoryOptionsUseCase, SaveBudgetUseCase } from './budget-use-cases';
 
 describe('budget use cases', () => {
   let budgets: FakeBudgetRepository;
@@ -38,5 +38,20 @@ describe('budget use cases', () => {
       .subscribe((items) => (names = items.map((item) => item.name)));
 
     expect(names.slice(0, 3)).toEqual(['Ahorro para viaje', 'Alimentación', 'Gimnasio']);
+  });
+
+  it('asks a six-month projection by default and never writes budgets', () => {
+    const projection = TestBed.inject(GetBudgetProjectionUseCase);
+    let count = 0;
+
+    projection.execute({ year: 2026, month: 11 }).subscribe((value) => (count = value.months.length));
+    projection.execute(null, 3).subscribe();
+
+    expect(count).toBe(6);
+    expect(budgets.projectionRequests).toEqual([
+      { from: { year: 2026, month: 11 }, months: 6 },
+      { from: null, months: 3 },
+    ]);
+    expect(budgets.calls).toEqual([]);
   });
 });

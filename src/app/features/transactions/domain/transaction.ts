@@ -124,21 +124,39 @@ export interface InstallmentPreviewRequest {
   installments: number;
   /** % EA; null sin interés. */
   annualInterestRate: number | null;
-  /** Con categoría, el backend calcula cuánto subirán los topes del presupuesto. */
+  /** Con categoría, el backend proyecta el consumo del presupuesto de cada mes de pago. */
   categoryId: number | null;
   /** Un avance lleva interés aun a 1 cuota; una compra a 1 cuota no. */
   isAdvance: boolean;
 }
 
-/** Cuánto sube el tope de una categoría en un mes por las cuotas de la compra. */
-export interface BudgetAdjustment {
+/**
+ * Impacto proyectado de una cuota en el presupuesto de su categoría, en el mes de su fecha límite de pago.
+ * Es solo una proyección: registrar la compra nunca cambia el límite del presupuesto.
+ */
+export interface BudgetImpact {
+  /** Mes de la fecha límite de pago de la cuota; `month` va de 1 a 12. */
   year: number;
   month: number;
+  /** Fecha límite de pago, `YYYY-MM-DD`. */
+  dueDate: string;
+  installmentNumber: number;
   categoryId: number;
+  currencyId: number;
   currency: string;
-  /** Tope del mes hoy; null si el mes no tiene tope. */
-  currentAmount: number | null;
-  newAmount: number;
+  /** Límite del mes; null si la categoría no tiene presupuesto ese mes. */
+  budgetAmount: number | null;
+  /** Consumo del mes sin esta compra. */
+  currentSpent: number;
+  installmentAmount: number;
+  /** Consumo con esta cuota. */
+  projectedSpent: number;
+  /** Límite menos consumo proyectado (puede ser negativo); null sin presupuesto. */
+  projectedAvailable: number | null;
+  /** Porcentaje consumido proyectado (puede pasar de 100); null sin presupuesto. */
+  percentUsed: number | null;
+  /** Cuánto se excedería el límite; 0 si no se excede. */
+  overrun: number;
 }
 
 /** Plan de cuotas calculado por el backend. */
@@ -147,8 +165,8 @@ export interface InstallmentPreview {
   totalInterest: number;
   totalAmount: number;
   schedule: InstallmentScheduleItem[];
-  /** Solo los meses posteriores al de la compra; el mes de la compra no se toca. */
-  budgetAdjustments: BudgetAdjustment[];
+  /** Impacto proyectado por mes de pago; vacío sin categoría o en un avance. */
+  budgetImpact: BudgetImpact[];
 }
 
 /** Una página del listado de movimientos. */

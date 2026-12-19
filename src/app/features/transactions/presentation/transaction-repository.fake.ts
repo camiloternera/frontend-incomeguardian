@@ -427,7 +427,7 @@ export class FakeTransactionRepository extends TransactionRepository {
         };
       });
 
-      return { installmentAmount: amount, totalInterest: 0, totalAmount: request.amount, schedule, budgetAdjustments: [] };
+      return { installmentAmount: amount, totalInterest: 0, totalAmount: request.amount, schedule, budgetImpact: [] };
     });
   }
 

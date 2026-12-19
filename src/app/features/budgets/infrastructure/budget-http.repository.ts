@@ -11,9 +11,11 @@ import {
   BudgetKey,
   BudgetMonth,
   BudgetMovement,
+  BudgetProjection,
   BudgetRow,
   BudgetSource,
   BudgetSummary,
+  BudgetTotal,
   BUDGET_TIME_ZONE,
 } from '../domain/budget';
 import { BudgetError, isBudgetErrorCode } from '../domain/budget-error';
@@ -27,6 +29,8 @@ import { BUDGET_ERROR_KEYS } from './budget-error-messages';
 import {
   BudgetAccountDto,
   BudgetCategoryOptionDto,
+  BudgetProjectionDto,
+  BudgetTotalDto,
   BudgetTransactionDto,
   BudgetRowDto,
   BudgetTransactionPageDto,
@@ -53,6 +57,10 @@ function toRow(dto: BudgetRowDto): BudgetRow {
     throw new InvalidResponseError(String(dto.source));
   }
 
+  const scheduledAmount = dto.scheduledAmount ?? 0;
+  const estimatedInterest = dto.estimatedInterest ?? 0;
+  const projectedSpent = dto.projectedSpent ?? dto.spentAmount + estimatedInterest;
+
   return {
     categoryId: dto.categoryId,
     categoryName: dto.categoryName,
@@ -66,8 +74,13 @@ function toRow(dto: BudgetRowDto): BudgetRow {
     recurringAmount: dto.recurringAmount ?? null,
     source,
     monthAmount: dto.monthAmount ?? null,
-    installmentsRaise: dto.installmentsRaise ?? 0,
+    overrunAmount: dto.overrunAmount ?? Math.max(0, source === 'none' ? 0 : dto.spentAmount - dto.budgetAmount),
     installmentsSpent: dto.installmentsSpent ?? 0,
+    scheduledAmount,
+    recognizedAmount: dto.recognizedAmount ?? dto.spentAmount - scheduledAmount,
+    estimatedInterest,
+    projectedSpent,
+    projectedAvailable: dto.projectedAvailable ?? dto.budgetAmount - projectedSpent,
     installments: (dto.installments ?? []).map((item) => ({
       transactionId: item.transactionId,
       description: item.description ?? null,
@@ -76,8 +89,9 @@ function toRow(dto: BudgetRowDto): BudgetRow {
       accountId: item.accountId,
       accountName: item.accountName,
       purchaseDate: toDay(item.purchaseDate),
+      dueDate: item.dueDate ? toDay(item.dueDate) : toDay(item.purchaseDate),
       amount: item.amount,
-      budgetAdjustment: item.budgetAdjustment ?? 0,
+      isScheduled: item.isScheduled ?? false,
     })),
   };
 }
@@ -108,20 +122,35 @@ const MOVEMENTS_PAGE_SIZE = 50;
 /** Tope de páginas por si el backend no informa el total: evita un bucle sin fin. */
 const MOVEMENTS_MAX_PAGES = 40;
 
+function toTotal(dto: BudgetTotalDto): BudgetTotal {
+  const projectedSpent = dto.projectedSpent ?? dto.spent;
+
+  return {
+    currency: dto.currency,
+    budget: dto.budget,
+    spent: dto.spent,
+    available: dto.available,
+    installmentsSpent: dto.installmentsSpent ?? 0,
+    overrun: dto.overrun ?? 0,
+    projectedSpent,
+    projectedAvailable: dto.projectedAvailable ?? dto.budget - projectedSpent,
+    uncategorizedSpent: dto.uncategorizedSpent ?? 0,
+  };
+}
+
 function toSummary(dto: BudgetSummaryDto): BudgetSummary {
   return {
     year: dto.year,
     month: dto.month,
     isClosed: dto.isClosed,
+    isFuture: dto.isFuture ?? false,
     rows: (dto.rows ?? []).map(toRow),
-    totals: (dto.totals ?? []).map((total) => ({
-      currency: total.currency,
-      budget: total.budget,
-      spent: total.spent,
-      available: total.available,
-      installmentsSpent: total.installmentsSpent ?? 0,
-    })),
+    totals: (dto.totals ?? []).map(toTotal),
   };
+}
+
+function toProjection(dto: BudgetProjectionDto): BudgetProjection {
+  return { months: (dto.months ?? []).map(toSummary) };
 }
 
 function toCategoryOption(dto: BudgetCategoryOptionDto): BudgetCategoryOption {
@@ -182,6 +211,18 @@ export class BudgetHttpRepository extends BudgetRepository {
     return this.http
       .get<ApiResponse<BudgetSummaryDto>>(`${this.baseUrl}/summary`, { params })
       .pipe(unwrap(), map(toSummary), toErrors(this.transloco));
+  }
+
+  projection(from: BudgetMonth | null, months: number): Observable<BudgetProjection> {
+    let params = new HttpParams().set('months', months);
+
+    if (from) {
+      params = params.set('year', from.year).set('month', from.month);
+    }
+
+    return this.http
+      .get<ApiResponse<BudgetProjectionDto>>(`${this.baseUrl}/projection`, { params })
+      .pipe(unwrap(), map(toProjection), toErrors(this.transloco));
   }
 
   saveRecurring(target: BudgetTarget, amount: number, from: BudgetMonth): Observable<void> {
@@ -274,10 +315,15 @@ export class BudgetMovementsHttpRepository extends BudgetMovementsRepository {
       expand((page, index) => {
         const count = page.items?.length ?? 0;
         const loaded = (index + 1) * MOVEMENTS_PAGE_SIZE;
+        const hasTotal = typeof page.totalItems === 'number' && Number.isFinite(page.totalItems);
         const more =
-          typeof page.totalItems === 'number' ? loaded < page.totalItems && count > 0 : count === MOVEMENTS_PAGE_SIZE;
+          hasTotal ? loaded < page.totalItems! && count > 0 : count === MOVEMENTS_PAGE_SIZE;
 
-        return more && index + 1 < MOVEMENTS_MAX_PAGES ? pageOf(index + 2) : EMPTY;
+        if (more && !hasTotal && index + 1 >= MOVEMENTS_MAX_PAGES) {
+          throw new InvalidResponseError('Movement pagination limit reached without a total count');
+        }
+
+        return more ? pageOf(index + 2) : EMPTY;
       }),
       reduce((all: BudgetTransactionDto[], page) => all.concat(page.items ?? []), []),
     );

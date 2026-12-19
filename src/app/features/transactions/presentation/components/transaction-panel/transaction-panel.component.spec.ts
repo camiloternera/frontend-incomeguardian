@@ -6,8 +6,29 @@ import { translocoTesting } from '@core/i18n/i18n.testing';
 import { LanguageService } from '@core/i18n/language.service';
 import { periodYear } from '@features/periods/testing';
 import { TransactionError, TransactionErrorCode } from '../../../domain/transaction-error';
-import { dayOf, Transaction } from '../../../domain/transaction';
+import { BudgetImpact, dayOf, Transaction } from '../../../domain/transaction';
 import { TransactionFakes, fakeTransactionsRoutes, transaction } from '../../transaction-repository.fake';
+
+/** Impacto de una cuota en el presupuesto, con valores por defecto de un mes con límite holgado. */
+function impact(overrides: Partial<BudgetImpact>): BudgetImpact {
+  return {
+    year: 2026,
+    month: 12,
+    dueDate: '2026-12-05',
+    installmentNumber: 1,
+    categoryId: 1,
+    currencyId: 1,
+    currency: 'COP',
+    budgetAmount: 800000,
+    currentSpent: 0,
+    installmentAmount: 100000,
+    projectedSpent: 100000,
+    projectedAvailable: 700000,
+    percentUsed: 12.5,
+    overrun: 0,
+    ...overrides,
+  };
+}
 
 /** Estado de un mes del cierre, tal como lo arma `periodYear`. */
 type PeriodMonthStatus = Parameters<typeof periodYear>[1][number];
@@ -1267,32 +1288,87 @@ describe('TransactionPanelComponent', () => {
       expect(fakes.transactions.lastDraft).toMatchObject({ installments: 3, annualInterestRate: null });
     });
 
-    it('shows how the budget limits will rise, with no limit when a month has none', async () => {
+    it('shows the projected budget impact per due month without changing any limit', async () => {
+      // Caso 1 y 2: límite 400.000; una cuota cabe y la otra lo excede.
       fakes.transactions.previewResult = {
-        installmentAmount: 100000,
+        installmentAmount: 200000,
         totalInterest: 0,
-        totalAmount: 300000,
+        totalAmount: 400000,
         schedule: [
-          { number: 1, year: 2026, month: 11, statementDate: '2026-11-15', principal: 100000, interest: 0, amount: 100000 },
-          { number: 2, year: 2026, month: 12, statementDate: '2026-12-15', principal: 100000, interest: 0, amount: 100000 },
-          { number: 3, year: 2027, month: 1, statementDate: '2027-01-15', principal: 100000, interest: 0, amount: 100000 },
+          { number: 1, year: 2026, month: 11, statementDate: '2026-11-15', principal: 200000, interest: 0, amount: 200000 },
+          { number: 2, year: 2026, month: 12, statementDate: '2026-12-15', principal: 200000, interest: 0, amount: 200000 },
         ],
-        budgetAdjustments: [
-          { year: 2026, month: 12, categoryId: 1, currency: 'COP', currentAmount: 800000, newAmount: 900000 },
-          { year: 2027, month: 1, categoryId: 1, currency: 'COP', currentAmount: null, newAmount: 100000 },
+        budgetImpact: [
+          impact({ year: 2026, month: 12, dueDate: '2026-12-05', installmentNumber: 1, budgetAmount: 400000, currentSpent: 0, projectedSpent: 200000, projectedAvailable: 200000, percentUsed: 50, overrun: 0 }),
+          impact({ year: 2027, month: 1, dueDate: '2027-01-05', installmentNumber: 2, budgetAmount: 400000, currentSpent: 250000, projectedSpent: 450000, projectedAvailable: -50000, percentUsed: 112.5, overrun: 50000 }),
         ],
       };
       const { harness, element } = await openCardExpense();
       click(element, 'installments-3');
       await waitForPlan(harness);
 
-      const adjustments = query(element, 'budget-adjustments')!;
-      expect(adjustments.textContent).toContain("We'll raise the Mercado budget in 2 months");
-      const rows = [...adjustments.querySelectorAll('tbody tr')].map((row) => row.textContent ?? '');
-      expect(rows[0]).toContain('800,000');
-      expect(rows[0]).toContain('900,000');
-      expect(rows[1]).toContain('No budget');
-      expect(rows[1]).toContain('100,000');
+      const section = query(element, 'budget-impact')!;
+      expect(section.textContent).toContain('Projected impact on the Mercado budget');
+      expect(query(element, 'budget-impact-note')?.textContent).toContain('we never change any of your budget limits');
+      expect(query(element, 'budget-adjustments')).toBeNull();
+
+      const first = query(element, 'budget-impact-1')!;
+      expect(first.textContent).toContain('Dec 2026');
+      expect(first.querySelector('[data-testid="budget-impact-limit"]')?.textContent).toContain('400,000');
+      expect(first.querySelector('[data-testid="budget-impact-projected"]')?.textContent).toContain('200,000');
+      expect(first.querySelector('[data-testid="budget-impact-remaining"]')?.textContent).toContain('200,000');
+      expect(first.querySelector('[data-testid="budget-impact-percent"]')?.textContent?.trim()).toBe('50 %');
+      expect(first.querySelector('[data-testid="budget-impact-overrun"]')).toBeNull();
+
+      const second = query(element, 'budget-impact-2')!;
+      expect(second.querySelector('[data-testid="budget-impact-limit"]')?.textContent).toContain('400,000');
+      expect(second.querySelector('[data-testid="budget-impact-projected"]')?.textContent).toContain('450,000');
+      expect(second.querySelector('[data-testid="budget-impact-remaining"]')?.textContent).toContain('-');
+      expect(second.querySelector('[data-testid="budget-impact-percent"]')?.textContent?.trim()).toBe('112.5 %');
+      expect(second.querySelector('[data-testid="budget-impact-overrun"]')?.textContent).toContain('Would exceed the limit by COP\u00A050,000');
+    });
+
+    it('says when the category has no budget in a due month', async () => {
+      fakes.transactions.previewResult = {
+        installmentAmount: 100000,
+        totalInterest: 0,
+        totalAmount: 300000,
+        schedule: [{ number: 1, year: 2026, month: 11, statementDate: '2026-11-15', principal: 100000, interest: 0, amount: 100000 }],
+        budgetImpact: [impact({ installmentNumber: 1, budgetAmount: null, projectedAvailable: null, percentUsed: null })],
+      };
+      const { harness, element } = await openCardExpense();
+      click(element, 'installments-3');
+      await waitForPlan(harness);
+
+      const item = query(element, 'budget-impact-1')!;
+      expect(item.querySelector('[data-testid="budget-impact-limit"]')?.textContent?.trim()).toBe('No budget');
+      expect(item.querySelector('[data-testid="budget-impact-remaining"]')).toBeNull();
+      expect(item.querySelector('[data-testid="budget-impact-percent"]')).toBeNull();
+    });
+
+    it('shows the first three months of the impact and expands to all of them', async () => {
+      fakes.transactions.previewResult = {
+        installmentAmount: 100000,
+        totalInterest: 0,
+        totalAmount: 500000,
+        schedule: [{ number: 1, year: 2026, month: 11, statementDate: '2026-11-15', principal: 100000, interest: 0, amount: 100000 }],
+        budgetImpact: [1, 2, 3, 4, 5].map((number) => impact({ installmentNumber: number, month: number })),
+      };
+      const { harness, element } = await openCardExpense();
+      click(element, 'installments-3');
+      await waitForPlan(harness);
+
+      expect(query(element, 'budget-impact-3')).not.toBeNull();
+      expect(query(element, 'budget-impact-4')).toBeNull();
+      const toggle = query(element, 'budget-impact-toggle')!;
+      expect(toggle.textContent?.trim()).toBe('Show all 5 months');
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+
+      click(element, 'budget-impact-toggle');
+      await settle(harness);
+
+      expect(query(element, 'budget-impact-5')).not.toBeNull();
+      expect(query(element, 'budget-impact-toggle')?.textContent?.trim()).toBe('Show less');
     });
 
     it('writes the first statement of the plan with the month in words', async () => {

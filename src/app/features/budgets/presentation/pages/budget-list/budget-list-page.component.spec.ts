@@ -16,7 +16,7 @@ import {
   todayInBudgetZone,
 } from '../../../domain/budget';
 import { BudgetError } from '../../../domain/budget-error';
-import { BudgetFakes, fakeBudgetsRoutes, sampleSummary } from '../../budget-repository.fake';
+import { BudgetFakes, budgetRow, budgetTotal, fakeBudgetsRoutes, sampleSummary } from '../../budget-repository.fake';
 
 /** El mes en curso depende del reloj real. */
 const TODAY = todayInBudgetZone();
@@ -90,9 +90,12 @@ describe('BudgetListPageComponent', () => {
     expect(text(query(element, '[data-testid="block-COP"] [data-testid="block-available"]'))).toContain('821,900');
 
     const notes = (key: string) => text(row(element, key).querySelector('[data-testid="row-note"]'));
-    expect(notes('1-COP')).toBe('4 % used');
-    expect(notes('3-COP')).toMatch(/^Over by .*14,900$/);
-    expect(notes('4-COP')).toBe('Limit reached');
+    expect(notes('1-COP')).toBe('3.5 % used');
+    // El porcentaje consumido puede pasar de 100 y lo excedido va en su columna.
+    expect(notes('3-COP')).toBe('124.8 % used');
+    expect(text(row(element, '3-COP').querySelector('[data-testid="row-overrun"]'))).toContain('14,900');
+    expect(text(row(element, '1-COP').querySelector('[data-testid="row-overrun"]'))).toContain('—');
+    expect(notes('4-COP')).toBe('100 % used');
     expect(notes('5-COP')).toMatch(/^No limit: you spent .*38,200$/);
     expect(notes('6-COP')).toBe('Paused this month');
 
@@ -102,7 +105,7 @@ describe('BudgetListPageComponent', () => {
     expect(source('5-COP')).toBe('No limit');
     expect(source('6-COP')).toBe('Paused this month only');
 
-    expect(text(query(element, '[data-testid="budget-footnote"]'))).toContain('Income has no limit.');
+    expect(text(query(element, '[data-testid="budget-footnote"]'))).toContain('Income and transfers between your accounts have no budget.');
   });
 
   it('switches the visible currency through ?currency= with the filter', async () => {
@@ -255,8 +258,9 @@ describe('BudgetListPageComponent', () => {
         accountId: 9,
         accountName: 'Visa',
         purchaseDate: '2026-11-03',
+        dueDate: '2026-12-05',
         amount: 10000,
-        budgetAdjustment: 0,
+        isScheduled: false,
       };
     }
 
@@ -281,12 +285,22 @@ describe('BudgetListPageComponent', () => {
       expect(row(element, '1-COP').querySelector('[data-testid="row-installments"]')).toBeNull();
     });
 
-    it('says when installments raised the limit of the month', async () => {
-      withRow({ installmentsRaise: 50000 });
+    it('never says that installments raised the limit', async () => {
+      withRow({ installmentsSpent: 50000, spentAmount: 80000 });
       const { element } = await open();
 
-      expect(text(row(element, '1-COP').querySelector('[data-testid="row-source"]'))).toContain('raised by installments');
-      expect(text(row(element, '3-COP').querySelector('[data-testid="row-source"]'))).not.toContain('raised by installments');
+      expect(text(row(element, '1-COP').querySelector('[data-testid="row-source"]'))).toBe('This month only');
+      expect(text(element)).not.toMatch(/raised|reserv/i);
+    });
+
+    it('shows the installments included in the consumption of a category', async () => {
+      withRow({ installmentsSpent: 50000, scheduledAmount: 50000, spentAmount: 80000 });
+      const { element } = await open();
+      const line = row(element, '1-COP');
+
+      expect(text(line.querySelector('[data-testid="row-installments-spent"]'))).toBe('incl. installments COP 50,000');
+      expect(text(line.querySelector('[data-testid="row-scheduled"]'))).toBe('COP 50,000 scheduled');
+      expect(row(element, '3-COP').querySelector('[data-testid="row-installments-spent"]')).toBeNull();
     });
 
     it('shows how much of the spending went to installment purchases', async () => {
@@ -294,7 +308,7 @@ describe('BudgetListPageComponent', () => {
       const { element } = await open();
       const note = text(query(element, '[data-testid="block-COP"] [data-testid="block-installments"]'));
 
-      expect(note).toContain('Of that, on installment purchases');
+      expect(note).toContain('Installments included in spending');
       expect(note).toContain('120,000');
     });
 
@@ -314,7 +328,8 @@ describe('BudgetListPageComponent', () => {
 
       expect(TestBed.inject(Router).url).toBe(`/budgets?month=${formatMonthKey(NEXT)}`);
       expect(fakes.budgets.requested.at(-1)).toEqual(NEXT);
-      expect(text(query(element, '[data-testid="time-note"]'))).toBe('Future month: view only');
+      expect(text(query(element, '[data-testid="time-note"]'))).toBe('Future month: scheduled and projected spending');
+      expect(text(query(element, '[data-testid="future-badge"]'))).toBe('Future month');
       expect(query(element, '[data-testid="new-budget"]')).toBeNull();
     });
 
@@ -337,7 +352,7 @@ describe('BudgetListPageComponent', () => {
       const { element } = await open(`/budgets?month=${formatMonthKey(NEXT)}`);
       const empty = text(query(element, '[data-testid="budget-empty"]'));
 
-      expect(empty).toContain('No limits or installments in');
+      expect(empty).toContain('No budget or installments in');
       expect(empty).toContain('Future months are view only.');
       expect(query(element, '[data-testid="new-first-budget"]')).toBeNull();
     });
@@ -360,8 +375,163 @@ describe('BudgetListPageComponent', () => {
       TestBed.inject(LanguageService).setLanguage('es-CO');
       const { element } = await open(`/budgets?month=${formatMonthKey(NEXT)}`);
 
-      expect(text(query(element, '[data-testid="time-note"]'))).toBe('Mes futuro: solo consulta');
+      expect(text(query(element, '[data-testid="time-note"]'))).toBe('Mes futuro: consumo programado y proyectado');
+      expect(text(query(element, '[data-testid="future-badge"]'))).toBe('Mes futuro');
       expect(text(query(element, '[data-testid="budget-empty"]'))).toContain('Los meses futuros son de solo consulta.');
+    });
+  });
+
+  describe('limit, consumption and remaining (phase 05)', () => {
+    function only(rows: BudgetRow[], totals: BudgetTotal[], month = CURRENT): void {
+      fakes.budgets.summaries[formatMonthKey(month)] = { ...month, isClosed: false, isFuture: false, rows, totals };
+    }
+
+    function cell(element: HTMLElement, key: string, testId: string): string {
+      return text(row(element, key).querySelector(`[data-testid="${testId}"]`));
+    }
+
+    it('Case 1: an installment consumes the budget and the limit stays the one set by the user', async () => {
+      only(
+        [budgetRow({ categoryId: 4, categoryName: 'Hogar', budgetAmount: 400000, spentAmount: 200000, installmentsSpent: 200000, recurringAmount: 400000 })],
+        [budgetTotal({ currency: 'COP', budget: 400000, spent: 200000, installmentsSpent: 200000 })],
+      );
+      const { element } = await open();
+      const line = row(element, '4-COP');
+
+      expect(text(line)).toContain('COP 400,000');
+      expect(cell(element, '4-COP', 'row-spent')).toContain('COP 200,000');
+      expect(cell(element, '4-COP', 'row-installments-spent')).toBe('incl. installments COP 200,000');
+      expect(cell(element, '4-COP', 'row-available')).toContain('COP 200,000');
+      expect(cell(element, '4-COP', 'row-note')).toBe('50 % used');
+      expect(cell(element, '4-COP', 'row-overrun')).toContain('—');
+      expect(text(query(element, '[data-testid="block-budget"]'))).toBe('COP 400,000');
+      expect(text(query(element, '[data-testid="block-available"]'))).toBe('COP 200,000');
+    });
+
+    it('Case 2: shows a negative remaining budget, the overrun and more than 100 %', async () => {
+      only(
+        [budgetRow({ categoryId: 4, categoryName: 'Hogar', budgetAmount: 400000, spentAmount: 450000, percentUsed: 112.5 })],
+        [budgetTotal({ currency: 'COP', budget: 400000, spent: 450000, overrun: 50000 })],
+      );
+      const { element } = await open();
+
+      expect(cell(element, '4-COP', 'row-available')).toContain('-COP 50,000');
+      expect(cell(element, '4-COP', 'row-overrun')).toContain('COP 50,000');
+      expect(cell(element, '4-COP', 'row-note')).toBe('112.5 % used');
+      expect(text(query(element, '[data-testid="block-available"]'))).toBe('-COP 50,000');
+      expect(text(query(element, '[data-testid="block-overrun"]'))).toBe('Budget exceeded by: COP 50,000');
+      // La barra se llena, pero el texto dice el porcentaje real.
+      const bar = row(element, '4-COP').querySelector<HTMLElement>('.h-1\\.5 > div');
+      expect(bar?.style.width).toBe('100%');
+    });
+
+    it('shows the uncategorized spending apart, without consuming any budget', async () => {
+      only(
+        [budgetRow({ categoryId: 4, categoryName: 'Hogar', budgetAmount: 400000, spentAmount: 100000 })],
+        [budgetTotal({ currency: 'COP', budget: 400000, spent: 100000, uncategorizedSpent: 70000 })],
+      );
+      const { element } = await open();
+
+      expect(text(query(element, '[data-testid="block-uncategorized"]'))).toBe('Uncategorized spending (uses no budget): COP 70,000');
+      expect(text(query(element, '[data-testid="block-available"]'))).toBe('COP 300,000');
+    });
+
+    it('shows the projected spending when interest is estimated', async () => {
+      only(
+        [budgetRow({ categoryId: 4, categoryName: 'Hogar', budgetAmount: 400000, spentAmount: 200000, estimatedInterest: 9000 })],
+        [budgetTotal({ currency: 'COP', budget: 400000, spent: 200000, projectedSpent: 209000, projectedAvailable: 191000 })],
+      );
+      const { element } = await open();
+
+      expect(cell(element, '4-COP', 'row-projected')).toBe('COP 209,000 projected');
+      expect(text(query(element, '[data-testid="block-projected"]'))).toContain('projected spending is COP 209,000');
+    });
+
+    it('navigates to a future month and marks it as future', async () => {
+      only([budgetRow({ categoryId: 4, categoryName: 'Hogar', budgetAmount: 500000, spentAmount: 250000, scheduledAmount: 250000 })], [], NEXT);
+      fakes.budgets.summaries[formatMonthKey(NEXT)].isFuture = true;
+      const { harness, element } = await open();
+
+      query(element, '[data-testid="month-next"]')!.click();
+      await settle(harness);
+
+      expect(fakes.budgets.requested.at(-1)).toEqual(NEXT);
+      expect(text(query(element, '[data-testid="future-badge"]'))).toBe('Future month');
+      expect(cell(element, '4-COP', 'row-scheduled')).toBe('COP 250,000 scheduled');
+    });
+
+    it('Case 7: projects 250,000 a month against a 500,000 recurring limit for six months', async () => {
+      for (let index = 0; index < 6; index++) {
+        const month = shiftMonth(CURRENT, index);
+        fakes.budgets.summaries[formatMonthKey(month)] = {
+          ...month,
+          isClosed: false,
+          isFuture: index > 0,
+          rows: [
+            budgetRow({
+              categoryId: 4,
+              categoryName: 'Hogar',
+              budgetAmount: 500000,
+              recurringAmount: 500000,
+              spentAmount: 250000,
+              installmentsSpent: 250000,
+              scheduledAmount: index > 0 ? 250000 : 0,
+            }),
+          ],
+          totals: [budgetTotal({ currency: 'COP', budget: 500000, spent: 250000 })],
+        };
+      }
+      const { harness, element } = await open();
+      const toggle = query(element, '[data-testid="projection-toggle"]')!;
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      expect(text(toggle)).toBe('Show projection');
+
+      toggle.click();
+      await settle(harness);
+
+      expect(fakes.budgets.projectionRequests).toEqual([{ from: CURRENT, months: 6 }]);
+      expect(query(element, '[data-testid="projection-toggle"]')?.getAttribute('aria-expanded')).toBe('true');
+      const months = [...element.querySelectorAll<HTMLElement>('[data-testid^="projection-month-"]')];
+      expect(months).toHaveLength(6);
+      for (const month of months) {
+        const item = month.querySelector<HTMLElement>('[data-testid="projection-row-4-COP"]')!;
+        expect(text(item.querySelector('[data-testid="projection-limit"]'))).toBe('COP 500,000');
+        expect(text(item.querySelector('[data-testid="projection-spent"]'))).toBe('COP 250,000');
+        expect(text(item.querySelector('[data-testid="projection-available"]'))).toBe('COP 250,000');
+      }
+      // Proyectar nunca escribe presupuestos.
+      expect(fakes.budgets.calls).toEqual([]);
+
+      query(element, '[data-testid="projection-toggle"]')!.click();
+      await settle(harness);
+      expect(element.querySelectorAll('[data-testid^="projection-month-"]')).toHaveLength(0);
+    });
+
+    it('shows the error of the projection and retries', async () => {
+      fakes.budgets.projectionFailWith = new BudgetError('Projection is down.');
+      const { harness, element } = await open();
+
+      query(element, '[data-testid="projection-toggle"]')!.click();
+      await settle(harness);
+
+      expect(text(query(element, '[data-testid="projection-error"]'))).toBe('Projection is down.');
+    });
+
+    it('explains the budget with tooltips in Spanish', async () => {
+      TestBed.inject(LanguageService).setLanguage('es-CO');
+      const { element } = await open();
+      const tooltip = (testId: string) =>
+        text(query(element, `[data-testid="${testId}"] [role="tooltip"]`) ?? query(element, `[data-testid="${testId}"]`));
+
+      expect(text(query(element, '[data-testid="block-budget"]')?.parentElement ?? null)).toContain('Presupuesto establecido');
+      expect(tooltip('tooltip-budget')).toContain('Tus compras');
+      expect(tooltip('tooltip-budget')).toContain('nunca lo cambian');
+      expect(tooltip('tooltip-installments')).toContain('fecha límite de pago');
+      expect(tooltip('tooltip-installments')).toContain('Ninguna cuota sube el límite');
+      expect(tooltip('tooltip-remaining')).toContain('presupuesto establecido − consumo');
+      expect(tooltip('tooltip-remaining-vs-available')).toContain('disponible para gastar');
+      expect(tooltip('tooltip-remaining-vs-available')).toContain('saldo operativo menos tus compromisos');
+      expect(query(element, '[data-testid="tooltip-budget"] button')?.getAttribute('aria-label')).toBe('Qué significa Presupuesto');
     });
   });
 });
