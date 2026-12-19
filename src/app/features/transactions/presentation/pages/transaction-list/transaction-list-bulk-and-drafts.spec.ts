@@ -12,7 +12,7 @@ function thisMonth(day = 2): string {
   return `${today.slice(0, 8)}${String(Math.min(day, Number(today.slice(8)))).padStart(2, '0')}T17:00:00Z`;
 }
 
-describe('Listado de movimientos · fase 04', () => {
+describe('Listado de movimientos · categorización masiva y borradores', () => {
   let fakes: TransactionFakes;
 
   beforeEach(async () => {
