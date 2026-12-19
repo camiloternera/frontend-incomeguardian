@@ -9,7 +9,7 @@ import { SelectComponent, SelectOption } from '@shared/ui/select/select.componen
 import { DatePickerComponent } from '@shared/ui/date-picker/date-picker.component';
 import { InfoTooltipComponent } from '@shared/ui/info-tooltip/info-tooltip.component';
 import { formatMoney } from '@shared/money/money-format';
-import { LucideArrowDownLeft, LucideArrowLeftRight, LucideArrowUpRight, LucideEye, LucideEyeOff, LucidePlus } from '@lucide/angular';
+import { LucideArrowDownLeft, LucideArrowLeftRight, LucideArrowUpRight, LucideEye, LucideEyeOff, LucidePlus, LucideZap } from '@lucide/angular';
 import { LanguageService } from '@core/i18n/language.service';
 import {
   ClosedMonthBadgeComponent,
@@ -105,6 +105,7 @@ type SaveState = 'idle' | 'saving' | 'saved' | 'error';
     LucideEye,
     LucideEyeOff,
     LucidePlus,
+    LucideZap,
   ],
   templateUrl: './home-page.component.html',
   styleUrls: ['./home-page.component.css'],

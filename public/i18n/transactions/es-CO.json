@@ -42,7 +42,9 @@
       "transferConverted": "Transferencia registrada: llegaron {{amount}}",
       "dismiss": "Cerrar",
       "updated": "Movimiento actualizado",
-      "removed": "Movimiento eliminado"
+      "removed": "Movimiento eliminado",
+      "categorized": "Categoría actualizada en {{count}} movimientos",
+      "draftSaved": "Borrador guardado: no afecta tus saldos hasta confirmarlo"
     },
     "installments": "{{count}} cuotas",
     "edit": "Editar",
@@ -54,7 +56,12 @@
     "feeOf": "Comisión del avance",
     "managedByParent": "Esta comisión es parte de un avance: se cambia o se elimina desde él.",
     "openAdvance": "Abrir avance",
-    "uncategorized": "Sin categorizar"
+    "uncategorized": "Sin categorizar",
+    "quickEntry": "Registro rápido",
+    "select": {
+      "row": "Seleccionar {{name}}",
+      "page": "Seleccionar los movimientos de esta página"
+    }
   },
   "form": {
     "title": {
@@ -256,7 +263,13 @@
     "TRANSACTION_MANAGED_BY_PARENT": "Esta comisión pertenece a un avance: cámbiala o elimínala desde el avance.",
     "CATEGORY_NAME_REQUIRED": "Escribe el nombre de la categoría.",
     "CATEGORY_NAME_MAX_LENGTH": "El nombre puede tener hasta {{categoryNameMax}} caracteres.",
-    "CATEGORY_NAME_ALREADY_EXISTS": "Ya tienes una categoría con ese nombre. Búscala en la lista."
+    "CATEGORY_NAME_ALREADY_EXISTS": "Ya tienes una categoría con ese nombre. Búscala en la lista.",
+    "TRANSACTION_IDEMPOTENCY_CONFLICT": "Este envío ya registró un movimiento con otros datos. Revisa la lista; si quieres registrar uno nuevo, vuelve a guardarlo.",
+    "TRANSACTION_IDEMPOTENCY_KEY_INVALID": "No pudimos identificar este registro. Recarga la página e inténtalo de nuevo.",
+    "TRANSACTIONS_BULK_EMPTY": "Elige al menos un movimiento.",
+    "TRANSACTIONS_BULK_TOO_MANY": "Puedes categorizar hasta {{bulkMax}} movimientos a la vez.",
+    "TRANSACTION_DRAFT_NOT_FOUND": "No encontramos ese borrador.",
+    "TRANSACTION_DRAFT_ALREADY_CONFIRMED": "Ese borrador ya se confirmó: su movimiento está en la lista."
   },
   "systemCategories": {
     "CARD_PAYMENT": "Pago de tarjeta",
@@ -326,5 +339,63 @@
       "body": "Prueba con otra descripción, categoría, cuenta o rango de fechas."
     },
     "uncategorized": "Sin categorizar"
+  },
+  "quick": {
+    "title": "Registro rápido",
+    "subtitle": "Monto y cuenta. Lo demás es opcional y la fecha es hoy.",
+    "installments": "Cuotas",
+    "installmentsOption": "{{count}} cuota(s)",
+    "installmentsHint": "Sin interés. Para agregar tasa, usa «Más opciones».",
+    "descriptionPlaceholder": "Ej.: D1, almuerzo, taxi",
+    "uncategorized": "Sin categoría",
+    "accountRequired": "Elige la cuenta.",
+    "accountsError": "No pudimos cargar tus cuentas.",
+    "lastAccountUnavailable": "La última cuenta que usaste ya no está disponible. Elige otra.",
+    "suggestion": "Sueles usar «{{name}}» con esta descripción",
+    "useSuggestion": "Usar",
+    "dismissSuggestion": "Descartar",
+    "dismissSuggestionLabel": "Descartar la sugerencia «{{name}}»",
+    "today": "Fecha: hoy",
+    "more": "Más opciones",
+    "submit": {
+      "expense": "Registrar gasto",
+      "income": "Registrar ingreso"
+    },
+    "saved": {
+      "expense": "Gasto de {{amount}} registrado en {{account}}",
+      "income": "Ingreso de {{amount}} registrado en {{account}}"
+    },
+    "savedDraft": "Borrador guardado. No afecta tus saldos hasta confirmarlo.",
+    "another": "Registrar otro",
+    "done": "Listo"
+  },
+  "drafts": {
+    "title": "Borradores",
+    "subtitle": "No afectan tus saldos ni tus gastos hasta confirmarlos.",
+    "save": "Guardar borrador",
+    "update": "Actualizar borrador",
+    "saving": "Guardando…",
+    "complete": "Completar",
+    "completeLabel": "Completar el borrador {{name}}",
+    "remove": "Eliminar",
+    "removeLabel": "Eliminar el borrador {{name}}",
+    "removing": "Eliminando…",
+    "untitled": "{{type}} sin descripción",
+    "noAmount": "Sin monto",
+    "loadError": "No pudimos cargar tus borradores."
+  },
+  "bulk": {
+    "label": "Movimientos seleccionados",
+    "selected": "{{count}} seleccionado(s)",
+    "total": "Total",
+    "categoryLabel": "Categoría para todos",
+    "categoryPlaceholder": "Elige una categoría",
+    "apply": "Asignar categoría",
+    "remove": "Quitar categoría",
+    "clear": "Limpiar selección",
+    "applying": "Aplicando…",
+    "mixedTypes": "Seleccionaste ingresos y gastos: solo puedes quitarles la categoría. Para asignar una, elige movimientos del mismo tipo.",
+    "tooMany": "Puedes categorizar hasta {{max}} movimientos a la vez.",
+    "unchangedNote": "Solo cambia la categoría: montos, fechas, cuentas, cuotas y saldos quedan igual."
   }
 }

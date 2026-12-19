@@ -1,0 +1,277 @@
+<section
+  *transloco="let t"
+  data-testid="quick-entry"
+  class="flex flex-col gap-5 lg:rounded-lg lg:border lg:border-ig-border lg:bg-ig-surface lg:p-6"
+  aria-labelledby="quick-entry-title"
+  (keydown.escape)="closeOnEscape()"
+>
+  <div class="flex items-start justify-between gap-4">
+    <div class="flex min-w-0 flex-col gap-2">
+      <h2
+        #heading
+        id="quick-entry-title"
+        tabindex="-1"
+        class="m-0 text-[20px] font-bold tracking-[-0.02em] outline-none"
+      >
+        {{ t('transactions.quick.title') }}
+      </h2>
+      <p class="m-0 text-[13px] leading-normal text-ig-muted">{{ t('transactions.quick.subtitle') }}</p>
+    </div>
+    <button
+      data-testid="quick-close"
+      class="-mr-2 -mt-2 inline-grid size-11 shrink-0 place-items-center rounded-lg border-0 bg-transparent text-ig-muted hover:bg-ig-surface-raised hover:text-ig-text focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+      type="button"
+      [attr.aria-label]="t('transactions.form.close')"
+      (click)="close()"
+    >
+      <svg lucideX [size]="18" aria-hidden="true"></svg>
+    </button>
+  </div>
+
+  @if (saved(); as done) {
+    @let message = savedMessage(done);
+    <div
+      data-testid="quick-saved"
+      class="flex flex-col gap-4 rounded-lg border border-ig-accent/60 bg-ig-surface p-4"
+      role="status"
+    >
+      <p class="m-0 flex items-center gap-2.5 text-[15px] font-bold">
+        <span class="size-2 shrink-0 rounded-full bg-ig-accent" aria-hidden="true"></span>
+        {{ t(message.key, message.params) }}
+      </p>
+      <div class="flex flex-wrap gap-2">
+        <button
+          data-testid="quick-another"
+          class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-accent bg-ig-accent px-5 text-[14px] font-bold text-ig-on-accent focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+          type="button"
+          (click)="registerAnother()"
+        >
+          {{ t('transactions.quick.another') }}
+        </button>
+        <button
+          data-testid="quick-done"
+          class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-border bg-transparent px-4 text-[14px] text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+          type="button"
+          (click)="close()"
+        >
+          {{ t('transactions.quick.done') }}
+        </button>
+      </div>
+    </div>
+  } @else {
+    <form class="flex flex-col gap-5" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <div
+        class="grid grid-cols-2 gap-1 rounded-lg border border-ig-border p-1"
+        role="radiogroup"
+        [attr.aria-label]="t('transactions.form.typeLabel')"
+      >
+        @for (option of types; track option) {
+          <button
+            [attr.data-testid]="'quick-type-' + option"
+            class="grid min-h-11 place-items-center rounded-md border-0 px-2 text-[14px] focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+            [class]="type() === option ? 'bg-ig-surface-raised font-bold text-ig-text' : 'bg-transparent text-ig-muted hover:text-ig-text'"
+            type="button"
+            role="radio"
+            [attr.aria-checked]="type() === option"
+            [disabled]="busy()"
+            (click)="setType(option)"
+          >
+            {{ t('transactions.types.' + option) }}
+          </button>
+        }
+      </div>
+
+      <!-- Monto -->
+      <div class="flex flex-col gap-2">
+        <label class="text-[13px] font-bold" for="quick-amount">{{ t('transactions.form.amountLabel') }}</label>
+        <div
+          class="flex min-h-16 items-center rounded-lg border bg-ig-surface focus-within:border-ig-accent focus-within:outline-2 focus-within:outline-ig-accent focus-within:outline-offset-2"
+          [class]="amountError() ? 'border-ig-text' : 'border-ig-border'"
+        >
+          <span
+            class="shrink-0 whitespace-nowrap pl-4 text-[20px] font-bold tabular-nums"
+            [class]="type() === 'income' ? 'text-ig-accent-text' : 'text-ig-muted'"
+            aria-hidden="true"
+            >@if (type() === 'income') {+ } @else {− }{{ symbol() }}</span
+          >
+          <input
+            #amountInput
+            class="min-h-14 w-full min-w-0 flex-1 border-0 bg-transparent px-2 text-[28px] font-bold tabular-nums tracking-[-0.02em] text-ig-text outline-none placeholder:text-ig-muted"
+            id="quick-amount"
+            data-testid="quick-amount"
+            formControlName="amount"
+            appMoneyInput
+            type="text"
+            inputmode="decimal"
+            autocomplete="off"
+            [placeholder]="t('transactions.form.amountPlaceholder')"
+            [attr.aria-invalid]="amountError() !== null"
+            [attr.aria-describedby]="amountError() ? 'quick-amount-error' : null"
+          />
+          <span class="shrink-0 pr-4 text-[13px] text-ig-muted" aria-hidden="true">{{ currency() }}</span>
+        </div>
+        @if (amountError(); as message) {
+          <p id="quick-amount-error" data-testid="quick-amount-error" class="m-0 text-[13px] text-ig-text" role="alert">
+            {{ t(message.key, message.params) }}
+          </p>
+        }
+      </div>
+
+      <!-- Cuenta -->
+      <div class="flex flex-col gap-2">
+        <label class="text-[13px] font-bold" for="quick-account">{{
+          t('transactions.form.accountLabel.' + type())
+        }}</label>
+        @if (accountsStatus() === 'error') {
+          <div class="flex items-center justify-between gap-3 rounded-lg border border-ig-border px-4 py-2" role="alert">
+            <p class="m-0 text-[13px]">{{ t('transactions.quick.accountsError') }}</p>
+            <button
+              class="min-h-11 rounded-lg border border-ig-border bg-transparent px-3 text-[13px] font-bold text-ig-text"
+              type="button"
+              (click)="retryAccounts()"
+            >
+              {{ t('transactions.list.retry') }}
+            </button>
+          </div>
+        } @else {
+          <app-select
+            data-testid="quick-account"
+            inputId="quick-account"
+            formControlName="accountId"
+            [options]="accountOptions()"
+            [placeholder]="t('transactions.form.accountPlaceholder')"
+            [invalid]="accountMissing()"
+            [describedBy]="accountMissing() || lastAccountUnavailable() ? 'quick-account-note' : null"
+          />
+          @if (accountMissing()) {
+            <p id="quick-account-note" data-testid="quick-account-error" class="m-0 text-[13px] text-ig-text" role="alert">
+              {{ t('transactions.quick.accountRequired') }}
+            </p>
+          } @else if (lastAccountUnavailable() && form.controls.accountId.value === null) {
+            <p id="quick-account-note" data-testid="quick-account-unavailable" class="m-0 text-[13px] text-ig-muted">
+              {{ t('transactions.quick.lastAccountUnavailable') }}
+            </p>
+          }
+        }
+      </div>
+
+      @if (isCardExpense()) {
+        <div class="flex flex-col gap-2">
+          <label class="text-[13px] font-bold" for="quick-installments">{{ t('transactions.quick.installments') }}</label>
+          <select
+            id="quick-installments"
+            data-testid="quick-installments"
+            class="min-h-11 rounded-lg border border-ig-border bg-ig-surface px-3 text-[14px] text-ig-text focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+            formControlName="installments"
+          >
+            @for (count of installmentChoices; track count) {
+              <option [ngValue]="count">{{ t('transactions.quick.installmentsOption', { count }) }}</option>
+            }
+          </select>
+          <p class="m-0 text-[12px] text-ig-muted">{{ t('transactions.quick.installmentsHint') }}</p>
+        </div>
+      }
+
+      <!-- Descripción -->
+      <div class="flex flex-col gap-2">
+        <label class="text-[13px] font-bold" for="quick-description">
+          {{ t('transactions.form.descriptionLabel') }}
+          <span class="font-normal text-ig-muted">{{ t('transactions.form.optional') }}</span>
+        </label>
+        <input
+          id="quick-description"
+          data-testid="quick-description"
+          class="min-h-11 rounded-lg border border-ig-border bg-ig-surface px-3 text-[14px] text-ig-text placeholder:text-ig-muted focus-visible:border-ig-accent focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+          formControlName="description"
+          type="text"
+          autocomplete="off"
+          [maxlength]="descriptionMax"
+          [placeholder]="t('transactions.quick.descriptionPlaceholder')"
+        />
+        <div aria-live="polite">
+          @if (visibleSuggestion(); as suggestion) {
+            <div
+              data-testid="quick-suggestion"
+              class="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-ig-border px-3 py-2"
+            >
+              <svg lucideSparkles [size]="14" class="shrink-0 text-ig-accent-text" aria-hidden="true"></svg>
+              <span class="text-[13px]">{{ t('transactions.quick.suggestion', { name: suggestion.categoryName }) }}</span>
+              <span class="ml-auto flex gap-1">
+                <button
+                  data-testid="quick-suggestion-use"
+                  class="min-h-9 rounded-md border border-ig-border bg-transparent px-3 text-[13px] font-bold text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                  type="button"
+                  (click)="useSuggestion()"
+                >
+                  {{ t('transactions.quick.useSuggestion') }}
+                </button>
+                <button
+                  data-testid="quick-suggestion-dismiss"
+                  class="min-h-9 rounded-md border-0 bg-transparent px-3 text-[13px] text-ig-muted hover:text-ig-text focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                  type="button"
+                  [attr.aria-label]="t('transactions.quick.dismissSuggestionLabel', { name: suggestion.categoryName })"
+                  (click)="dismissSuggestion()"
+                >
+                  {{ t('transactions.quick.dismissSuggestion') }}
+                </button>
+              </span>
+            </div>
+          }
+        </div>
+      </div>
+
+      <!-- Categoría -->
+      <div class="flex flex-col gap-2">
+        <label class="text-[13px] font-bold" for="quick-category">
+          {{ t('transactions.form.categoryLabel') }}
+          <span class="font-normal text-ig-muted">{{ t('transactions.form.optional') }}</span>
+        </label>
+        <app-select
+          data-testid="quick-category"
+          inputId="quick-category"
+          formControlName="categoryId"
+          [options]="categoryChoices()"
+          [placeholder]="t('transactions.quick.uncategorized')"
+        />
+      </div>
+
+      <p class="m-0 text-[13px] text-ig-muted" data-testid="quick-date">{{ t('transactions.quick.today') }}</p>
+
+      @if (formError()) {
+        <p data-testid="quick-error" class="m-0 rounded-lg border border-ig-border px-4 py-3 text-[14px]" role="alert">
+          {{ formError() }}
+        </p>
+      }
+
+      <div class="flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
+        <button
+          data-testid="quick-more"
+          class="inline-flex min-h-11 items-center justify-center rounded-lg border-0 bg-transparent px-3 text-[14px] font-bold text-ig-accent-text underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 sm:mr-auto"
+          type="button"
+          [disabled]="busy()"
+          (click)="moreOptions()"
+        >
+          {{ t('transactions.quick.more') }}
+        </button>
+        <button
+          data-testid="quick-save-draft"
+          class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-border bg-transparent px-4 text-[14px] text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+          type="button"
+          [disabled]="busy()"
+          (click)="saveAsDraft()"
+        >
+          {{ isSavingDraft() ? t('transactions.drafts.saving') : t('transactions.drafts.save') }}
+        </button>
+        <button
+          data-testid="quick-submit"
+          class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-accent bg-ig-accent px-5 text-[14px] font-bold text-ig-on-accent focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+          type="submit"
+          [disabled]="busy()"
+          [attr.aria-busy]="isSubmitting()"
+        >
+          {{ isSubmitting() ? t('transactions.form.saving') : t('transactions.quick.submit.' + type()) }}
+        </button>
+      </div>
+    </form>
+  }
+</section>

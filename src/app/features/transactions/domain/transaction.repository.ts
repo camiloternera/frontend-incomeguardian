@@ -1,6 +1,11 @@
 import { Observable } from 'rxjs';
 import {
+  BulkCategorizeResult,
+  CategorySuggestion,
   ExchangeRate,
+  LastAccounts,
+  StoredDraft,
+  StoredDraftInput,
   InstallmentPreview,
   InstallmentPreviewRequest,
   Transaction,
@@ -25,8 +30,12 @@ export abstract class TransactionRepository {
   /** Lo que entró y salió en el rango, por moneda, y cuántos movimientos hubo. */
   abstract summary(range: TransactionRange): Observable<TransactionSummary>;
 
-  /** Registra un movimiento; en transferencias entre monedas el backend calcula el monto destino. */
-  abstract create(draft: TransactionDraft): Observable<Transaction>;
+  /**
+   * Registra un movimiento; en transferencias entre monedas el backend calcula el monto destino.
+   * `idempotencyKey` identifica ese movimiento: reenviarlo con la misma clave (por ejemplo, tras un
+   * corte de conexión) devuelve el original en lugar de crear otro.
+   */
+  abstract create(draft: TransactionDraft, idempotencyKey?: string): Observable<Transaction>;
 
   /** Un movimiento con su plan de cuotas. */
   abstract get(id: number): Observable<Transaction>;
@@ -43,6 +52,18 @@ export abstract class TransactionRepository {
    */
   abstract categorize(id: number, categoryId: number | null): Observable<Transaction>;
 
+  /**
+   * Asigna la misma categoría (o ninguna, con `null`) a varios movimientos en una sola operación
+   * atómica: si alguno no la admite, no cambia ninguno. No toca montos, cuentas ni cuotas.
+   */
+  abstract categorizeMany(ids: readonly number[], categoryId: number | null): Observable<BulkCategorizeResult>;
+
+  /** Categoría que más usó el usuario con esa descripción y tipo; null si no hay. */
+  abstract suggestCategory(type: 'income' | 'expense', description: string): Observable<CategorySuggestion | null>;
+
+  /** Última cuenta usada en cada tipo de movimiento, si sigue disponible. */
+  abstract lastAccounts(): Observable<LastAccounts>;
+
   /** Calcula el plan de cuotas de una compra con tarjeta sin guardarla. */
   abstract previewInstallments(request: InstallmentPreviewRequest): Observable<InstallmentPreview>;
 }
@@ -53,6 +74,19 @@ export abstract class TransactionRepository {
  */
 export abstract class TransactionAccountOptionsRepository {
   abstract list(): Observable<TransactionAccountOption[]>;
+}
+
+/**
+ * Puerto: los borradores del usuario. No afectan saldos ni reportes; confirmar uno lo registra
+ * con las reglas normales, y reintentarlo devuelve el mismo movimiento.
+ */
+export abstract class StoredDraftRepository {
+  abstract list(): Observable<StoredDraft[]>;
+  abstract create(input: StoredDraftInput): Observable<StoredDraft>;
+  abstract update(id: number, input: StoredDraftInput): Observable<StoredDraft>;
+  abstract remove(id: number): Observable<void>;
+  /** Registra el borrador con los datos finales del formulario. */
+  abstract confirm(id: number, draft: TransactionDraft): Observable<Transaction>;
 }
 
 /** Puerto: las categorías del usuario, filtradas por tipo de movimiento si se indica. */

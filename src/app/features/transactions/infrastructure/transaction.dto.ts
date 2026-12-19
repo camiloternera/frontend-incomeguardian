@@ -140,3 +140,47 @@ export interface ExchangeRateDto {
   validTo: string;
   source: string;
 }
+
+/** Respuesta de `POST /api/v1/transactions/categorize`. */
+export interface BulkCategorizeDto {
+  count: number;
+  changed: number;
+  categoryId: number | null;
+  items: TransactionDto[];
+}
+
+/** Respuesta de `GET /api/v1/transactions/category-suggestion` (`data` nulo si no hay sugerencia). */
+export interface CategorySuggestionDto {
+  categoryId: number;
+  categoryName: string;
+  uses: number;
+}
+
+/** Respuesta de `GET /api/v1/transactions/last-accounts`. */
+export interface LastAccountsDto {
+  incomeAccountId: number | null;
+  expenseAccountId: number | null;
+  transferFromAccountId: number | null;
+  transferToAccountId: number | null;
+}
+
+/** Borrador de `/api/v1/transactions/drafts` (cuerpo y respuesta). */
+export interface StoredDraftRequestDto {
+  type: string;
+  amount: number | null;
+  date: string | null;
+  fromAccountId: number | null;
+  toAccountId: number | null;
+  categoryId: number | null;
+  description: string | null;
+  installments: number | null;
+  annualInterestRate: number | null;
+  advanceFee: number | null;
+}
+
+export interface StoredDraftDto extends StoredDraftRequestDto {
+  id: number;
+  createdAt: string;
+  updatedAt: string | null;
+  confirmedTransactionId: number | null;
+}
