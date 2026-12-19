@@ -1,10 +1,15 @@
-/** Ingreso y gasto de un mes del historial. */
+/** Un mes del historial: ingresos y gasto mensual, y las entradas y salidas efectivas de caja. */
 export interface MonthFlow {
   year: number;
   /** Mes de 1 a 12. */
   month: number;
   income: number;
+  /** Gasto mensual del mes (cuotas por fecha límite de pago). */
   spent: number;
+  /** Entradas efectivas a las cuentas operativas: ingresos, retiros del colchón y avances. */
+  inflow: number;
+  /** Salidas efectivas: gastos directos, pagos de tarjeta y traslados al colchón. */
+  outflow: number;
 }
 
 /** Tipo de categoría que suma al gasto del mes. */
@@ -19,29 +24,145 @@ export interface CategorySpent {
   spent: number;
 }
 
-/** Cifras de un mes en una moneda, como las calcula el backend para el Resumen. */
+/** Hasta dónde mira el comprometido. */
+export type HorizonType = 'EndOfMonth' | 'NextIncome' | 'Next30Days' | 'CustomDate';
+
+export const HORIZON_TYPES: readonly HorizonType[] = ['EndOfMonth', 'NextIncome', 'Next30Days', 'CustomDate'];
+
+/** El horizonte pedido al backend; sin él se usa la preferencia guardada del usuario. */
+export interface HorizonRequest {
+  type: HorizonType;
+  /** Último día incluido; solo con `CustomDate`. */
+  endDate?: string;
+}
+
+/** El horizonte que aplicó el backend, con el período exacto. */
+export interface SummaryHorizon {
+  type: HorizonType;
+  /** Lo pedido: difiere de `type` cuando `NextIncome` no tiene día de ingreso y cae a fin de mes. */
+  requestedType: HorizonType;
+  /** Hoy, fecha ISO. */
+  startDate: string;
+  /** Último día incluido, fecha ISO. */
+  endDate: string;
+  isFallback: boolean;
+  expectedIncomeDay: number | null;
+  nextIncomeDate: string | null;
+}
+
+/** Desglose del gasto mensual. El interés estimado no suma al total. */
+export interface ExpenseBreakdown {
+  direct: number;
+  installmentPrincipal: number;
+  interest: number;
+  fees: number;
+  taxes: number;
+  total: number;
+  estimatedInterest: number;
+}
+
+/** Un extracto de tarjeta pendiente dentro del horizonte. */
+export interface PendingObligation {
+  accountId: number;
+  accountName: string;
+  statementYear: number;
+  statementMonth: number;
+  dueDate: string;
+  /** Lo que falta pagar, ya descontados los pagos parciales. */
+  amount: number;
+  /** Parte de `amount` que es interés proyectado (corte aún no hecho). */
+  estimatedInterest: number;
+  isOverdue: boolean;
+}
+
+/** Flujo de caja del mes de las cuentas operativas. */
+export interface CashFlowSummary {
+  income: number;
+  expenses: number;
+  cardPayments: number;
+  toCushion: number;
+  fromCushion: number;
+  cardAdvances: number;
+  inflow: number;
+  outflow: number;
+  net: number;
+}
+
+/**
+ * Cifras de una moneda, tal como las calcula el backend. El frontend no recalcula ninguna: solo las presenta.
+ * Ingresos, gastos y balances son del mes pedido; saldo, colchón, deuda, comprometido y disponible son de hoy.
+ */
 export interface CurrencyMonth {
   /** Código ISO de la moneda de las cuentas, por ejemplo `COP`. */
   currency: string;
-  /** Ingreso recibido en el mes. */
+  /** Ingresos del mes. */
   income: number;
   /** Cuántos movimientos de ingreso componen ese ingreso. */
   incomePayments: number;
-  /** Gasto económico del mes: sin transferencias entre cuentas propias ni pagos de tarjeta, con lo que no tiene categoría. */
+  /** Gasto mensual: gastos directos + cuotas que vencen en el mes + intereses, comisiones e impuestos confirmados. */
   spent: number;
-  /** Lo que aún falta gastar de los topes del Presupuesto del mes. */
+  /** Ingresos − gasto mensual. */
+  balance: number;
+  /** Gasto económico: compras con tarjeta completas en su fecha + gastos directos + costos financieros confirmados. */
+  economicExpenses: number;
+  /** Ingresos − gasto económico. */
+  economicResult: number;
+  /** Saldo de las cuentas operativas activas (sin colchón ni tarjetas). */
+  operatingCash: number;
+  cushionBalance: number;
+  totalDebt: number;
+  /** Obligaciones pendientes dentro del horizonte, vencidas incluidas. */
   committed: number;
+  /** Parte del comprometido que es interés estimado. */
+  committedEstimated: number;
+  voluntaryReserves: number;
+  /** Saldo operativo − comprometido − reservas voluntarias. Puede ser negativo. */
+  availableToSpend: number;
+  breakdown: ExpenseBreakdown;
+  obligations: PendingObligation[];
+  flow: CashFlowSummary;
   /** Hasta 6 meses, incluido el pedido, del más antiguo al más reciente. */
   history: MonthFlow[];
-  /** Gasto por categoría del mes, de mayor a menor. */
+  /** Gasto mensual por categoría, de mayor a menor; suma exactamente `spent`. */
   categories: CategorySpent[];
 }
 
-/** Resumen del mes: una entrada por moneda con movimientos o topes. */
+/** Resumen del mes: una entrada por moneda con movimientos, saldos o deudas. */
 export interface MonthSummary {
   year: number;
   month: number;
+  /** Hoy en la zona del backend; `null` si el backend no lo envió. */
+  today: string | null;
+  horizon: SummaryHorizon | null;
   currencies: CurrencyMonth[];
+}
+
+/** Componente del gasto mensual al que pertenece un ítem del detalle. */
+export type ExpenseComponent = 'direct' | 'installmentPrincipal' | 'interest' | 'fee' | 'tax';
+
+/** Un movimiento o cuota que compone el gasto mensual. */
+export interface MonthlyExpenseItem {
+  component: ExpenseComponent;
+  transactionId: number;
+  installmentNumber: number | null;
+  installmentCount: number;
+  /** Fecha del movimiento original (ISO con hora). */
+  date: string;
+  /** Día en que cuenta en el gasto mensual: el de la compra directa o la fecha límite de la cuota. */
+  recognitionDate: string;
+  description: string | null;
+  categoryId: number | null;
+  categoryName: string;
+  accountName: string;
+  amount: number;
+  isEstimated: boolean;
+}
+
+/** Detalle del gasto mensual de una moneda. */
+export interface MonthlyExpenseDetail {
+  currency: string;
+  breakdown: ExpenseBreakdown;
+  items: MonthlyExpenseItem[];
 }
 
 /** Año y mes, con el mes de 1 a 12. */
@@ -65,7 +186,7 @@ export function monthOfDay(date: string): SummaryMonth {
   return { year, month };
 }
 
-/** Clave `yyyy-MM` de un mes, la forma que usa `monthOutlook`. */
+/** Clave `yyyy-MM` de un mes. */
 export function monthKey({ year, month }: SummaryMonth): string {
   return `${year}-${String(month).padStart(2, '0')}`;
 }

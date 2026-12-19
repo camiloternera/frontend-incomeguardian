@@ -1,23 +1,10 @@
 import { DashboardOverview } from './dashboard-overview';
 import { RecentMovement } from './recent-movement';
 
-/** Cómo va el mes: cuánto queda para gastar y cómo se reparte el ingreso. */
-export interface MonthOutlook {
-  /** Ingreso menos lo gastado y lo comprometido; negativo si el mes se pasó. */
-  available: number;
-  /** Si lo gastado y lo comprometido superan el ingreso. */
-  overspent: boolean;
-  /** Partes del ingreso, de 0 a 1; suman 1 cuando hay ingreso. */
-  spentShare: number;
-  committedShare: number;
-  availableShare: number;
-  /** Días que quedan después de `asOf` hasta el cierre del mes. */
-  daysLeft: number;
-  /** Último día del mes, fecha ISO. */
-  monthEnd: string;
-  /** Disponible repartido entre los días que quedan; `null` si no hay nada que repartir. */
-  perDay: number | null;
-}
+/*
+ * Solo ayudas de presentación. Las cifras financieras (gasto mensual, comprometido, disponible…) las calcula el
+ * backend: el frontend ya no las recalcula.
+ */
 
 /** Promedios mensuales de los meses anteriores al del resumen. */
 export interface PreviousAverages {
@@ -44,40 +31,6 @@ function toUtc(date: string): number {
   return Date.UTC(year, month - 1, day);
 }
 
-function share(part: number, total: number): number {
-  return total > 0 ? part / total : 0;
-}
-
-/** Cifras del mes que bastan para calcular lo disponible. */
-export type MonthFigures = Pick<DashboardOverview, 'month' | 'asOf' | 'income' | 'expenses' | 'committed'>;
-
-/** Calcula lo disponible del mes, su reparto y cuánto toca por día. */
-export function monthOutlook(overview: MonthFigures): MonthOutlook {
-  const { income, expenses, committed } = overview;
-  const available = income - expenses - committed;
-  const overspent = available < 0;
-
-  // Si el mes se pasó, la barra se reparte entre lo usado para no salirse del 100 %.
-  const used = expenses + committed;
-  const base = overspent ? used : income;
-
-  const [year, month] = overview.month.split('-').map(Number);
-  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  const monthEnd = `${overview.month}-${String(lastDay).padStart(2, '0')}`;
-  const daysLeft = Math.max(0, Math.round((toUtc(monthEnd) - toUtc(overview.asOf)) / DAY_MS));
-
-  return {
-    available,
-    overspent,
-    spentShare: share(expenses, base),
-    committedShare: share(committed, base),
-    availableShare: overspent ? 0 : share(available, base),
-    daysLeft,
-    monthEnd,
-    perDay: available > 0 && daysLeft > 0 ? available / daysLeft : null,
-  };
-}
-
 /** Promedia ingresos y gastos de los meses previos al del resumen; `null` si no hay ninguno. */
 export function previousAverages(overview: Pick<DashboardOverview, 'month' | 'cashFlow'>): PreviousAverages | null {
   const previous = overview.cashFlow.filter((point) => point.month < overview.month);
@@ -96,15 +49,6 @@ export function previousAverages(overview: Pick<DashboardOverview, 'month' | 'ca
     income: total.income / previous.length,
     expenses: total.expenses / previous.length,
   };
-}
-
-/** Parte del ingreso que queda tras lo gastado y lo comprometido; `null` sin ingreso. */
-export function projectedSavingsRate(overview: DashboardOverview): number | null {
-  if (overview.income <= 0) {
-    return null;
-  }
-
-  return (overview.income - overview.expenses - overview.committed) / overview.income;
 }
 
 /** Agrupa por día (hora de Colombia) una lista ya ordenada del más reciente al más antiguo, sin reordenarla. */

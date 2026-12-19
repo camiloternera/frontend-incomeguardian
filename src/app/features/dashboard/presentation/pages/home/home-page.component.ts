@@ -1,10 +1,13 @@
 import { formatCurrency, formatDate, formatPercent } from '@angular/common';
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { Subscription } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { SelectComponent, SelectOption } from '@shared/ui/select/select.component';
+import { DatePickerComponent } from '@shared/ui/date-picker/date-picker.component';
+import { InfoTooltipComponent } from '@shared/ui/info-tooltip/info-tooltip.component';
 import { formatMoney } from '@shared/money/money-format';
 import { LucideArrowDownLeft, LucideArrowLeftRight, LucideArrowUpRight, LucideEye, LucideEyeOff, LucidePlus } from '@lucide/angular';
 import { LanguageService } from '@core/i18n/language.service';
@@ -15,15 +18,26 @@ import {
   PeriodSelectorComponent,
 } from '@features/periods';
 import { ThemeService } from '@core/theme/theme.service';
-import { GetMonthSummaryUseCase } from '../../../application/get-month-summary.use-case';
+import { GetMonthSummaryUseCase, SaveFinancialPreferencesUseCase } from '../../../application/get-month-summary.use-case';
 import { GetCushionUseCase } from '../../../application/cushion-use-cases';
 import { GetRecentMovementsUseCase } from '../../../application/get-recent-movements.use-case';
-import { CategorySpent, MonthSummary, monthKey, monthOfDay, todayInDashboardZone } from '../../../domain/month-summary';
-import { groupByDay, monthOutlook, previousAverages } from '../../../domain/overview-insights';
+import {
+  CategorySpent,
+  ExpenseComponent,
+  HORIZON_TYPES,
+  HorizonRequest,
+  HorizonType,
+  MonthSummary,
+  monthKey,
+  monthOfDay,
+  todayInDashboardZone,
+} from '../../../domain/month-summary';
+import { groupByDay, previousAverages } from '../../../domain/overview-insights';
 import { RecentMovement } from '../../../domain/recent-movement';
 import { CashFlowBar, CashFlowChartComponent } from '../../components/cash-flow-chart.component';
 import { CushionCardComponent, CushionLoad } from '../../components/cushion-card/cushion-card.component';
 import { CushionSheetComponent } from '../../components/cushion-sheet/cushion-sheet.component';
+import { MonthlyExpensesSheetComponent } from '../../components/monthly-expenses-sheet/monthly-expenses-sheet.component';
 
 /** Texto que reemplaza un monto cuando el usuario decide ocultarlos. */
 const MASK = '•••••';
@@ -35,6 +49,23 @@ interface CategoryShare extends CategorySpent {
 
 /** Categorías que «En qué se fue» muestra antes de desplazarse. */
 const VISIBLE_CATEGORIES = 5;
+
+/** Días del mes que se pueden elegir como día de ingreso. */
+const INCOME_DAYS = Array.from({ length: 31 }, (_, index) => index + 1);
+
+/** Una fila del desglose del gasto mensual. */
+interface BreakdownRow {
+  component: ExpenseComponent;
+  key: string;
+  amount: number;
+}
+
+/** Un indicador secundario: su id de prueba, su clave de traducción y su valor. */
+interface SecondaryItem {
+  id: string;
+  key: string;
+  value: number;
+}
 
 /** Estado de las cifras reales del mes que alimentan el bloque principal. */
 type SummaryState =
@@ -48,16 +79,22 @@ type RecentState =
   | { status: 'error'; message: string }
   | { status: 'ready'; movements: RecentMovement[] };
 
+/** Estado de guardar una preferencia financiera desde el selector de horizonte. */
+type SaveState = 'idle' | 'saving' | 'saved' | 'error';
+
 @Component({
   selector: 'app-home-page',
   imports: [
     ReactiveFormsModule,
     RouterLink,
     SelectComponent,
+    DatePickerComponent,
+    InfoTooltipComponent,
     TranslocoDirective,
     CashFlowChartComponent,
     CushionCardComponent,
     CushionSheetComponent,
+    MonthlyExpensesSheetComponent,
     ClosedMonthBadgeComponent,
     PeriodBannerComponent,
     PeriodOverlaysComponent,
@@ -73,10 +110,13 @@ type RecentState =
   styleUrls: ['./home-page.component.css'],
 })
 export class HomePageComponent {
+  private readonly destroyRef = inject(DestroyRef);
+  private summaryRequest?: Subscription;
   private readonly getCushion = inject(GetCushionUseCase);
   private readonly languageService = inject(LanguageService);
   private readonly themeService = inject(ThemeService);
   private readonly getMonthSummary = inject(GetMonthSummaryUseCase);
+  private readonly saveFinancialPreferences = inject(SaveFinancialPreferencesUseCase);
   private readonly getRecentMovements = inject(GetRecentMovementsUseCase);
   private readonly transloco = inject(TranslocoService);
   private readonly route = inject(ActivatedRoute);
@@ -98,14 +138,25 @@ export class HomePageComponent {
   /** Si la hoja para elegir cuentas y meta está abierta. */
   protected readonly cushionSheetOpen = signal(false);
 
+  /** Si la hoja del detalle del gasto mensual está abierta, y con qué componente. */
+  protected readonly expenseSheetOpen = signal(false);
+  protected readonly expenseSheetComponent = signal<ExpenseComponent | null>(null);
+
   /** Si los montos se muestran enmascarados (por ejemplo, en un lugar público). */
   protected readonly amountsHidden = signal(false);
 
-  /** Hoy en la hora de Colombia: define el mes del bloque principal y los días que quedan. */
+  /** Hoy en la hora de Colombia: define el mes del bloque principal. */
   protected readonly today = todayInDashboardZone();
+
+  /** Mes del Resumen; independiente del horizonte del comprometido. */
+  protected readonly month = monthOfDay(this.today);
 
   /** Cifras reales del mes en curso, por moneda. */
   protected readonly summaryState = signal<SummaryState>({ status: 'loading' });
+
+  /** Si se están pidiendo cifras nuevas sin ocultar las que ya se ven (por ejemplo, al cambiar el horizonte). */
+  protected readonly refreshing = signal(false);
+  protected readonly refreshError = signal('');
 
   /** Últimos movimientos del usuario, de cualquier mes. */
   protected readonly recentState = signal<RecentState>({ status: 'loading' });
@@ -116,13 +167,42 @@ export class HomePageComponent {
   /** Desplegable de moneda junto al monto disponible. */
   protected readonly currencyFilter = new FormControl<string | null>(null);
 
-  private readonly currencies = computed(() => {
+  /** Horizonte elegido en esta visita; `null` usa el guardado en la cuenta. No se guarda salvo que el usuario lo pida. */
+  private readonly horizonRequest = signal<HorizonRequest | null>(null);
+
+  /** Horizonte guardado en la cuenta, tal como lo informó la primera respuesta. */
+  private readonly savedHorizon = signal<HorizonType | null>(null);
+
+  protected readonly horizonControl = new FormControl<HorizonType>('EndOfMonth', { nonNullable: true });
+  protected readonly horizonEndControl = new FormControl<string | null>(null);
+  protected readonly incomeDayControl = new FormControl<number | null>(null);
+
+  protected readonly saveState = signal<SaveState>('idle');
+
+  protected readonly incomeDayOptions = computed<SelectOption<number>[]>(() => {
+    this.locale();
+
+    return INCOME_DAYS.map((day) => ({ value: day, label: this.transloco.translate('dashboard.home.horizon.incomeDayOption', { day }) }));
+  });
+
+  protected readonly horizonOptions = computed<SelectOption<HorizonType>[]>(() => {
+    this.locale();
+
+    return HORIZON_TYPES.map((type) => ({ value: type, label: this.transloco.translate(`dashboard.home.horizon.${type}`) }));
+  });
+
+  private readonly summary = computed(() => {
     const state = this.summaryState();
 
+    return state.status === 'ready' ? state.summary : null;
+  });
+
+  /** El horizonte que aplicó el backend, con el período exacto. */
+  protected readonly horizon = computed(() => this.summary()?.horizon ?? null);
+
+  private readonly currencies = computed(() => {
     // Los pesos van primero: son la moneda por defecto del Resumen.
-    return state.status === 'ready'
-      ? [...state.summary.currencies].sort((a, b) => Number(b.currency === 'COP') - Number(a.currency === 'COP'))
-      : [];
+    return [...(this.summary()?.currencies ?? [])].sort((a, b) => Number(b.currency === 'COP') - Number(a.currency === 'COP'));
   });
 
   /** La moneda pedida si el mes la tiene; si no, la primera (COP primero cuando existe). */
@@ -133,7 +213,7 @@ export class HomePageComponent {
     return currencies.some((item) => item.currency === chosen) ? chosen : (currencies[0]?.currency ?? null);
   });
 
-  /** Cifras del mes en la moneda activa; `null` si el mes no tiene movimientos ni topes. */
+  /** Cifras en la moneda activa; `null` si no hay ninguna moneda con datos. */
   protected readonly activeFigures = computed(() => this.currencies().find((item) => item.currency === this.activeCurrency()) ?? null);
 
   protected readonly currencyOptions = computed<SelectOption<string>[]>(() => {
@@ -145,73 +225,104 @@ export class HomePageComponent {
     }));
   });
 
-  /** Disponible del mes en la moneda activa, su reparto y el monto por día. */
-  protected readonly outlook = computed(() => {
-    const figures = this.activeFigures();
-
-    return figures
-      ? monthOutlook({
-          month: monthKey(monthOfDay(this.today)),
-          asOf: this.today,
-          income: figures.income,
-          expenses: figures.spent,
-          committed: figures.committed,
-        })
-      : null;
-  });
-
-  /** Si el mes en la moneda activa no tiene nada que mostrar todavía. */
+  /** Si la moneda activa no tiene nada que mostrar todavía. */
   protected readonly isEmpty = computed(() => {
     const figures = this.activeFigures();
 
-    return !figures || (figures.income === 0 && figures.spent === 0 && figures.committed === 0);
+    return (
+      !figures ||
+      (figures.income === 0 &&
+        figures.spent === 0 &&
+        figures.operatingCash === 0 &&
+        figures.committed === 0 &&
+        figures.totalDebt === 0 &&
+        figures.cushionBalance === 0)
+    );
   });
 
-  /** Último día del mes en curso, para el título «Disponible hasta el …». */
-  protected readonly monthEnd = computed(() => {
-    const { year, month } = monthOfDay(this.today);
-    const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
-
-    return `${monthKey({ year, month })}-${String(lastDay).padStart(2, '0')}`;
-  });
-
-  /** Frase del resumen según haya uno o varios pagos y algo comprometido en los topes. */
-  protected readonly summaryKey = computed(() => {
-    const figures = this.activeFigures();
-    const base = figures?.incomePayments === 1 ? 'summaryOnePayment' : 'summary';
-    const suffix = figures && figures.committed > 0 ? '' : 'NoCommitted';
-
-    return `dashboard.home.hero.${base}${suffix}`;
-  });
-
-  /**
-   * Por qué el mes se pasa: `overspent` si lo gastado ya supera lo recibido; `overplanned` si aún
-   * no, pero lo que falta de los topes lo haría (por ejemplo, un tope en dólares sin gastar ni ingresos).
-   */
-  protected readonly overKind = computed<'overspent' | 'overplanned'>(() => {
-    const figures = this.activeFigures();
-
-    return figures && figures.spent > figures.income ? 'overspent' : 'overplanned';
-  });
-
-  /** El desplegable solo aparece cuando el mes tiene más de una moneda. */
+  /** El desplegable solo aparece cuando hay más de una moneda. */
   protected readonly hasManyCurrencies = computed(() => this.currencies().length > 1);
 
-  /** Historial real de la moneda activa con la forma `yyyy-MM` que usan los promedios. */
-  private readonly cashFlow = computed(() =>
-    (this.activeFigures()?.history ?? []).map((point) => ({
-      month: monthKey(point),
-      income: point.income,
-      expenses: point.spent,
-    })),
+  /** El período exacto del horizonte en palabras. */
+  protected readonly periodText = computed(() => {
+    const horizon = this.horizon();
+    this.locale();
+
+    if (!horizon) {
+      return '';
+    }
+
+    return horizon.startDate === horizon.endDate
+      ? this.transloco.translate('dashboard.home.horizon.periodToday', { date: this.periodDate(horizon.endDate, horizon.endDate) })
+      : this.transloco.translate('dashboard.home.horizon.period', {
+          start: this.periodDate(horizon.startDate, horizon.endDate),
+          end: this.periodDate(horizon.endDate, horizon.startDate),
+        });
+  });
+
+  /** Si se muestra el selector del día de ingreso: se pidió «hasta mi próximo ingreso» sin día configurado. */
+  protected readonly needsIncomeDay = computed(() => {
+    const horizon = this.horizon();
+
+    return horizon?.requestedType === 'NextIncome' && horizon.isFallback;
+  });
+
+  /** Ofrece guardar el horizonte elegido si difiere del guardado (la fecha personalizada nunca se guarda). */
+  protected readonly canSaveDefault = computed(() => {
+    const horizon = this.horizon();
+    const saved = this.savedHorizon();
+
+    return !!horizon && horizon.requestedType !== 'CustomDate' && !horizon.isFallback && saved !== null && horizon.requestedType !== saved;
+  });
+
+  /** Indicadores secundarios, en el orden en que se muestran. */
+  protected readonly secondaryItems = computed<SecondaryItem[]>(() => {
+    const figures = this.activeFigures();
+
+    return figures
+      ? [
+          { id: 'operating-cash', key: 'operatingCash', value: figures.operatingCash },
+          { id: 'cushion', key: 'cushion', value: figures.cushionBalance },
+          { id: 'economic-expenses', key: 'economicExpenses', value: figures.economicExpenses },
+          { id: 'economic-result', key: 'economicResult', value: figures.economicResult },
+          { id: 'total-debt', key: 'totalDebt', value: figures.totalDebt },
+          { id: 'cash-flow-net', key: 'cashFlow', value: figures.flow.net },
+        ]
+      : [];
+  });
+
+  /** Filas del desglose del gasto mensual, en el orden de la fórmula. */
+  protected readonly breakdownRows = computed<BreakdownRow[]>(() => {
+    const breakdown = this.activeFigures()?.breakdown;
+
+    return breakdown
+      ? [
+          { component: 'direct', key: 'direct', amount: breakdown.direct },
+          { component: 'installmentPrincipal', key: 'installmentPrincipal', amount: breakdown.installmentPrincipal },
+          { component: 'interest', key: 'interest', amount: breakdown.interest },
+          { component: 'fee', key: 'fees', amount: breakdown.fees },
+          { component: 'tax', key: 'taxes', amount: breakdown.taxes },
+        ]
+      : [];
+  });
+
+  /** Historial de ingreso y gasto mensual con la forma `yyyy-MM` que usan los promedios. */
+  private readonly monthlyHistory = computed(() =>
+    (this.activeFigures()?.history ?? []).map((point) => ({ month: monthKey(point), income: point.income, expenses: point.spent })),
   );
 
-  /** Promedios de los meses anteriores al actual en el historial real; `null` si no hay ninguno. */
-  protected readonly averages = computed(() =>
-    previousAverages({ month: monthKey(monthOfDay(this.today)), cashFlow: this.cashFlow() }),
+  /** Historial de entradas y salidas efectivas para el gráfico de flujo de caja. */
+  private readonly cashHistory = computed(() =>
+    (this.activeFigures()?.history ?? []).map((point) => ({ month: monthKey(point), income: point.inflow, expenses: point.outflow })),
   );
 
-  /** Categorías del mes con su parte del gasto, en el orden del backend (de mayor a menor). */
+  /** Promedios de ingreso y gasto mensual de los meses anteriores; `null` si no hay ninguno. */
+  protected readonly averages = computed(() => previousAverages({ month: monthKey(this.month), cashFlow: this.monthlyHistory() }));
+
+  /** Promedio de entradas efectivas de los meses anteriores, para la línea del gráfico. */
+  protected readonly cashAverages = computed(() => previousAverages({ month: monthKey(this.month), cashFlow: this.cashHistory() }));
+
+  /** Categorías del gasto mensual con su parte del total, en el orden del backend (de mayor a menor). */
   protected readonly categoryShares = computed<CategoryShare[]>(() => {
     const categories = this.activeFigures()?.categories ?? [];
     const total = categories.reduce((sum, category) => sum + category.spent, 0);
@@ -229,7 +340,7 @@ export class HomePageComponent {
   });
 
   protected readonly bars = computed<CashFlowBar[]>(() =>
-    this.cashFlow().map((point) => ({
+    this.cashHistory().map((point) => ({
       label: formatDate(`${point.month}-01T00:00:00`, 'LLL', this.locale()),
       income: point.income,
       expenses: point.expenses,
@@ -249,7 +360,24 @@ export class HomePageComponent {
 
     effect(() => this.currencyFilter.setValue(this.activeCurrency(), { emitEvent: false }));
 
+    // El selector refleja lo que pidió el usuario (o lo guardado), no el respaldo a fin de mes.
+    effect(() => {
+      const horizon = this.horizon();
+
+      if (horizon) {
+        this.horizonControl.setValue(horizon.requestedType, { emitEvent: false });
+        this.horizonEndControl.setValue(horizon.requestedType === 'CustomDate' ? horizon.endDate : null, { emitEvent: false });
+        this.incomeDayControl.setValue(horizon.expectedIncomeDay, { emitEvent: false });
+      }
+    });
+
     this.currencyFilter.valueChanges.pipe(takeUntilDestroyed()).subscribe((currency) => this.chooseCurrency(currency));
+    this.horizonControl.valueChanges.pipe(takeUntilDestroyed()).subscribe((type) => this.chooseHorizon(type));
+    this.horizonEndControl.valueChanges.pipe(takeUntilDestroyed()).subscribe((end) => {
+      if (end && end >= this.today) {
+        this.requestHorizon({ type: 'CustomDate', endDate: end });
+      }
+    });
 
     this.loadSummary();
     this.loadRecent();
@@ -276,18 +404,49 @@ export class HomePageComponent {
   protected onCushionSaved(): void {
     this.cushionSheetOpen.set(false);
     this.loadCushion();
+    this.loadSummary();
   }
 
-  /** Pide las cifras del mes en curso; también sirve de reintento tras un error. */
+  /** Abre el detalle del gasto mensual, opcionalmente en un componente. */
+  protected openExpenseSheet(component: ExpenseComponent | null = null): void {
+    this.expenseSheetComponent.set(component);
+    this.expenseSheetOpen.set(true);
+  }
+
+  /**
+   * Pide las cifras del mes en curso con el horizonte elegido; también sirve de reintento tras un error. Si ya hay
+   * cifras, se quedan a la vista mientras llegan las nuevas.
+   */
   protected loadSummary(): void {
-    this.summaryState.set({ status: 'loading' });
-    this.getMonthSummary.execute(monthOfDay(this.today)).subscribe({
-      next: (summary) => this.summaryState.set({ status: 'ready', summary }),
-      error: (error: unknown) =>
-        this.summaryState.set({
-          status: 'error',
-          message: error instanceof Error ? error.message : this.transloco.translate('errors.generic'),
-        }),
+    this.summaryRequest?.unsubscribe();
+    this.refreshError.set('');
+    const keep = this.summaryState().status === 'ready';
+    const request = this.horizonRequest();
+
+    if (keep) {
+      this.refreshing.set(true);
+    } else {
+      this.summaryState.set({ status: 'loading' });
+    }
+
+    this.summaryRequest = this.getMonthSummary.execute(this.month, request).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (summary) => {
+        this.refreshing.set(false);
+        this.summaryState.set({ status: 'ready', summary });
+
+        if (request === null && summary.horizon) {
+          this.savedHorizon.set(summary.horizon.requestedType);
+        }
+      },
+      error: (error: unknown) => {
+        this.refreshing.set(false);
+        const message = error instanceof Error ? error.message : this.transloco.translate('errors.generic');
+        if (keep) {
+          this.refreshError.set(message);
+        } else {
+          this.summaryState.set({ status: 'error', message });
+        }
+      },
     });
   }
 
@@ -302,6 +461,29 @@ export class HomePageComponent {
           message: error instanceof Error ? error.message : this.transloco.translate('errors.generic'),
         }),
     });
+  }
+
+  /** Guarda el día de ingreso (y conserva el horizonte guardado) y vuelve a pedir las cifras. */
+  protected saveIncomeDay(): void {
+    const day = this.incomeDayControl.value;
+
+    if (day === null) {
+      return;
+    }
+
+    const saved = this.savedHorizon();
+    this.savePreferences({ expectedIncomeDay: day, financialHorizon: saved && saved !== 'CustomDate' ? saved : 'EndOfMonth' });
+  }
+
+  /** Guarda el horizonte que se ve como el predeterminado de la cuenta. */
+  protected saveDefaultHorizon(): void {
+    const horizon = this.horizon();
+
+    if (this.refreshing() || this.refreshError() || !horizon || horizon.requestedType === 'CustomDate') {
+      return;
+    }
+
+    this.savePreferences({ expectedIncomeDay: horizon.expectedIncomeDay, financialHorizon: horizon.requestedType });
   }
 
   /** Título de un movimiento sin descripción: su categoría, o el tipo si no tiene. */
@@ -345,12 +527,61 @@ export class HomePageComponent {
     return [movement.categoryName, account, installments].filter(Boolean).join(' · ');
   }
 
+  /** Nombre accesible del ícono de información de un indicador. */
+  protected tooltipLabel(nameKey: string): string {
+    return this.transloco.translate('dashboard.home.tooltips.open', { name: this.transloco.translate(nameKey) });
+  }
+
   /** Lleva la moneda a la URL; la primera disponible no se escribe, como el mes actual. */
   private chooseCurrency(currency: string | null): void {
     const first = this.currencies()[0]?.currency ?? null;
     const value = currency === null || currency === first ? null : currency;
 
     void this.router.navigate([], { queryParams: { currency: value }, queryParamsHandling: 'merge' });
+  }
+
+  /** Cambia el horizonte solo en esta visita. La fecha personalizada empieza en el final del período que se ve. */
+  private chooseHorizon(type: HorizonType): void {
+    if (type === 'CustomDate') {
+      const end = this.horizonEndControl.value ?? this.horizon()?.endDate ?? this.today;
+      this.horizonEndControl.setValue(end, { emitEvent: false });
+      this.requestHorizon({ type, endDate: end });
+      return;
+    }
+
+    this.requestHorizon({ type });
+  }
+
+  private requestHorizon(request: HorizonRequest): void {
+    this.saveState.set('idle');
+    this.horizonRequest.set(request);
+    this.loadSummary();
+  }
+
+  private savePreferences(preferences: { expectedIncomeDay: number | null; financialHorizon: Exclude<HorizonType, 'CustomDate'> }): void {
+    this.saveState.set('saving');
+    this.saveFinancialPreferences.execute(preferences).subscribe({
+      next: (saved) => {
+        this.saveState.set('saved');
+        this.savedHorizon.set(saved.financialHorizon);
+        this.loadSummary();
+      },
+      error: () => this.saveState.set('error'),
+    });
+  }
+
+  /** Fecha del período: sin año si ambos extremos caen en el año de hoy. */
+  private periodDate(date: string, other: string): string {
+    const sameYear = date.slice(0, 4) === this.today.slice(0, 4) && other.slice(0, 4) === this.today.slice(0, 4);
+    const pattern = this.isSpanish()
+      ? sameYear
+        ? "d 'de' MMMM"
+        : "d 'de' MMMM 'de' y"
+      : sameYear
+        ? 'MMMM d'
+        : 'MMMM d, y';
+
+    return formatDate(`${date}T00:00:00`, pattern, this.locale());
   }
 
   /** Formatea un monto en la moneda activa del bloque principal, o lo enmascara. */
@@ -413,6 +644,11 @@ export class HomePageComponent {
     const pattern = this.isSpanish() ? "d 'de' MMMM" : 'MMMM d';
 
     return formatDate(`${date}T00:00:00`, pattern, this.locale());
+  }
+
+  /** Mes de un extracto: «noviembre» / «November». */
+  protected statementMonth(year: number, month: number): string {
+    return formatDate(`${year}-${String(month).padStart(2, '0')}-01T00:00:00`, 'MMMM', this.locale());
   }
 
   /** Solo la primera letra en mayúscula («Sábado 17 de octubre»), a diferencia de `capitalize`. */

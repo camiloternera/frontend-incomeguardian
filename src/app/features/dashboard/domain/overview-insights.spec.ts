@@ -1,5 +1,5 @@
 import { DashboardOverview } from './dashboard-overview';
-import { groupByDay, monthOutlook, previousAverages, projectedSavingsRate } from './overview-insights';
+import { groupByDay, previousAverages } from './overview-insights';
 import { RecentMovement } from './recent-movement';
 
 function overview(changes: Partial<DashboardOverview> = {}): DashboardOverview {
@@ -46,56 +46,6 @@ function movement(id: number, day: string): RecentMovement {
   };
 }
 
-describe('monthOutlook', () => {
-  it('leaves what is not spent nor committed as available', () => {
-    const outlook = monthOutlook(overview());
-
-    expect(outlook.available).toBe(2_840_000);
-    expect(outlook.overspent).toBe(false);
-  });
-
-  it('splits the income into spent, committed and available', () => {
-    const outlook = monthOutlook(overview());
-
-    expect(outlook.spentShare).toBeCloseTo(0.381, 3);
-    expect(outlook.committedShare).toBeCloseTo(0.161, 3);
-    expect(outlook.availableShare).toBeCloseTo(0.458, 3);
-  });
-
-  it('counts the days left after the as-of date and spreads the available money over them', () => {
-    const outlook = monthOutlook(overview());
-
-    expect(outlook.daysLeft).toBe(11);
-    expect(outlook.perDay).toBeCloseTo(258_181.8, 1);
-    expect(outlook.monthEnd).toBe('2026-10-31');
-  });
-
-  it('flags an overspent month and keeps the bar inside the income', () => {
-    const outlook = monthOutlook(overview({ expenses: 5_800_000 }));
-
-    expect(outlook.available).toBe(-600_000);
-    expect(outlook.overspent).toBe(true);
-    expect(outlook.perDay).toBeNull();
-    expect(outlook.availableShare).toBe(0);
-    expect(outlook.spentShare + outlook.committedShare).toBeCloseTo(1, 5);
-  });
-
-  it('has no shares nor daily amount without income', () => {
-    const outlook = monthOutlook(overview({ income: 0, expenses: 0, committed: 0 }));
-
-    expect(outlook.spentShare).toBe(0);
-    expect(outlook.availableShare).toBe(0);
-    expect(outlook.perDay).toBeNull();
-  });
-
-  it('has no days left on the last day of the month', () => {
-    const outlook = monthOutlook(overview({ asOf: '2026-10-31' }));
-
-    expect(outlook.daysLeft).toBe(0);
-    expect(outlook.perDay).toBeNull();
-  });
-});
-
 describe('previousAverages', () => {
   it('averages only the months before the current one', () => {
     const averages = previousAverages(overview());
@@ -107,16 +57,6 @@ describe('previousAverages', () => {
 
   it('is null when there is no earlier month', () => {
     expect(previousAverages(overview({ cashFlow: [{ month: '2026-10', income: 1, expenses: 1 }] }))).toBeNull();
-  });
-});
-
-describe('projectedSavingsRate', () => {
-  it('keeps what is left after spending and the committed costs', () => {
-    expect(projectedSavingsRate(overview())).toBeCloseTo(0.458, 3);
-  });
-
-  it('is null without income', () => {
-    expect(projectedSavingsRate(overview({ income: 0 }))).toBeNull();
   });
 });
 
