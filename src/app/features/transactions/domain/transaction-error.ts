@@ -61,6 +61,8 @@ export const TransactionErrorCode = {
   DraftNotFound: 'TRANSACTION_DRAFT_NOT_FOUND',
   /** El borrador ya se confirmó: su movimiento está en el historial. */
   DraftAlreadyConfirmed: 'TRANSACTION_DRAFT_ALREADY_CONFIRMED',
+  /** El movimiento tiene intereses conciliados con el extracto: hay que quitarlos antes de editarlo o eliminarlo. */
+  InterestConfirmed: 'TRANSACTION_INTEREST_CONFIRMED',
 } as const;
 
 export type TransactionErrorCode = (typeof TransactionErrorCode)[keyof typeof TransactionErrorCode];

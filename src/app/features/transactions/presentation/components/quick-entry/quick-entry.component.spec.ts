@@ -233,7 +233,7 @@ describe('QuickEntryComponent', () => {
     expect(fakes.transactions.lastDraft!.categoryId).toBeNull();
   });
 
-  it('caso 8: con tarjeta ofrece cuotas sin interés y las envía', async () => {
+  it('caso 8: con tarjeta ofrece cuotas y, sin tasa, pide confirmar «Registrar sin intereses» antes de enviarlas', async () => {
     const { harness, element } = await open();
 
     expect(query(element, 'quick-installments')).toBeNull();
@@ -246,10 +246,53 @@ describe('QuickEntryComponent', () => {
     query(element, 'quick-submit')!.click();
     await settle(harness);
 
+    // Fase 06: no se asume en silencio que la compra a cuotas no tiene intereses.
+    expect(fakes.transactions.lastDraft).toBeNull();
+    const prompt = query(element, 'quick-no-interest-prompt')!;
+    expect(prompt.getAttribute('role')).toBe('alert');
+    expect(prompt.textContent).toContain('3');
+    query(element, 'quick-confirm-no-interest')!.click();
+    await settle(harness);
+
     const draft = fakes.transactions.lastDraft as Extract<TransactionDraft, { type: 'expense' }>;
     expect(draft.fromAccountId).toBe(20);
     expect(draft.installments).toBe(3);
     expect(draft.annualInterestRate).toBeNull();
+  });
+
+  it('«Agregar la tasa» abre el formulario completo con «Con interés» elegido (fase 06)', async () => {
+    const { harness, element } = await open();
+
+    choose(element, 'quick-account', 'Visa', harness);
+    await settle(harness);
+    const select = query<HTMLSelectElement>(element, 'quick-installments')!;
+    select.value = select.options[1].value;
+    select.dispatchEvent(new Event('change'));
+    type(element, 'quick-amount', '600000');
+    query(element, 'quick-submit')!.click();
+    await settle(harness);
+
+    query(element, 'quick-add-rate')!.click();
+    await settle(harness);
+    await settle(harness);
+
+    expect(fakes.transactions.lastDraft).toBeNull();
+    expect(TestBed.inject(Router).url).toBe('/transactions/new/expense');
+    const panel = harness.routeNativeElement as HTMLElement;
+    expect(query(panel, 'with-interest')!.getAttribute('aria-pressed')).toBe('true');
+    expect(query(panel, 'transaction-interest-rate')).toBeTruthy();
+  });
+
+  it('una sola cuota con tarjeta no pide confirmar intereses (fase 06)', async () => {
+    const { harness, element } = await open();
+
+    choose(element, 'quick-account', 'Visa', harness);
+    type(element, 'quick-amount', '50000');
+    query(element, 'quick-submit')!.click();
+    await settle(harness);
+
+    expect(query(element, 'quick-no-interest-prompt')).toBeNull();
+    expect(fakes.transactions.lastDraft).toMatchObject({ installments: 1 });
   });
 
   it('caso 7: guarda un borrador sin registrar ningún movimiento', async () => {

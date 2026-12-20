@@ -165,6 +165,13 @@ describe('TransactionListPageComponent', () => {
     expect(fakes.transactions.lastQuery).toEqual({ page: 1, pageSize: 5, ...monthRange(CURRENT) });
   });
 
+  it('ignores account and category ids that are not decimal integers', async () => {
+    await open('/transactions?account=1e2&category=0x2');
+
+    expect(fakes.transactions.lastQuery).not.toHaveProperty('accountId');
+    expect(fakes.transactions.lastQuery).not.toHaveProperty('categoryId');
+  });
+
   it('marks a closed month', async () => {
     fakes.periods.years[PREVIOUS.year] = periodYear(
       PREVIOUS.year,

@@ -417,7 +417,7 @@ describe('TransactionDetailComponent', () => {
       const detail = text(element, 'transaction-detail');
 
       expect(detail).toContain('The advance in your budget');
-      expect(detail).toContain('The advance itself is not spending.');
+      expect(detail).toContain("The cash advance doesn't count as spending.");
       expect(detail).not.toContain('Ahorro budget');
     });
 

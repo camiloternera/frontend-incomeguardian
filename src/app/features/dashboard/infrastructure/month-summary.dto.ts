@@ -79,6 +79,10 @@ export interface CurrencyMonthDto {
   economicResult?: number | null;
   cushionBalance?: number | null;
   totalDebt?: number | null;
+  /** Fase 06: parte de la deuda que es interés estimado de extractos cortados. */
+  totalDebtEstimated?: number | null;
+  /** Fase 06: el disponible depende de intereses estimados. */
+  availableIsEstimated?: boolean | null;
   voluntaryReserves?: number | null;
   committedEstimated?: number | null;
   expenseBreakdown?: ExpenseBreakdownDto | null;
@@ -101,7 +105,8 @@ export interface MonthSummaryDto {
 
 export interface MonthlyExpenseItemDto {
   component: string;
-  transactionId: number;
+  /** null en el interés de extracto confirmado sin distribuir entre compras. */
+  transactionId: number | null;
   installmentNumber?: number | null;
   installmentCount: number;
   date: string;

@@ -143,10 +143,38 @@ describe('BudgetPlansSectionComponent', () => {
     expect(text(query(debt, 'plan-pending-payment'))).toMatch(/^Pending payment: .*450,000\s*— balance of statements due this month; it is not additional use\.$/);
     expect(text(query(debt, 'plan-breakdown'))).toContain('Later installments of financed purchases');
     expect(text(query(debt, 'plan-breakdown'))).toContain('First installment of new purchases');
-    expect(text(query(debt, 'plan-breakdown'))).toMatch(/Estimated interest\s*Estimated/);
+    expect(text(query(debt, 'plan-breakdown'))).toMatch(/Estimated interest \(unconfirmed\)\s*Estimated/);
     // Sin estimaciones no se muestra el proyectado; fuera de obligaciones no hay «pendiente de pago».
     expect(query(card(element, 1), 'plan-projected')).toBeNull();
     expect(query(card(element, 1), 'plan-pending-payment')).toBeNull();
+  });
+
+  it('warns apart, as an estimate, when confirming the estimated interest would exceed the limit (phase 06)', async () => {
+    // Reconocido 780.000 de 800.000 (crítico); con 42.500 de interés estimado excedería en 22.500.
+    fakes.plans.months[formatMonthKey(CURRENT)].plans = [planStatus(DEBT, CURRENT, { consumption: 780000, estimatedAmount: 42500 })];
+    const { element } = await open();
+    const debt = card(element, 4);
+
+    expect(text(query(debt, 'plan-level'))).toBe('Critical');
+    expect(query(debt, 'plan-overrun')).toBeNull();
+    const warning = query(debt, 'plan-estimate-warning')!;
+    expect(text(warning)).toContain('Estimate warning');
+    expect(text(warning)).toMatch(/If the estimated interest is confirmed, it would exceed by .*22,500\./);
+  });
+
+  it('says which level the plan would reach when the estimate does not exceed it (phase 06)', async () => {
+    // Reconocido 600.000 de 800.000 (75 %: advertencia); con 150.000 estimados llega a 93,75 % (crítico).
+    fakes.plans.months[formatMonthKey(CURRENT)].plans = [planStatus(DEBT, CURRENT, { consumption: 600000, estimatedAmount: 150000 })];
+    const { element } = await open();
+
+    expect(text(query(card(element, 4), 'plan-estimate-warning'))).toContain('If the estimated interest is confirmed, it would move to “Critical”.');
+  });
+
+  it('shows no estimate warning when the estimates do not change the level', async () => {
+    const { element } = await open();
+
+    expect(query(card(element, 4), 'plan-estimate-warning')).toBeNull();
+    expect(query(card(element, 1), 'plan-estimate-warning')).toBeNull();
   });
 
   it('says overlapping budgets do not add up and keeps the monthly category model as its own section', async () => {

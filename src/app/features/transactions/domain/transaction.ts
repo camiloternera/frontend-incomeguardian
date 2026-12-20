@@ -106,8 +106,25 @@ export interface InstallmentScheduleItem {
   /** Fecha de corte de ese mes (`YYYY-MM-DD`). */
   statementDate: string;
   principal: number;
+  /** Interés proyectado por IncomeGuardian. */
   interest: number;
   amount: number;
+  /**
+   * Interés facturado que confirmó el usuario con el extracto (fase 06): null si no se conoce, 0 si el banco no
+   * cobró. Ausente en la vista previa.
+   */
+  billedInterest?: number | null;
+  /** `projected`, `pendingConfirmation` o `confirmed`; ausente en la vista previa. */
+  interestStatus?: InstallmentInterestStatus;
+}
+
+/** Estado del interés de una cuota: proyectado (no ha cortado), pendiente de confirmar o confirmado. */
+export const INSTALLMENT_INTEREST_STATUSES = ['projected', 'pendingConfirmation', 'confirmed'] as const;
+export type InstallmentInterestStatus = (typeof INSTALLMENT_INTEREST_STATUSES)[number];
+
+/** Estado del interés; lo desconocido se trata como proyectado, nunca como confirmado. */
+export function toInstallmentInterestStatus(value: unknown): InstallmentInterestStatus {
+  return INSTALLMENT_INTEREST_STATUSES.find((item) => item === value) ?? 'projected';
 }
 
 /** Indica si el movimiento es una compra a varias cuotas. */
@@ -164,6 +181,16 @@ export interface InstallmentPreview {
   installmentAmount: number;
   totalInterest: number;
   totalAmount: number;
+  /** Capital financiado. */
+  principal: number;
+  /** Interés que calcula IncomeGuardian: siempre una estimación hasta que el banco lo facture. */
+  estimatedInterest: number;
+  /** Capital más interés estimado. */
+  projectedTotal: number;
+  /** El interés es una estimación (siempre, en una vista previa). */
+  interestIsEstimated: boolean;
+  /** El plan no tiene interés: sin tasa o con tasa 0. */
+  withoutInterest: boolean;
   schedule: InstallmentScheduleItem[];
   /** Impacto proyectado por mes de pago; vacío sin categoría o en un avance. */
   budgetImpact: BudgetImpact[];
@@ -570,6 +597,8 @@ export interface TransactionPrefill {
   day: string | null;
   /** Borrador que se confirma al guardar, en lugar de crear un movimiento suelto. */
   draftId: number | null;
+  /** Abrir con «Con interés» elegido para escribir la tasa (desde «Agregar la tasa» del registro rápido). */
+  askInterestRate?: boolean;
 }
 
 /** Total por moneda de una selección de movimientos (cada uno en la moneda en que se muestra). */

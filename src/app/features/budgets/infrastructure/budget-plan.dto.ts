@@ -60,6 +60,10 @@ export interface BudgetPlanStatusDto {
   hasEstimates?: boolean | null;
   /** `none`, `warning`, `critical` o `exceeded`. */
   alertLevel?: string | null;
+  /** Fase 06: nivel sobre consumo + intereses estimados. */
+  projectedAlertLevel?: string | null;
+  /** Fase 06: exceso si se confirman las estimaciones. */
+  projectedOverrun?: number | null;
   pendingPayment?: number | null;
   breakdown?: BudgetBreakdownItemDto[] | null;
 }

@@ -50,14 +50,16 @@ describe('MonthlyExpensesSheetComponent', () => {
       [...heading.querySelectorAll('span')].map((span) => span.textContent!.trim()).join(' '),
     );
 
-    expect(groups).toEqual(['Debit and cash $1,500,000', 'Installment principal $200,000', 'Calculated interest $5,000']);
+    expect(groups).toEqual(['Debit and cash $1,500,000', 'Installment principal $200,000', 'Confirmed interest $5,000']);
     // El interés estimado aparece marcado y no suma al total de su grupo.
     expect(element.querySelectorAll('[data-testid="monthly-expense-estimated"]').length).toBe(1);
-    expect(element.textContent).toContain("Estimated interest doesn't add to the total until the bank closes the statement.");
-    // Fase 03: el interés que ya suma no se presenta como confirmado: es un cálculo de la app.
+    expect(element.textContent).toContain(
+      "Estimated interest (projected or pending confirmation) doesn't add to the total until you confirm the amount on your statement.",
+    );
+    // Fase 06: el interés que suma es el confirmado con el extracto del banco.
     expect(element.querySelectorAll('[data-testid="monthly-expense-calculated"]').length).toBe(1);
     expect(element.querySelector('[data-testid="monthly-expenses-calculated-note"]')?.textContent).toContain(
-      'not the statement amount',
+      'what you confirmed with your bank statement',
     );
     expect(element.textContent).toContain('Counts on');
   });

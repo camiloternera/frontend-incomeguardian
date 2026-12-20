@@ -22,6 +22,8 @@ export interface BudgetPlanImpactRequest {
   date: string | null;
   installments: number | null;
   annualInterestRate: number | null;
+  /** Comisión de un avance; null fuera de un avance o sin comisión. */
+  advanceFee: number | null;
   /** Al editar: el consumo actual no incluye ese movimiento. */
   excludeTransactionId: number | null;
 }
@@ -39,6 +41,10 @@ export interface BudgetPlanImpactItem {
   limit: number;
   currentConsumption: number;
   added: number;
+  /** Parte de `added` reconocida: capital, compra o comisión. */
+  addedRecognized: number;
+  /** Parte de `added` que es interés estimado (no confirmado por el banco). */
+  addedEstimated: number;
   projectedConsumption: number;
   /** Límite menos consumo proyectado; negativo si se excede. */
   remaining: number;
@@ -48,6 +54,9 @@ export interface BudgetPlanImpactItem {
   exceedsBy: number;
   alertLevelBefore: BudgetPlanImpactLevel;
   alertLevelAfter: BudgetPlanImpactLevel;
+  /** Niveles solo con lo reconocido, sin intereses estimados. */
+  recognizedAlertLevelBefore: BudgetPlanImpactLevel;
+  recognizedAlertLevelAfter: BudgetPlanImpactLevel;
   /** Lo sumado incluye intereses estimados. */
   isEstimated: boolean;
 }

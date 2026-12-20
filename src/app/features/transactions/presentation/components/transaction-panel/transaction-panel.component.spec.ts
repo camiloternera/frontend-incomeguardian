@@ -6,8 +6,9 @@ import { translocoTesting } from '@core/i18n/i18n.testing';
 import { LanguageService } from '@core/i18n/language.service';
 import { periodYear } from '@features/periods/testing';
 import { TransactionError, TransactionErrorCode } from '../../../domain/transaction-error';
-import { BudgetImpact, dayOf, Transaction } from '../../../domain/transaction';
+import { BudgetImpact, dayOf, StoredDraft, Transaction, TransactionPrefill } from '../../../domain/transaction';
 import { TransactionFakes, fakeTransactionsRoutes, transaction } from '../../transaction-repository.fake';
+import { PREFILL_STATE_KEY } from '../../idempotency-key';
 
 /** Impacto de una cuota en el presupuesto, con valores por defecto de un mes con límite holgado. */
 function impact(overrides: Partial<BudgetImpact>): BudgetImpact {
@@ -156,6 +157,78 @@ describe('TransactionPanelComponent', () => {
 
     expect(fakes.transactions.lastUpdate).not.toBeNull();
     expect(dayOf(fakes.transactions.lastUpdate!.draft.date)).toBe('2026-11-02');
+  });
+
+  it('creates a new transaction instead of confirming a draft after changing its type', async () => {
+    const draft: StoredDraft = {
+      id: 501,
+      type: 'expense',
+      amount: 1000,
+      date: '2026-11-02T17:00:00Z',
+      fromAccountId: 3,
+      toAccountId: null,
+      categoryId: 1,
+      description: 'Draft expense',
+      installments: null,
+      annualInterestRate: null,
+      advanceFee: null,
+      createdAt: '2026-11-02T17:00:00Z',
+      updatedAt: null,
+    };
+    const prefill: TransactionPrefill = {
+      type: draft.type,
+      amount: draft.amount,
+      fromAccountId: draft.fromAccountId,
+      toAccountId: draft.toAccountId,
+      categoryId: draft.categoryId,
+      description: draft.description,
+      installments: draft.installments,
+      annualInterestRate: draft.annualInterestRate,
+      day: '2026-11-02',
+      draftId: draft.id,
+    };
+    fakes.drafts.drafts = [draft];
+
+    const { harness, element } = await open('/transactions');
+    await TestBed.inject(Router).navigateByUrl('/transactions/new/expense', {
+      state: { [PREFILL_STATE_KEY]: prefill },
+    });
+    await settle(harness);
+
+    await TestBed.inject(Router).navigateByUrl('/transactions/new/income', { state: {} });
+    await settle(harness);
+    choose(element, 'transaction-account', 'Bancolombia', harness);
+    choose(element, 'transaction-category', 'Salario', harness);
+    submit(element);
+    await settle(harness);
+
+    expect(fakes.drafts.confirmed.has(draft.id)).toBe(false);
+    expect(fakes.transactions.lastDraft).toMatchObject({ type: 'income', toAccountId: 2 });
+  });
+
+  it('switches transaction type instead of reapplying the previous navigation prefill', async () => {
+    const prefill: TransactionPrefill = {
+      type: 'expense',
+      amount: 1000,
+      fromAccountId: 3,
+      toAccountId: null,
+      categoryId: 1,
+      description: 'Quick entry',
+      installments: null,
+      annualInterestRate: null,
+      day: null,
+      draftId: null,
+    };
+    const { harness, element } = await open('/transactions');
+    await TestBed.inject(Router).navigateByUrl('/transactions/new/expense', {
+      state: { [PREFILL_STATE_KEY]: prefill },
+    });
+    await settle(harness);
+
+    query<HTMLAnchorElement>(element, 'type-income')!.click();
+    await settle(harness);
+
+    expect(optionLabels(element, 'transaction-category', harness)).toContain('Salario');
   });
 
   it('review A2: ignores an invalid hidden rate after choosing no interest', async () => {
@@ -1272,6 +1345,88 @@ describe('TransactionPanelComponent', () => {
       });
     });
 
+    it('asks to confirm «Record without interest» before saving installments without a rate (phase 06)', async () => {
+      const { harness, element } = await openCardExpense();
+      click(element, 'installments-3');
+      await settle(harness);
+
+      submit(element);
+      await settle(harness);
+
+      // No se asume en silencio que la compra a cuotas no tiene intereses.
+      expect(fakes.transactions.lastDraft).toBeNull();
+      const prompt = query(element, 'no-interest-prompt')!;
+      expect(prompt.getAttribute('role')).toBe('alert');
+      expect(prompt.textContent).toContain("You're about to record a purchase in 3 installments with no interest.");
+
+      click(element, 'confirm-no-interest');
+      await settle(harness);
+
+      expect(fakes.transactions.lastDraft).toMatchObject({ installments: 3, annualInterestRate: null });
+    });
+
+    it('«Add the rate» chooses with interest and keeps the purchase unsaved until the rate is written (phase 06)', async () => {
+      const { harness, element } = await openCardExpense();
+      click(element, 'installments-3');
+      await settle(harness);
+      submit(element);
+      await settle(harness);
+
+      click(element, 'add-interest-rate');
+      await settle(harness);
+
+      expect(query(element, 'no-interest-prompt')).toBeNull();
+      expect(query(element, 'with-interest')!.getAttribute('aria-pressed')).toBe('true');
+      expect(query(element, 'transaction-interest-rate')).toBeTruthy();
+      expect(fakes.transactions.lastDraft).toBeNull();
+    });
+
+    it('does not ask again when «Without interest» was chosen on purpose, nor for a single installment (phase 06)', async () => {
+      const { harness, element } = await openCardExpense();
+      submit(element);
+      await settle(harness);
+      expect(query(element, 'no-interest-prompt')).toBeNull();
+      expect(fakes.transactions.lastDraft).toMatchObject({ installments: 1 });
+    });
+
+    it('shows the principal, the estimated interest and the projected total of the plan (phase 06)', async () => {
+      fakes.transactions.previewResult = {
+        installmentAmount: 112000,
+        totalInterest: 36000,
+        totalAmount: 336000,
+        principal: 300000,
+        estimatedInterest: 36000,
+        projectedTotal: 336000,
+        interestIsEstimated: true,
+        withoutInterest: false,
+        schedule: [
+          { number: 1, year: 2026, month: 11, statementDate: '2026-11-15', principal: 100000, interest: 12000, amount: 112000 },
+          { number: 2, year: 2026, month: 12, statementDate: '2026-12-15', principal: 100000, interest: 12000, amount: 112000 },
+          { number: 3, year: 2027, month: 1, statementDate: '2027-01-15', principal: 100000, interest: 12000, amount: 112000 },
+        ],
+        budgetImpact: [],
+      };
+      const { harness, element } = await openCardExpense();
+      click(element, 'installments-3');
+      await waitForPlan(harness);
+
+      expect(query(element, 'installments-principal')?.textContent).toContain('300,000');
+      expect(query(element, 'installments-count')?.textContent?.trim()).toBe('3');
+      expect(query(element, 'installments-interest')?.textContent).toContain('36,000');
+      expect(query(element, 'installments-interest-estimated')?.textContent?.trim()).toBe('Estimated');
+      expect(query(element, 'installments-total')?.textContent).toContain('336,000');
+      expect(query(element, 'installments-estimate-note')?.textContent).toContain('The interest is an IncomeGuardian estimate');
+    });
+
+    it('says the plan has no interest when there is no rate (phase 06)', async () => {
+      const { harness, element } = await openCardExpense();
+      click(element, 'installments-3');
+      await waitForPlan(harness);
+
+      expect(query(element, 'installments-interest-estimated')).toBeNull();
+      expect(query(element, 'installments-estimate-note')?.textContent).toContain('No rate: this plan includes no interest.');
+    });
+
     it('drops the rate when going back to no interest', async () => {
       const { harness, element } = await openCardExpense();
       click(element, 'installments-3');
@@ -1294,6 +1449,11 @@ describe('TransactionPanelComponent', () => {
         installmentAmount: 200000,
         totalInterest: 0,
         totalAmount: 400000,
+        principal: 400000,
+        estimatedInterest: 0,
+        projectedTotal: 400000,
+        interestIsEstimated: true,
+        withoutInterest: true,
         schedule: [
           { number: 1, year: 2026, month: 11, statementDate: '2026-11-15', principal: 200000, interest: 0, amount: 200000 },
           { number: 2, year: 2026, month: 12, statementDate: '2026-12-15', principal: 200000, interest: 0, amount: 200000 },
@@ -1333,6 +1493,11 @@ describe('TransactionPanelComponent', () => {
         installmentAmount: 100000,
         totalInterest: 0,
         totalAmount: 300000,
+        principal: 300000,
+        estimatedInterest: 0,
+        projectedTotal: 300000,
+        interestIsEstimated: true,
+        withoutInterest: true,
         schedule: [{ number: 1, year: 2026, month: 11, statementDate: '2026-11-15', principal: 100000, interest: 0, amount: 100000 }],
         budgetImpact: [impact({ installmentNumber: 1, budgetAmount: null, projectedAvailable: null, percentUsed: null })],
       };
@@ -1351,6 +1516,11 @@ describe('TransactionPanelComponent', () => {
         installmentAmount: 100000,
         totalInterest: 0,
         totalAmount: 500000,
+        principal: 500000,
+        estimatedInterest: 0,
+        projectedTotal: 500000,
+        interestIsEstimated: true,
+        withoutInterest: true,
         schedule: [{ number: 1, year: 2026, month: 11, statementDate: '2026-11-15', principal: 100000, interest: 0, amount: 100000 }],
         budgetImpact: [1, 2, 3, 4, 5].map((number) => impact({ installmentNumber: number, month: number })),
       };
@@ -1437,6 +1607,8 @@ describe('TransactionPanelComponent', () => {
       const [year, month] = dateValue(element).split('-').map(Number);
       const later = month === 12 ? { year: year + 1, month: 1 } : { year, month: month + 1 };
       fakes.transactions.failWith = new TransactionError('Closed.', TransactionErrorCode.PeriodClosed, later);
+      // Fase 06: a varias cuotas sin tasa se elige a propósito «Sin interés».
+      click(element, 'without-interest');
 
       submit(element);
       await settle(harness);

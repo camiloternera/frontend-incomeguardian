@@ -10,12 +10,26 @@ import { LanguageService } from '@core/i18n/language.service';
 import { ThemeService } from '@core/theme/theme.service';
 import { dayPattern, longDayPattern, shortDayPattern } from '@shared/dates/date-patterns';
 import { moneyDigits } from '@shared/money/money-format';
-import { GetAccountUseCase, GetCardStatementUseCase } from '../../../application/account-use-cases';
+import { InfoTooltipComponent } from '@shared/ui/info-tooltip/info-tooltip.component';
+import {
+  ClearCardInterestUseCase,
+  ConfirmCardInterestUseCase,
+  GetAccountUseCase,
+  GetCardStatementUseCase,
+  InterestTarget,
+} from '../../../application/account-use-cases';
 import { Account, isCreditCard } from '../../../domain/account';
 import { AccountError, AccountErrorCode } from '../../../domain/account-error';
-import { CardStatement, canPayStatement } from '../../../domain/card-statement';
+import { CardStatement, StatementItem, canConfirmItemInterest, canPayStatement } from '../../../domain/card-statement';
 import { CardMonth } from '../../../domain/credit-card-calendar';
 import { MoneyPipe } from '@shared/money/money.pipe';
+import { InterestEditorComponent } from '../../components/interest-editor/interest-editor.component';
+
+/** Clave del interés que se edita: `item-<installmentId>` o `statement`. */
+type EditKey = string;
+
+/** Clave del editor del interés total del extracto. */
+const STATEMENT_KEY = 'statement';
 
 /** Estado de la vista: cargando, listo, error al cargar o cuenta que no es una tarjeta (o no existe). */
 type PageStatus = 'loading' | 'ready' | 'error' | 'notFound';
@@ -29,13 +43,24 @@ const LIST_URL = '/accounts';
  */
 @Component({
   selector: 'app-card-statement-page',
-  imports: [MoneyPipe, DatePipe, RouterLink, TranslocoDirective, LucideChevronLeft, LucideChevronRight],
+  imports: [
+    MoneyPipe,
+    DatePipe,
+    RouterLink,
+    TranslocoDirective,
+    LucideChevronLeft,
+    LucideChevronRight,
+    InfoTooltipComponent,
+    InterestEditorComponent,
+  ],
   templateUrl: './card-statement-page.component.html',
   host: { class: 'block' },
 })
 export class CardStatementPageComponent {
   private readonly getAccount = inject(GetAccountUseCase);
   private readonly getStatement = inject(GetCardStatementUseCase);
+  private readonly confirmInterest = inject(ConfirmCardInterestUseCase);
+  private readonly clearInterest = inject(ClearCardInterestUseCase);
   private readonly router = inject(Router);
   private readonly transloco = inject(TranslocoService);
 
@@ -54,6 +79,15 @@ export class CardStatementPageComponent {
   protected readonly statement = signal<CardStatement | null>(null);
   /** Mientras llega otro mes, se conserva el extracto anterior en pantalla. */
   protected readonly isChangingMonth = signal(false);
+
+  /** Interés que se está editando; null si ninguno. */
+  protected readonly editing = signal<EditKey | null>(null);
+  /** Clave del interés cuya acción está en curso (confirmar o quitar). */
+  protected readonly busyKey = signal<EditKey | null>(null);
+  /** Error del backend junto al control de la acción que falló. */
+  protected readonly actionError = signal<{ key: EditKey; message: string } | null>(null);
+  protected readonly statementKey = STATEMENT_KEY;
+  protected readonly canConfirmItemInterest = canConfirmItemInterest;
 
   private accountId: number | null = null;
   private requestedMonth: CardMonth | undefined;
@@ -88,6 +122,8 @@ export class CardStatementPageComponent {
         }
 
         const sameAccount = id === this.accountId;
+        this.editing.set(null);
+        this.actionError.set(null);
         this.accountId = id;
         this.requestedMonth = month ?? undefined;
 
@@ -137,6 +173,86 @@ export class CardStatementPageComponent {
   /** Nombre del mes de corte, por ejemplo «noviembre de 2026». */
   protected monthDate(month: CardMonth): string {
     return monthDate(month);
+  }
+
+  /** Clave del editor de una cuota. */
+  protected itemKey(item: StatementItem): EditKey {
+    return `item-${item.installmentId}`;
+  }
+
+  /** Abre el editor del interés de una cuota o del total del extracto; cierra cualquier otro. */
+  protected startEdit(key: EditKey): void {
+    this.actionError.set(null);
+    this.editing.set(key);
+  }
+
+  protected cancelEdit(): void {
+    this.actionError.set(null);
+    this.editing.set(null);
+  }
+
+  /** Error que corresponde a un control, si la última acción fallida fue la suya. */
+  protected errorFor(key: EditKey): string | null {
+    const error = this.actionError();
+
+    return error?.key === key ? error.message : null;
+  }
+
+  /** Confirma o corrige el interés de una cuota. */
+  protected saveItem(item: StatementItem, billedInterest: number): void {
+    this.run(this.itemKey(item), { kind: 'installment', installmentId: item.installmentId }, billedInterest);
+  }
+
+  /** Quita la confirmación del interés de una cuota. */
+  protected clearItem(item: StatementItem): void {
+    this.run(this.itemKey(item), { kind: 'installment', installmentId: item.installmentId }, null);
+  }
+
+  /** Confirma o corrige el interés total del extracto. */
+  protected saveStatement(billedInterest: number): void {
+    const statement = this.statement();
+
+    if (statement) {
+      this.run(STATEMENT_KEY, { kind: 'statement', month: statement.month }, billedInterest);
+    }
+  }
+
+  /** Quita el interés total del extracto. */
+  protected clearStatement(): void {
+    const statement = this.statement();
+
+    if (statement) {
+      this.run(STATEMENT_KEY, { kind: 'statement', month: statement.month }, null);
+    }
+  }
+
+  /** Confirma (con valor) o quita (null) un interés y, si sale bien, recarga el extracto. */
+  private run(key: EditKey, target: InterestTarget, billedInterest: number | null): void {
+    const id = this.accountId;
+
+    if (id === null || this.busyKey() !== null) {
+      return;
+    }
+
+    this.busyKey.set(key);
+    this.actionError.set(null);
+
+    const request =
+      billedInterest === null
+        ? this.clearInterest.execute(id, target)
+        : this.confirmInterest.execute(id, target, billedInterest);
+
+    request.pipe(finalize(() => this.busyKey.set(null))).subscribe({
+      next: () => {
+        this.editing.set(null);
+        this.loadStatement();
+      },
+      error: (error: unknown) =>
+        this.actionError.set({
+          key,
+          message: error instanceof AccountError ? error.message : this.transloco.translate(GENERIC_ERROR_KEY),
+        }),
+    });
   }
 
   private loadStatement(): void {

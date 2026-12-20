@@ -24,6 +24,8 @@ interface ImpactRowView {
   copy: Copy;
   exceeds: boolean;
   estimated: boolean;
+  /** Desglose de lo sumado cuando incluye interés estimado; null si todo es reconocido. */
+  split: Copy | null;
 }
 
 /** Un presupuesto afectado con su resumen y sus meses. */
@@ -103,6 +105,13 @@ export class BudgetPlanImpactComponent {
           key: `${item.year}-${item.month}`,
           exceeds: item.exceedsBy > 0,
           estimated: item.isEstimated,
+          split:
+            item.addedEstimated > 0
+              ? {
+                  key: 'transactions.budgetImpact.split',
+                  params: { recognized: money(item.addedRecognized), estimated: money(item.addedEstimated) },
+                }
+              : null,
           copy: {
             key: item.remaining < 0 ? 'transactions.budgetImpact.rowOver' : 'transactions.budgetImpact.row',
             params: {

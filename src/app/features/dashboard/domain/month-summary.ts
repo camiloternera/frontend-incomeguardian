@@ -70,7 +70,7 @@ export interface PendingObligation {
   dueDate: string;
   /** Lo que falta pagar, ya descontados los pagos parciales. */
   amount: number;
-  /** Parte de `amount` que es interés proyectado (corte aún no hecho). */
+  /** Parte de `amount` que es interés estimado: proyectado (sin corte) o pendiente de confirmar con el extracto. */
   estimatedInterest: number;
   isOverdue: boolean;
 }
@@ -111,13 +111,17 @@ export interface CurrencyMonth {
   operatingCash: number;
   cushionBalance: number;
   totalDebt: number;
+  /** Parte de la deuda que es interés de extractos ya cortados sin confirmar (estimación). */
+  totalDebtEstimated: number;
   /** Obligaciones pendientes dentro del horizonte, vencidas incluidas. */
   committed: number;
-  /** Parte del comprometido que es interés estimado. */
+  /** Parte del comprometido que es interés estimado: de cortes futuros y de extractos cortados sin confirmar. */
   committedEstimated: number;
   voluntaryReserves: number;
   /** Saldo operativo − comprometido − reservas voluntarias. Puede ser negativo. */
   availableToSpend: number;
+  /** El disponible depende de obligaciones con interés estimado (sin confirmar con el banco). */
+  availableIsEstimated: boolean;
   breakdown: ExpenseBreakdown;
   obligations: PendingObligation[];
   flow: CashFlowSummary;
@@ -148,7 +152,8 @@ export type ExpenseComponent = 'direct' | 'installmentPrincipal' | 'interest' | 
 /** Un movimiento o cuota que compone el gasto mensual. */
 export interface MonthlyExpenseItem {
   component: ExpenseComponent;
-  transactionId: number;
+  /** null en el interés confirmado de un extracto que no está distribuido entre compras. */
+  transactionId: number | null;
   installmentNumber: number | null;
   installmentCount: number;
   /** Fecha del movimiento original (ISO con hora). */

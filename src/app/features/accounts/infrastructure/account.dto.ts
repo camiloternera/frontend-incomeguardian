@@ -67,8 +67,35 @@ export interface StatementItemDto {
   number: number;
   installments: number;
   principal: number;
+  /** Interés proyectado. */
   interest: number;
   amount: number;
+  /** Fase 06; opcionales mientras el backend desplegado no los envíe. */
+  installmentId?: number | null;
+  dueDate?: string | null;
+  billedInterest?: number | null;
+  interestDifference?: number | null;
+  interestStatus?: string | null;
+  coveredByStatement?: boolean | null;
+  total?: number | null;
+}
+
+/** Conciliación de intereses del extracto (`interest` de `GET /accounts/{id}/statement`). */
+export interface StatementInterestDto {
+  status: string;
+  projected: number;
+  confirmed: number;
+  estimated: number;
+  individuallyConfirmed: number;
+  statementBilledInterest: number | null;
+  unallocated: number;
+  difference: number | null;
+  statementConfirmedAt: string | null;
+}
+
+/** Cuerpo de `PUT .../installments/{id}/interest` y `PUT .../statements/{y}/{m}/interest`. */
+export interface BilledInterestRequestDto {
+  billedInterest: number;
 }
 
 export interface StatementPaymentDto {
@@ -99,4 +126,12 @@ export interface StatementDto {
   payments?: StatementPaymentDto[] | null;
   previous?: StatementMonthDto | null;
   next?: StatementMonthDto | null;
+  /** Fase 06; opcionales mientras el backend desplegado no los envíe. */
+  interest?: StatementInterestDto | null;
+  principal?: number | null;
+  fees?: number | null;
+  projectedTotal?: number | null;
+  confirmedTotal?: number | null;
+  isEstimated?: boolean | null;
+  canConfirmInterest?: boolean | null;
 }

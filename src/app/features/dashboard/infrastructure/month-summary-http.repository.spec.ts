@@ -157,10 +157,13 @@ describe('MonthSummaryHttpRepository', () => {
           operatingCash: 4_000_000,
           cushionBalance: 3_000_000,
           totalDebt: 2_400_000,
+          // Backend anterior a la fase 06: sin interés estimado, nada es estimado.
+          totalDebtEstimated: 0,
           committed: 200_000,
           committedEstimated: 0,
           voluntaryReserves: 0,
           availableToSpend: 3_800_000,
+          availableIsEstimated: false,
           breakdown: {
             direct: 1_500_000,
             installmentPrincipal: 200_000,
@@ -228,6 +231,74 @@ describe('MonthSummaryHttpRepository', () => {
     );
 
     expect(result!.currencies[0].availableToSpend).toBe(-530_000);
+  });
+
+  it('maps the estimated part of the debt and whether the available depends on estimated interest (phase 06)', () => {
+    let result: { currencies: { totalDebtEstimated: number; availableIsEstimated: boolean; committedEstimated: number }[] } | undefined;
+    repository.summary({ year: 2026, month: 12 }).subscribe((value) => (result = value));
+
+    http.expectOne((req) => req.url === URL).flush(
+      ok({
+        year: 2026,
+        month: 12,
+        currencies: [
+          {
+            currency: 'COP',
+            income: 0,
+            incomePayments: 0,
+            spent: 0,
+            committed: 342_500,
+            committedEstimated: 42_500,
+            totalDebt: 900_000,
+            totalDebtEstimated: 42_500,
+            available: 157_500,
+            availableIsEstimated: true,
+            cash: 500_000,
+          },
+          // Sin el campo, el disponible es estimado si el comprometido tiene interés estimado.
+          { currency: 'USD', income: 0, incomePayments: 0, spent: 0, committed: 100, committedEstimated: 5, available: 0, cash: 100 },
+        ],
+      }),
+    );
+
+    expect(result!.currencies[0]).toMatchObject({ totalDebtEstimated: 42_500, availableIsEstimated: true, committedEstimated: 42_500 });
+    expect(result!.currencies[1]).toMatchObject({ totalDebtEstimated: 0, availableIsEstimated: true });
+  });
+
+  it('keeps the confirmed statement interest without a purchase (transactionId null)', () => {
+    let result: { items: { transactionId: number | null; description: string | null }[] } | undefined;
+    repository.monthlyExpenses({ year: 2026, month: 12 }, 'COP').subscribe((value) => (result = value));
+
+    const breakdown = { direct: 0, installmentPrincipal: 0, interest: 40_000, fees: 0, taxes: 0, total: 40_000, estimatedInterest: 0 };
+    http.expectOne((req) => req.url === `${environment.apiUrl}/api/v1/dashboard/monthly-expenses`).flush(
+      ok({
+        year: 2026,
+        month: 12,
+        currencies: [
+          {
+            currencyId: 1,
+            currency: 'COP',
+            breakdown,
+            items: [
+              {
+                component: 'interest',
+                transactionId: null,
+                installmentCount: 1,
+                date: '2026-12-15T05:00:00Z',
+                recognitionDate: '2026-12-15',
+                description: 'Interés del extracto sin distribuir',
+                categoryName: 'Comisiones bancarias',
+                accountName: 'Visa',
+                amount: 40_000,
+                isEstimated: false,
+              },
+            ],
+          },
+        ],
+      }),
+    );
+
+    expect(result!.items).toEqual([expect.objectContaining({ transactionId: null, description: 'Interés del extracto sin distribuir' })]);
   });
 
   it('reads the monthly spending detail of one currency', () => {

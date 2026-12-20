@@ -64,6 +64,35 @@ export class GetCardStatementUseCase {
   }
 }
 
+/** Qué interés se confirma: el de una cuota o el total del extracto. */
+export type InterestTarget =
+  | { kind: 'installment'; installmentId: number }
+  | { kind: 'statement'; month: CardMonth };
+
+@Injectable()
+export class ConfirmCardInterestUseCase {
+  private readonly repository = inject(AccountRepository);
+
+  /** Confirma o corrige el interés facturado por el banco. */
+  execute(accountId: number, target: InterestTarget, billedInterest: number): Observable<void> {
+    return target.kind === 'installment'
+      ? this.repository.confirmInstallmentInterest(accountId, target.installmentId, billedInterest)
+      : this.repository.confirmStatementInterest(accountId, target.month, billedInterest);
+  }
+}
+
+@Injectable()
+export class ClearCardInterestUseCase {
+  private readonly repository = inject(AccountRepository);
+
+  /** Quita la confirmación: el interés vuelve a ser una estimación. */
+  execute(accountId: number, target: InterestTarget): Observable<void> {
+    return target.kind === 'installment'
+      ? this.repository.clearInstallmentInterest(accountId, target.installmentId)
+      : this.repository.clearStatementInterest(accountId, target.month);
+  }
+}
+
 @Injectable()
 export class ListAccountKindsUseCase {
   private readonly repository = inject(AccountKindRepository);

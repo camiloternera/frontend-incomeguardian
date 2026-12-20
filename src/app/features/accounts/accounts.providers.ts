@@ -1,5 +1,7 @@
 import { Provider } from '@angular/core';
 import {
+  ClearCardInterestUseCase,
+  ConfirmCardInterestUseCase,
   CreateAccountUseCase,
   DeactivateAccountUseCase,
   GetAccountUseCase,
@@ -26,5 +28,7 @@ export function provideAccounts(): Provider[] {
     UpdateAccountUseCase,
     DeactivateAccountUseCase,
     GetCardStatementUseCase,
+    ConfirmCardInterestUseCase,
+    ClearCardInterestUseCase,
   ];
 }

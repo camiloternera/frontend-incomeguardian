@@ -26,6 +26,7 @@ import {
   BudgetPlanMonth,
   BudgetPlanStatus,
   barWidth,
+  hasEstimateWarning,
   isCardMetric,
   kindOf,
 } from '../../../domain/budget-plan';
@@ -65,6 +66,11 @@ export interface PlanCardView {
   remaining: string;
   remainingNegative: boolean;
   overrun: string | null;
+  /**
+   * Advertencia por estimación: si se confirman los intereses estimados el nivel empeora. No es exceso reconocido.
+   * `overrun` es el exceso proyectado, si lo hay.
+   */
+  estimateWarning: { level: BudgetAlertLevel; overrun: string | null } | null;
   /** Porcentaje real con un decimal («112,5 %»); null sin límite. */
   percent: string | null;
   bar: number;
@@ -328,6 +334,12 @@ export class BudgetPlansSectionComponent {
       percent: percentText(status.usagePercentage, locale),
       bar: barWidth(status.usagePercentage),
       level: status.alertLevel,
+      estimateWarning: hasEstimateWarning(status)
+        ? {
+            level: status.projectedAlertLevel,
+            overrun: status.projectedOverrun > status.overrun ? money(status.projectedOverrun) : null,
+          }
+        : null,
       projected: status.hasEstimates
         ? {
             consumption: money(status.projectedConsumption),

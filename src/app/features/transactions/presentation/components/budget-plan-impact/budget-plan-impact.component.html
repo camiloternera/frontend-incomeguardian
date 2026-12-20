@@ -59,6 +59,11 @@
                       >{{ t('transactions.budgetImpact.estimated') }}</span
                     >
                   }
+                  @if (row.split; as split) {
+                    <span data-testid="budget-plan-impact-split" class="block text-[11px] text-ig-muted">{{
+                      t(split.key, split.params)
+                    }}</span>
+                  }
                 </li>
               }
             </ul>
