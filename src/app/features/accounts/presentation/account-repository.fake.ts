@@ -95,7 +95,28 @@ export class FakeAccountRepository extends AccountRepository {
     payments: [],
     previous: null,
     next: null,
+    interest: {
+      status: 'projected',
+      projected: 0,
+      confirmed: 0,
+      estimated: 0,
+      individuallyConfirmed: 0,
+      statementBilledInterest: null,
+      unallocated: 0,
+      difference: null,
+      statementConfirmedAt: null,
+    },
+    principal: 0,
+    fees: 0,
+    projectedTotal: 250000,
+    confirmedTotal: 250000,
+    isEstimated: false,
+    canConfirmInterest: false,
   };
+  /** Llamadas de confirmar o quitar intereses, en orden, para que los tests las comprueben. */
+  interestCalls: { action: string; accountId: number; target: number | CardMonth; billedInterest?: number }[] = [];
+  /** Cuántas veces se pidió un extracto. */
+  statementCalls = 0;
   failWith: AccountError | null = null;
   lastDraft: AccountDraft | null = null;
   lastStatementMonth: CardMonth | undefined = undefined;
@@ -135,7 +156,28 @@ export class FakeAccountRepository extends AccountRepository {
 
   statement(id: number, month?: CardMonth): Observable<CardStatement> {
     this.lastStatementMonth = month;
+    this.statementCalls++;
     return this.respond(() => ({ ...this.statementResult, accountId: id, month: month ?? this.statementResult.month }));
+  }
+
+  confirmInstallmentInterest(accountId: number, installmentId: number, billedInterest: number): Observable<void> {
+    this.interestCalls.push({ action: 'confirmInstallment', accountId, target: installmentId, billedInterest });
+    return this.respond(() => undefined);
+  }
+
+  clearInstallmentInterest(accountId: number, installmentId: number): Observable<void> {
+    this.interestCalls.push({ action: 'clearInstallment', accountId, target: installmentId });
+    return this.respond(() => undefined);
+  }
+
+  confirmStatementInterest(accountId: number, month: CardMonth, billedInterest: number): Observable<void> {
+    this.interestCalls.push({ action: 'confirmStatement', accountId, target: month, billedInterest });
+    return this.respond(() => undefined);
+  }
+
+  clearStatementInterest(accountId: number, month: CardMonth): Observable<void> {
+    this.interestCalls.push({ action: 'clearStatement', accountId, target: month });
+    return this.respond(() => undefined);
   }
 
   private fromDraft(

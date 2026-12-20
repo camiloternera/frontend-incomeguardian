@@ -129,11 +129,14 @@ function toCurrency(item: CurrencyMonthDto): MonthSummary['currencies'][number] 
     operatingCash,
     cushionBalance: item.cushionBalance ?? 0,
     totalDebt: item.totalDebt ?? 0,
+    totalDebtEstimated: item.totalDebtEstimated ?? 0,
     committed: item.committed,
     committedEstimated: item.committedEstimated ?? 0,
     voluntaryReserves: item.voluntaryReserves ?? 0,
     // El backend siempre lo envía; el respaldo solo cubre una respuesta incompleta y no se recalcula aparte.
     availableToSpend: item.available ?? operatingCash - item.committed - (item.voluntaryReserves ?? 0),
+    // Sin el campo (backend anterior a la fase 06), el disponible es estimado si el comprometido tiene interés estimado.
+    availableIsEstimated: item.availableIsEstimated ?? (item.committedEstimated ?? 0) > 0,
     breakdown: toBreakdown(item.expenseBreakdown),
     obligations: (item.obligations ?? []).map((obligation) => ({
       accountId: obligation.accountId,
@@ -182,7 +185,7 @@ function toDetail(dto: MonthlyExpensesDto, currency: string): MonthlyExpenseDeta
         ? [
             {
               component,
-              transactionId: item.transactionId,
+              transactionId: item.transactionId ?? null,
               installmentNumber: item.installmentNumber ?? null,
               installmentCount: item.installmentCount,
               date: item.date,

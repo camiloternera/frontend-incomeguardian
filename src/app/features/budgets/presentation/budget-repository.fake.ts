@@ -247,6 +247,17 @@ export function planStatus(
   const scheduledAmount = overrides.scheduledAmount ?? 0;
   const usage = limit > 0 ? Math.round((consumption / limit) * 1000) / 10 : null;
   const projectedConsumption = consumption + estimatedAmount;
+  const projectedUsage = limit > 0 ? Math.round((projectedConsumption / limit) * 1000) / 10 : null;
+  const levelOf = (percent: number | null): BudgetPlanStatus['alertLevel'] =>
+    percent === null
+      ? 'none'
+      : percent >= 100
+        ? 'exceeded'
+        : percent >= plan.criticalPercent
+          ? 'critical'
+          : percent >= plan.warningPercent
+            ? 'warning'
+            : 'none';
 
   return {
     plan,
@@ -264,8 +275,9 @@ export function planStatus(
     scheduledAmount,
     estimatedAmount,
     hasEstimates: estimatedAmount > 0,
-    alertLevel:
-      usage === null ? 'none' : usage >= 100 ? 'exceeded' : usage >= plan.criticalPercent ? 'critical' : usage >= plan.warningPercent ? 'warning' : 'none',
+    alertLevel: levelOf(usage),
+    projectedAlertLevel: levelOf(projectedUsage),
+    projectedOverrun: Math.max(0, projectedConsumption - limit),
     pendingPayment: null,
     breakdown: [],
     ...overrides,

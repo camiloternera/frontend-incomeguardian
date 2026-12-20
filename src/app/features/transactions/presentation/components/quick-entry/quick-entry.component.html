@@ -237,6 +237,36 @@
 
       <p class="m-0 text-[13px] text-ig-muted" data-testid="quick-date">{{ t('transactions.quick.today') }}</p>
 
+      @if (showNoInterestPrompt()) {
+        <div
+          data-testid="quick-no-interest-prompt"
+          class="flex flex-col gap-3 rounded-lg border border-ig-warning px-4 py-3 text-[14px]"
+          role="alert"
+        >
+          <p class="m-0">{{ t('transactions.quick.noInterestPrompt', { count: form.controls.installments.value }) }}</p>
+          <div class="flex flex-wrap gap-2">
+            <button
+              data-testid="quick-confirm-no-interest"
+              class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-border bg-transparent px-4 text-[14px] font-bold text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+              type="button"
+              [disabled]="busy()"
+              (click)="confirmNoInterest()"
+            >
+              {{ t('transactions.quick.confirmNoInterest') }}
+            </button>
+            <button
+              data-testid="quick-add-rate"
+              class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-border bg-transparent px-4 text-[14px] font-bold text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+              type="button"
+              [disabled]="busy()"
+              (click)="addInterestRate()"
+            >
+              {{ t('transactions.quick.addRate') }}
+            </button>
+          </div>
+        </div>
+      }
+
       @if (formError()) {
         <p data-testid="quick-error" class="m-0 rounded-lg border border-ig-border px-4 py-3 text-[14px]" role="alert">
           {{ formError() }}

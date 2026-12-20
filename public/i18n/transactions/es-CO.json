@@ -166,8 +166,8 @@
       "plan": "Plan de cuotas",
       "split": "capital {{principal}} + interés {{interest}}",
       "firstStatement": "Primera cuota en el corte del",
-      "totalInterest": "Intereses",
-      "total": "Total que pagarás",
+      "totalInterest": "Interés estimado",
+      "total": "Total proyectado",
       "single": "Una sola cuota de {{amount}} en el extracto de {{month}} (corte el {{date}}).",
       "impactTitle": "Impacto proyectado en el presupuesto de {{category}}",
       "impactBody": "Cada cuota consume el presupuesto del mes de su fecha límite de pago. Es solo una proyección: no cambiamos ningún límite de tu presupuesto.",
@@ -184,7 +184,14 @@
       "closedMonth": "Una cuota cae en {{month}}, que está cerrado. Reábrelo o cambia la fecha o las cuotas para guardar la compra.",
       "available": "Cupo disponible de {{name}}",
       "availableAfter": "Después de esta compra",
-      "submit": "Guardar gasto a {{count}} cuotas"
+      "submit": "Guardar gasto a {{count}} cuotas",
+      "principal": "Capital",
+      "estimatedTag": "Estimado",
+      "estimateNote": "El interés es una estimación de IncomeGuardian con la tasa que escribiste. El valor real lo confirmas con el extracto de tu banco.",
+      "withoutInterestNote": "Sin tasa: este plan no incluye intereses. Si tu banco cobra intereses, elige «Con interés» y escribe la tasa.",
+      "noInterestPrompt": "Vas a registrar una compra a {{count}} cuotas sin intereses. ¿Tu banco no cobra intereses en esta compra? Si sí cobra, agrega la tasa.",
+      "confirmNoInterest": "Registrar sin intereses",
+      "addRate": "Agregar la tasa"
     },
     "pay": {
       "title": "Pagar {{name}}",
@@ -274,7 +281,8 @@
     "TRANSACTIONS_BULK_EMPTY": "Elige al menos un movimiento.",
     "TRANSACTIONS_BULK_TOO_MANY": "Puedes categorizar hasta {{bulkMax}} movimientos a la vez.",
     "TRANSACTION_DRAFT_NOT_FOUND": "No encontramos ese borrador.",
-    "TRANSACTION_DRAFT_ALREADY_CONFIRMED": "Ese borrador ya se confirmó: su movimiento está en la lista."
+    "TRANSACTION_DRAFT_ALREADY_CONFIRMED": "Ese borrador ya se confirmó: su movimiento está en la lista.",
+    "TRANSACTION_INTEREST_CONFIRMED": "Este movimiento tiene intereses conciliados con el extracto del banco. Quita esas confirmaciones antes de editarlo o eliminarlo."
   },
   "systemCategories": {
     "CARD_PAYMENT": "Pago de tarjeta",
@@ -286,7 +294,7 @@
     "loading": "Cargando el movimiento…",
     "installmentsOf": "{{count}} cuotas de {{amount}}",
     "rate": "{{rate}} % EA",
-    "interest": "Intereses",
+    "interest": "Intereses proyectados",
     "total": "Total a pagar",
     "remaining": "Faltan",
     "remainingValue": "{{count}} cuotas · {{amount}}",
@@ -296,7 +304,7 @@
       "number": "Cuota",
       "month": "Mes de corte",
       "principal": "Capital",
-      "interest": "Interés",
+      "interest": "Interés proyectado",
       "amount": "Cuota"
     },
     "state": {
@@ -310,14 +318,16 @@
     "viewBudget": "Ver presupuesto",
     "afterCutAdvance": "El avance fue después del corte de su mes, así que la primera cuota cayó en {{month}}.",
     "advanceBudgetTitle": "El avance en el presupuesto",
-    "advanceBudgetBody": "El avance no cuenta como gasto. Los intereses de cada cuota y la comisión sí: cuentan en Comisiones bancarias, en el mes de su corte.",
+    "advanceBudgetBody": "El avance no cuenta como gasto. La comisión sí, y los intereses de cada cuota cuentan en Comisiones bancarias cuando los confirmas con el extracto; mientras tanto se muestran como estimados.",
     "category": {
       "label": "Categoría",
       "help": "Cambiarla no modifica el monto, los saldos ni las cuotas.",
       "saving": "Guardando categoría…",
       "saved": "Categoría actualizada. El monto y los saldos no cambiaron."
     },
-    "uncategorizedBudget": "Sin categoría, las cuotas cuentan en el gasto del mes pero no consumen ningún presupuesto. Al categorizarla, consumen el presupuesto de esa categoría sin cambiar su límite."
+    "uncategorizedBudget": "Sin categoría, las cuotas cuentan en el gasto del mes pero no consumen ningún presupuesto. Al categorizarla, consumen el presupuesto de esa categoría sin cambiar su límite.",
+    "billedInterest": "Facturado: {{amount}}",
+    "interestPending": "Pendiente de confirmar con el extracto"
   },
   "delete": {
     "question": "¿Eliminar «{{name}}»?",
@@ -350,7 +360,7 @@
     "subtitle": "Monto y cuenta. Lo demás es opcional y la fecha es hoy.",
     "installments": "Cuotas",
     "installmentsOption": "{{count}} cuota(s)",
-    "installmentsHint": "Sin interés. Para agregar tasa, usa «Más opciones».",
+    "installmentsHint": "Sin tasa en el registro rápido: te pediremos confirmar que no tiene intereses, o agrega la tasa en «Más opciones».",
     "descriptionPlaceholder": "Ej.: D1, almuerzo, taxi",
     "uncategorized": "Sin categoría",
     "accountRequired": "Elige la cuenta.",
@@ -372,7 +382,10 @@
     },
     "savedDraft": "Borrador guardado. No afecta tus saldos hasta confirmarlo.",
     "another": "Registrar otro",
-    "done": "Listo"
+    "done": "Listo",
+    "noInterestPrompt": "Esta compra a {{count}} cuotas se registrará sin intereses. Si tu banco cobra intereses, agrega la tasa en «Más opciones».",
+    "confirmNoInterest": "Registrar sin intereses",
+    "addRate": "Agregar la tasa"
   },
   "drafts": {
     "title": "Borradores",
@@ -418,6 +431,7 @@
       "cardPurchases": "Nuevas compras con TC: cuenta el valor total en el mes de la compra.",
       "newDebt": "Nuevas compras con TC y avances: cuenta el valor total en el mes del movimiento.",
       "debtObligations": "Obligaciones financieras: cuenta cada cuota en su mes de pago."
-    }
+    },
+    "split": "Reconocido {{recognized}} + interés estimado {{estimated}} (sin confirmar)"
   }
 }

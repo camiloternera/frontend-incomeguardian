@@ -837,11 +837,31 @@
                               <dt class="text-ig-muted">{{ t('transactions.form.installments.firstStatement') }}</dt>
                               <dd class="m-0 text-right">{{ first.statementDate | date: day() : 'UTC' : locale() }}</dd>
                             }
-                            <dt class="text-ig-muted">{{ t('transactions.form.installments.totalInterest') }}</dt>
-                            <dd data-testid="installments-interest" class="m-0 text-right">{{ money(plan.totalInterest) }}</dd>
+                            <dt class="text-ig-muted">{{ t('transactions.form.installments.principal') }}</dt>
+                            <dd data-testid="installments-principal" class="m-0 text-right">{{ money(plan.principal) }}</dd>
+                            <dt class="text-ig-muted">{{ t('transactions.form.installments.count') }}</dt>
+                            <dd data-testid="installments-count" class="m-0 text-right">{{ plan.schedule.length }}</dd>
+                            <dt class="text-ig-muted">
+                              {{ t('transactions.form.installments.totalInterest') }}
+                              @if (plan.interestIsEstimated && !plan.withoutInterest) {
+                                <span
+                                  data-testid="installments-interest-estimated"
+                                  class="ml-1 rounded-full border border-dashed border-ig-border px-1.5 text-[11px]"
+                                  >{{ t('transactions.form.installments.estimatedTag') }}</span
+                                >
+                              }
+                            </dt>
+                            <dd data-testid="installments-interest" class="m-0 text-right">{{ money(plan.estimatedInterest) }}</dd>
                             <dt class="text-ig-muted">{{ t('transactions.form.installments.total') }}</dt>
-                            <dd data-testid="installments-total" class="m-0 text-right font-bold">{{ money(plan.totalAmount) }}</dd>
+                            <dd data-testid="installments-total" class="m-0 text-right font-bold">{{ money(plan.projectedTotal) }}</dd>
                           </dl>
+                          <p data-testid="installments-estimate-note" class="m-0 text-[12px] text-ig-muted">
+                            {{
+                              plan.withoutInterest
+                                ? t('transactions.form.installments.withoutInterestNote')
+                                : t('transactions.form.installments.estimateNote')
+                            }}
+                          </p>
                         </div>
 
                         @if (plan.budgetImpact.length) {
@@ -1004,6 +1024,34 @@
             >
               {{ formError() }}
             </p>
+          }
+
+          @if (showNoInterestPrompt()) {
+            <div
+              data-testid="no-interest-prompt"
+              class="flex flex-col gap-3 rounded-lg border border-ig-warning px-4 py-3 text-[14px]"
+              role="alert"
+            >
+              <p class="m-0">{{ t('transactions.form.installments.noInterestPrompt', { count: formValue().installments }) }}</p>
+              <div class="flex flex-wrap gap-2">
+                <button
+                  data-testid="confirm-no-interest"
+                  class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-border bg-transparent px-4 text-[14px] font-bold text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                  type="button"
+                  (click)="confirmNoInterest()"
+                >
+                  {{ t('transactions.form.installments.confirmNoInterest') }}
+                </button>
+                <button
+                  data-testid="add-interest-rate"
+                  class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-border bg-transparent px-4 text-[14px] font-bold text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                  type="button"
+                  (click)="addInterestRate()"
+                >
+                  {{ t('transactions.form.installments.addRate') }}
+                </button>
+              </div>
+            </div>
           }
 
           <div class="flex flex-wrap items-center justify-end gap-2 border-t border-ig-border pt-6">

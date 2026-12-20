@@ -35,7 +35,7 @@
       "usedAfter": "de lo planeado",
       "installmentsSpent": "Cuotas incluidas en el consumo: {{amount}}",
       "overrun": "Presupuesto excedido: {{amount}}",
-      "projected": "Con los intereses estimados, el consumo proyectado es {{spent}} y el restante proyectado, {{available}}.",
+      "projected": "Con los intereses estimados (sin confirmar), el consumo proyectado es {{spent}} y el restante proyectado, {{available}}.",
       "uncategorized": "Gasto sin categoría (no consume presupuesto): {{amount}}"
     },
     "mobile": {
@@ -189,7 +189,7 @@
     "installmentsIncluded": "Cuotas incluidas",
     "remaining": "Presupuesto restante",
     "overrun": "Presupuesto excedido",
-    "estimatedInterest": "Intereses estimados",
+    "estimatedInterest": "Intereses estimados (sin confirmar)",
     "projectedSpent": "Consumo proyectado",
     "projectedRemaining": "Restante proyectado",
     "limitNote": "El límite es el que tú definiste: las compras y las cuotas lo consumen, pero nunca lo cambian.",
@@ -264,7 +264,7 @@
       "cardPurchases": "Controla el valor total de las compras realizadas durante el mes, independientemente del número de cuotas.",
       "newDebt": "Controla el valor total de las compras realizadas durante el mes, independientemente del número de cuotas, y también los avances en efectivo, que son nueva deuda aunque no sean gasto de consumo.",
       "debtObligations": "Controla las cuotas y costos financieros correspondientes al mes, incluyendo los compromisos adquiridos anteriormente. Pagar una cuota no libera este presupuesto.",
-      "estimatedInterest": "Interés de extractos que aún no cortan: es una proyección, no un cobro confirmado.",
+      "estimatedInterest": "Interés que calcula IncomeGuardian para extractos que aún no cortan o que ya cortaron y no has confirmado con tu banco. Es una proyección: no consume el presupuesto hasta que lo confirmes.",
       "overlap": "Un mismo movimiento puede consumir varios presupuestos; sus consumos no se suman entre sí."
     },
     "level": {
@@ -287,7 +287,7 @@
       "installments": "Cuotas de compras con tarjeta",
       "interest": "Intereses confirmados",
       "fees": "Comisiones",
-      "estimatedInterest": "Intereses estimados",
+      "estimatedInterest": "Intereses estimados (sin confirmar)",
       "purchases": "Compras",
       "cashAdvances": "Avances en efectivo",
       "previousInstallments": "Cuotas siguientes de compras ya financiadas",
@@ -362,6 +362,12 @@
       "removing": "Eliminando…",
       "remove": "Eliminar presupuesto",
       "submit": "Guardar presupuesto"
+    },
+    "estimateWarning": {
+      "tag": "Advertencia por estimación",
+      "overrun": "Si se confirman los intereses estimados, excedería en {{amount}}.",
+      "level": "Si se confirman los intereses estimados, pasaría a «{{level}}».",
+      "help": "Esta advertencia usa intereses estimados que aún no confirmas con el extracto de tu banco. No es un exceso reconocido: confirma el interés en el extracto de la tarjeta para saber el valor real."
     }
   }
 }

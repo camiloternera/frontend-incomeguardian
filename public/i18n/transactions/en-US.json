@@ -166,8 +166,8 @@
       "plan": "Installment plan",
       "split": "principal {{principal}} + interest {{interest}}",
       "firstStatement": "First installment on the statement of",
-      "totalInterest": "Interest",
-      "total": "Total you'll pay",
+      "totalInterest": "Estimated interest",
+      "total": "Projected total",
       "single": "A single installment of {{amount}} on the {{month}} statement (closes {{date}}).",
       "impactTitle": "Projected impact on the {{category}} budget",
       "impactBody": "Each installment uses the budget of the month of its payment due date. This is only a projection: we never change any of your budget limits.",
@@ -184,7 +184,14 @@
       "closedMonth": "An installment falls in {{month}}, which is closed. Reopen it, or change the date or the installments to save the purchase.",
       "available": "Available credit on {{name}}",
       "availableAfter": "After this purchase",
-      "submit": "Save expense in {{count}} installments"
+      "submit": "Save expense in {{count}} installments",
+      "principal": "Principal",
+      "estimatedTag": "Estimated",
+      "estimateNote": "The interest is an IncomeGuardian estimate using the rate you entered. You confirm the real amount with your bank statement.",
+      "withoutInterestNote": "No rate: this plan includes no interest. If your bank charges interest, choose “With interest” and enter the rate.",
+      "noInterestPrompt": "You're about to record a purchase in {{count}} installments with no interest. Does your bank really charge no interest on it? If it does, add the rate.",
+      "confirmNoInterest": "Record without interest",
+      "addRate": "Add the rate"
     },
     "pay": {
       "title": "Pay {{name}}",
@@ -274,7 +281,8 @@
     "TRANSACTIONS_BULK_EMPTY": "Choose at least one transaction.",
     "TRANSACTIONS_BULK_TOO_MANY": "You can categorize up to {{bulkMax}} transactions at a time.",
     "TRANSACTION_DRAFT_NOT_FOUND": "We could not find that draft.",
-    "TRANSACTION_DRAFT_ALREADY_CONFIRMED": "That draft was already confirmed: its transaction is in the list."
+    "TRANSACTION_DRAFT_ALREADY_CONFIRMED": "That draft was already confirmed: its transaction is in the list.",
+    "TRANSACTION_INTEREST_CONFIRMED": "This transaction has interest reconciled with the bank statement. Remove those confirmations before editing or deleting it."
   },
   "systemCategories": {
     "CARD_PAYMENT": "Card payment",
@@ -286,7 +294,7 @@
     "loading": "Loading the transaction…",
     "installmentsOf": "{{count}} installments of {{amount}}",
     "rate": "{{rate}}% EA",
-    "interest": "Interest",
+    "interest": "Projected interest",
     "total": "Total to pay",
     "remaining": "Remaining",
     "remainingValue": "{{count}} installments · {{amount}}",
@@ -296,7 +304,7 @@
       "number": "Installment",
       "month": "Statement month",
       "principal": "Principal",
-      "interest": "Interest",
+      "interest": "Projected interest",
       "amount": "Amount"
     },
     "state": {
@@ -310,14 +318,16 @@
     "viewBudget": "View budget",
     "afterCutAdvance": "The advance was after its month's statement closed, so the first installment fell in {{month}}.",
     "advanceBudgetTitle": "The advance in your budget",
-    "advanceBudgetBody": "The advance itself is not spending. Each installment's interest and the fee are: they count in Bank fees, in their statement month.",
+    "advanceBudgetBody": "The cash advance doesn't count as spending. The fee does, and each installment's interest counts under Bank fees once you confirm it with the statement; until then it's shown as estimated.",
     "category": {
       "label": "Category",
       "help": "Changing it does not modify the amount, balances or installments.",
       "saving": "Saving category…",
       "saved": "Category updated. The amount and balances did not change."
     },
-    "uncategorizedBudget": "Without a category, the installments count in the month's spending but use no budget. Once categorized, they use that category's budget without changing its limit."
+    "uncategorizedBudget": "Without a category, the installments count in the month's spending but use no budget. Once categorized, they use that category's budget without changing its limit.",
+    "billedInterest": "Billed: {{amount}}",
+    "interestPending": "Pending confirmation with the statement"
   },
   "delete": {
     "question": "Delete “{{name}}”?",
@@ -350,7 +360,7 @@
     "subtitle": "Amount and account. Everything else is optional and the date is today.",
     "installments": "Installments",
     "installmentsOption": "{{count}} installment(s)",
-    "installmentsHint": "No interest. To add a rate, use “More options”.",
+    "installmentsHint": "Quick entry has no rate: we'll ask you to confirm there's no interest, or add the rate in “More options”.",
     "descriptionPlaceholder": "E.g. groceries, lunch, taxi",
     "uncategorized": "No category",
     "accountRequired": "Choose the account.",
@@ -372,7 +382,10 @@
     },
     "savedDraft": "Draft saved. It does not affect your balances until you confirm it.",
     "another": "Record another",
-    "done": "Done"
+    "done": "Done",
+    "noInterestPrompt": "This purchase in {{count}} installments will be recorded without interest. If your bank charges interest, add the rate in “More options”.",
+    "confirmNoInterest": "Record without interest",
+    "addRate": "Add the rate"
   },
   "drafts": {
     "title": "Drafts",
@@ -418,6 +431,7 @@
       "cardPurchases": "New card purchases: counts the full value in the purchase month.",
       "newDebt": "New card purchases and cash advances: counts the full value in the transaction month.",
       "debtObligations": "Financial obligations: counts each installment in its payment month."
-    }
+    },
+    "split": "Recognized {{recognized}} + estimated interest {{estimated}} (unconfirmed)"
   }
 }

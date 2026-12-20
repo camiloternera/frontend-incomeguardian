@@ -17,6 +17,8 @@ function item(overrides: Partial<BudgetPlanImpactItem> & Pick<BudgetPlanImpactIt
     limit: 500000,
     currentConsumption: 230000,
     added: 320000,
+    addedRecognized: overrides.added ?? 320000,
+    addedEstimated: 0,
     projectedConsumption: 550000,
     remaining: -50000,
     usagePercentage: 110,
@@ -24,6 +26,8 @@ function item(overrides: Partial<BudgetPlanImpactItem> & Pick<BudgetPlanImpactIt
     exceedsBy: 50000,
     alertLevelBefore: 'none',
     alertLevelAfter: 'exceeded',
+    recognizedAlertLevelBefore: 'none',
+    recognizedAlertLevelAfter: 'exceeded',
     isEstimated: false,
     ...overrides,
   };
@@ -210,6 +214,56 @@ describe('Budget impact notice in the transaction form', () => {
     await waitForImpact(harness);
 
     expect(fakes.budgetImpact.requests.at(-1)).toMatchObject({ type: 'transfer', fromAccountId: 20, toAccountId: 3, categoryId: null, amount: 200000 });
+    // Sin comisión escrita no se envía ninguna.
+    expect(fakes.budgetImpact.requests.at(-1)).toMatchObject({ advanceFee: null });
+  });
+
+  it('sends the fee of a cash advance in the impact query (phase 06)', async () => {
+    const { harness, element } = await open('/transactions/new/transfer');
+
+    type(element, 'transaction-amount', '200000');
+    choose(element, 'transaction-from', 'TC Nu', harness);
+    choose(element, 'transaction-to', 'Nequi', harness);
+    await settle(harness);
+    type(element, 'transaction-advance-fee', '15000');
+    await waitForImpact(harness);
+
+    expect(fakes.budgetImpact.requests.at(-1)).toMatchObject({ type: 'transfer', amount: 200000, advanceFee: 15000 });
+  });
+
+  it('splits what is added into recognized and estimated interest (phase 06)', async () => {
+    fakes.budgetImpact.items = [
+      item({
+        planId: 4,
+        name: 'Obligaciones',
+        metric: 'debtObligations',
+        limit: 800000,
+        currentConsumption: 650000,
+        added: 104500,
+        addedRecognized: 100000,
+        addedEstimated: 4500,
+        projectedConsumption: 754500,
+        remaining: 45500,
+        usagePercentage: 94.3,
+        overrun: 0,
+        exceedsBy: 0,
+        alertLevelBefore: 'warning',
+        alertLevelAfter: 'critical',
+        isEstimated: true,
+      }),
+      item({ planId: 3, name: 'Nuevas compras TC Nu', added: 300000, currentConsumption: 0, projectedConsumption: 300000, remaining: 200000, usagePercentage: 60, overrun: 0, exceedsBy: 0, alertLevelAfter: 'none' }),
+    ];
+    const { harness, element } = await open('/transactions/new/expense');
+
+    type(element, 'transaction-amount', '300000');
+    choose(element, 'transaction-account', 'TC Nu', harness);
+    await waitForImpact(harness);
+
+    expect(text(query(query(element, 'budget-plan-impact-4')!, 'budget-plan-impact-split'))).toMatch(
+      /^Recognized COP.100,000 \+ estimated interest COP.4,500 \(unconfirmed\)$/,
+    );
+    // Sin interés estimado no hay desglose.
+    expect(query(query(element, 'budget-plan-impact-3')!, 'budget-plan-impact-split')).toBeNull();
   });
 
   it('excludes the edited transaction from the current use', async () => {

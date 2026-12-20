@@ -429,7 +429,18 @@ export class FakeTransactionRepository extends TransactionRepository {
         };
       });
 
-      return { installmentAmount: amount, totalInterest: 0, totalAmount: request.amount, schedule, budgetImpact: [] };
+      return {
+        installmentAmount: amount,
+        totalInterest: 0,
+        totalAmount: request.amount,
+        principal: request.amount,
+        estimatedInterest: 0,
+        projectedTotal: request.amount,
+        interestIsEstimated: true,
+        withoutInterest: true,
+        schedule,
+        budgetImpact: [],
+      };
     });
   }
 

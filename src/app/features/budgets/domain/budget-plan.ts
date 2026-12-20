@@ -129,7 +129,12 @@ export interface BudgetPlanStatus {
   /** Intereses estimados, no confirmados. */
   estimatedAmount: number;
   hasEstimates: boolean;
+  /** Nivel sobre lo reconocido (consumo confirmado + programado). */
   alertLevel: BudgetAlertLevel;
+  /** Nivel sobre el consumo más los intereses estimados (fase 06). */
+  projectedAlertLevel: BudgetAlertLevel;
+  /** Exceso si se confirman los intereses estimados: MAX(0, proyectado − límite). */
+  projectedOverrun: number;
   /** Solo obligaciones: saldo de extractos con fecha límite en el mes aún sin pagar. */
   pendingPayment: number | null;
   breakdown: BudgetBreakdownItem[];
@@ -272,4 +277,12 @@ export function barWidth(percentage: number | null): number {
 /** Nivel de alerta más grave primero, para ordenar avisos. */
 export function alertSeverity(level: BudgetAlertLevel): number {
   return BUDGET_ALERT_LEVELS.indexOf(level);
+}
+
+/**
+ * Indica si las estimaciones empeoran el nivel: la advertencia por estimación se muestra aparte del exceso
+ * reconocido, porque depende de intereses que el banco aún no confirma.
+ */
+export function hasEstimateWarning(status: Pick<BudgetPlanStatus, 'alertLevel' | 'projectedAlertLevel'>): boolean {
+  return alertSeverity(status.projectedAlertLevel) > alertSeverity(status.alertLevel);
 }

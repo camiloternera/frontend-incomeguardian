@@ -225,6 +225,28 @@
                 </p>
               </div>
 
+              @if (card.estimateWarning; as warning) {
+                <p
+                  data-testid="plan-estimate-warning"
+                  class="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-dashed border-ig-warning px-3 py-2 text-[12px] text-ig-text"
+                >
+                  <span class="rounded-full border border-ig-warning px-2 py-0.5 text-[11px] font-bold text-ig-warning">{{
+                    t('budgets.plans.estimateWarning.tag')
+                  }}</span>
+                  <span>
+                    @if (warning.overrun) {
+                      {{ t('budgets.plans.estimateWarning.overrun', { amount: warning.overrun }) }}
+                    } @else {
+                      {{ t('budgets.plans.estimateWarning.level', { level: t('budgets.plans.level.' + warning.level) }) }}
+                    }
+                  </span>
+                  <app-info-tooltip
+                    [text]="t('budgets.plans.estimateWarning.help')"
+                    [label]="tooltipLabel(t('budgets.plans.estimateWarning.tag'))"
+                  />
+                </p>
+              }
+
               @if (card.scheduled || card.projected || card.pendingPayment) {
                 <ul class="m-0 flex list-none flex-col gap-1 p-0 text-[12px] text-ig-muted">
                   @if (card.scheduled) {

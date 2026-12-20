@@ -27,6 +27,7 @@ import {
   TransactionType,
   UNCATEGORIZED_FILTER,
   isTransactionType,
+  toInstallmentInterestStatus,
 } from '../domain/transaction';
 import { TransactionError, isTransactionErrorCode } from '../domain/transaction-error';
 import {
@@ -84,6 +85,10 @@ function toScheduleItem(dto: InstallmentScheduleItemDto): InstallmentScheduleIte
     principal: dto.principal,
     interest: dto.interest,
     amount: dto.amount,
+    // Solo el detalle trae el estado del interés; la vista previa no lo envía.
+    ...(dto.interestStatus !== undefined
+      ? { billedInterest: dto.billedInterest ?? null, interestStatus: toInstallmentInterestStatus(dto.interestStatus) }
+      : {}),
   };
 }
 
@@ -92,6 +97,11 @@ function toPreview(dto: InstallmentPreviewDto): InstallmentPreview {
     installmentAmount: dto.installmentAmount,
     totalInterest: dto.totalInterest,
     totalAmount: dto.totalAmount,
+    principal: dto.principal ?? dto.totalAmount - dto.totalInterest,
+    estimatedInterest: dto.estimatedInterest ?? dto.totalInterest,
+    projectedTotal: dto.projectedTotal ?? dto.totalAmount,
+    interestIsEstimated: dto.interestIsEstimated ?? true,
+    withoutInterest: dto.withoutInterest ?? dto.totalInterest === 0,
     schedule: (dto.schedule ?? []).map(toScheduleItem),
     budgetImpact: (dto.budgetImpact ?? []).map((item) => ({
       year: item.year,

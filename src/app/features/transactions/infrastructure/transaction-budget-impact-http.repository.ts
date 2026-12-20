@@ -30,6 +30,7 @@ export function toImpactRequest(request: BudgetPlanImpactRequest): BudgetImpactR
     date: request.date,
     installments: request.installments,
     annualInterestRate: request.annualInterestRate,
+    advanceFee: request.advanceFee,
     excludeTransactionId: request.excludeTransactionId,
   };
 }
@@ -55,6 +56,8 @@ export function toImpactItems(dto: BudgetImpactDto): BudgetPlanImpactItem[] {
         limit: item.limit,
         currentConsumption: item.currentConsumption,
         added: item.added,
+        addedRecognized: item.addedRecognized ?? item.added,
+        addedEstimated: item.addedEstimated ?? 0,
         projectedConsumption: item.projectedConsumption,
         remaining: item.remaining,
         usagePercentage: item.usagePercentage ?? null,
@@ -62,6 +65,8 @@ export function toImpactItems(dto: BudgetImpactDto): BudgetPlanImpactItem[] {
         exceedsBy: item.exceedsBy ?? 0,
         alertLevelBefore: levelOf(item.alertLevelBefore),
         alertLevelAfter: levelOf(item.alertLevelAfter),
+        recognizedAlertLevelBefore: levelOf(item.recognizedAlertLevelBefore ?? item.alertLevelBefore),
+        recognizedAlertLevelAfter: levelOf(item.recognizedAlertLevelAfter ?? item.alertLevelAfter),
         isEstimated: item.isEstimated === true,
       },
     ];

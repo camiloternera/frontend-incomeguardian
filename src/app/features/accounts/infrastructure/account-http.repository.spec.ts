@@ -5,6 +5,8 @@ import { environment } from '@env/environment';
 import { translocoTesting } from '@core/i18n/i18n.testing';
 import { AccountError, AccountErrorCode } from '../domain/account-error';
 import { AccountHttpRepository } from './account-http.repository';
+import accountsEnUS from '../../../../../public/i18n/accounts/en-US.json';
+import accountsEsCO from '../../../../../public/i18n/accounts/es-CO.json';
 
 const URL = `${environment.apiUrl}/api/v1/accounts`;
 
@@ -380,12 +382,149 @@ describe('AccountHttpRepository', () => {
             principal: 50000,
             interest: 1500,
             amount: 51500,
+            // Sin los campos de la fase 06, la cuota es una estimación sin confirmar.
+            installmentId: 0,
+            dueDate: null,
+            billedInterest: null,
+            interestDifference: null,
+            interestStatus: 'projected',
+            coveredByStatement: false,
+            total: 51500,
           },
         ],
         payments: [],
         previous: { year: 2026, month: 10 },
         next: null,
+        // Backend anterior a la fase 06: todo el interés es proyectado y estimado, nunca confirmado.
+        interest: {
+          status: 'projected',
+          projected: 1500,
+          confirmed: 0,
+          estimated: 1500,
+          individuallyConfirmed: 0,
+          statementBilledInterest: null,
+          unallocated: 0,
+          difference: null,
+          statementConfirmedAt: null,
+        },
+        principal: 50000,
+        fees: 0,
+        projectedTotal: 400000,
+        confirmedTotal: null,
+        isEstimated: true,
+        canConfirmInterest: false,
       });
+    });
+
+    it('maps the interest reconciliation of the statement and of every installment (phase 06)', () => {
+      let result: unknown;
+      repository.statement(5).subscribe((value) => (result = value));
+
+      const [item] = STATEMENT.items;
+      http.expectOne((req) => req.url === `${URL}/5/statement`).flush(
+        ok({
+          ...STATEMENT,
+          total: 342500,
+          balanceDue: 242500,
+          items: [
+            {
+              ...item,
+              installmentId: 801,
+              dueDate: '2026-12-05',
+              billedInterest: 2000,
+              interestDifference: 500,
+              interestStatus: 'confirmed',
+              coveredByStatement: false,
+              total: 52000,
+            },
+            {
+              ...item,
+              transactionId: 42,
+              installmentId: 802,
+              dueDate: '2026-12-05',
+              billedInterest: null,
+              interestDifference: null,
+              interestStatus: 'pendingConfirmation',
+              coveredByStatement: true,
+              total: 50000,
+            },
+          ],
+          interest: {
+            status: 'confirmed',
+            projected: 3000,
+            confirmed: 100000,
+            estimated: 0,
+            individuallyConfirmed: 2000,
+            statementBilledInterest: 100000,
+            unallocated: 98000,
+            difference: 97000,
+            statementConfirmedAt: '2026-11-20T15:00:00Z',
+          },
+          principal: 100000,
+          fees: 15000,
+          projectedTotal: 118000,
+          confirmedTotal: 342500,
+          isEstimated: false,
+          canConfirmInterest: true,
+        }),
+      );
+
+      expect(result).toMatchObject({
+        total: 342500,
+        balanceDue: 242500,
+        principal: 100000,
+        fees: 15000,
+        projectedTotal: 118000,
+        confirmedTotal: 342500,
+        isEstimated: false,
+        canConfirmInterest: true,
+        interest: {
+          status: 'confirmed',
+          confirmed: 100000,
+          individuallyConfirmed: 2000,
+          statementBilledInterest: 100000,
+          unallocated: 98000,
+          difference: 97000,
+          statementConfirmedAt: '2026-11-20T15:00:00Z',
+        },
+        items: [
+          {
+            installmentId: 801,
+            dueDate: '2026-12-05',
+            interest: 1500,
+            billedInterest: 2000,
+            interestDifference: 500,
+            interestStatus: 'confirmed',
+            coveredByStatement: false,
+            total: 52000,
+          },
+          { installmentId: 802, billedInterest: null, interestStatus: 'pendingConfirmation', coveredByStatement: true, total: 50000 },
+        ],
+      });
+    });
+
+    it('keeps a billed interest of 0 as confirmed (the bank charged nothing), not as unknown', () => {
+      let billed: number | null | undefined;
+      repository.statement(5).subscribe((value) => (billed = value.items[0].billedInterest));
+
+      const [item] = STATEMENT.items;
+      http
+        .expectOne((req) => req.url === `${URL}/5/statement`)
+        .flush(ok({ ...STATEMENT, items: [{ ...item, installmentId: 1, billedInterest: 0, interestStatus: 'confirmed' }] }));
+
+      expect(billed).toBe(0);
+    });
+
+    it('treats an unknown interest status as projected, never as confirmed', () => {
+      let status: string | undefined;
+      repository.statement(5).subscribe((value) => (status = value.items[0].interestStatus));
+
+      const [item] = STATEMENT.items;
+      http
+        .expectOne((req) => req.url === `${URL}/5/statement`)
+        .flush(ok({ ...STATEMENT, items: [{ ...item, interestStatus: 'magic' }] }));
+
+      expect(status).toBe('projected');
     });
 
     it('maps an upcoming statement', () => {
@@ -416,6 +555,83 @@ describe('AccountHttpRepository', () => {
         .flush(failure(AccountErrorCode.NotCreditCard), { status: 400, statusText: 'Bad Request' });
 
       expect((error as AccountError).code).toBe(AccountErrorCode.NotCreditCard);
+    });
+  });
+
+  describe('interest confirmation (phase 06)', () => {
+    it('confirms the billed interest of an installment with a PUT', () => {
+      let done = false;
+      repository.confirmInstallmentInterest(5, 801, 42500).subscribe(() => (done = true));
+
+      const request = http.expectOne(`${URL}/5/installments/801/interest`);
+      expect(request.request.method).toBe('PUT');
+      expect(request.request.body).toEqual({ billedInterest: 42500 });
+      request.flush(ok({ installmentId: 801, billedInterest: 42500, interestStatus: 'confirmed' }));
+
+      expect(done).toBe(true);
+    });
+
+    it('sends 0 when the bank charged no interest', () => {
+      repository.confirmInstallmentInterest(5, 801, 0).subscribe();
+
+      const request = http.expectOne(`${URL}/5/installments/801/interest`);
+      expect(request.request.body).toEqual({ billedInterest: 0 });
+      request.flush(ok({}));
+    });
+
+    it('clears the confirmation of an installment with a DELETE', () => {
+      let done = false;
+      repository.clearInstallmentInterest(5, 801).subscribe(() => (done = true));
+
+      const request = http.expectOne(`${URL}/5/installments/801/interest`);
+      expect(request.request.method).toBe('DELETE');
+      request.flush(ok({ installmentId: 801, billedInterest: null, interestStatus: 'pendingConfirmation' }));
+
+      expect(done).toBe(true);
+    });
+
+    it('confirms and clears the total interest of a statement by its month', () => {
+      repository.confirmStatementInterest(5, { year: 2026, month: 11 }, 100000).subscribe();
+      const put = http.expectOne(`${URL}/5/statements/2026/11/interest`);
+      expect(put.request.method).toBe('PUT');
+      expect(put.request.body).toEqual({ billedInterest: 100000 });
+      put.flush(ok({ billedInterest: 100000, individuallyConfirmed: 60000, unallocated: 40000 }));
+
+      repository.clearStatementInterest(5, { year: 2026, month: 11 }).subscribe();
+      const remove = http.expectOne(`${URL}/5/statements/2026/11/interest`);
+      expect(remove.request.method).toBe('DELETE');
+      remove.flush(ok(null));
+    });
+
+    it.each([
+      [AccountErrorCode.InstallmentNotFound, 404, "We couldn't find that installment on the card."],
+      [AccountErrorCode.InterestAmountInvalid, 400, 'The billed interest must be 0 or more, with at most 3 decimals.'],
+      [AccountErrorCode.InterestNotBilledYet, 409, "That statement hasn't closed yet: billed interest is confirmed after the statement date."],
+      [
+        AccountErrorCode.StatementInterestBelowConfirmed,
+        409,
+        "The statement's total interest can't be less than the interest already confirmed per purchase.",
+      ],
+      [AccountErrorCode.PeriodClosed, 409, 'The statement or due month of this statement is closed. Reopen it to confirm or correct interest.'],
+    ])('translates %s into an AccountError that keeps its code', (code, status, message) => {
+      let error: unknown;
+      repository.confirmInstallmentInterest(5, 801, 1000).subscribe({ error: (value) => (error = value) });
+
+      http.expectOne(`${URL}/5/installments/801/interest`).flush(failure(code), { status, statusText: 'Error' });
+
+      expect(error).toBeInstanceOf(AccountError);
+      expect((error as AccountError).code).toBe(code);
+      expect((error as AccountError).message).toBe(message);
+    });
+
+    it('has a translation for every account error code in both languages', () => {
+      const es = accountsEsCO as { errors: Record<string, string> };
+      const en = accountsEnUS as { errors: Record<string, string> };
+
+      for (const code of Object.values(AccountErrorCode)) {
+        expect(es.errors[code], code).toBeTruthy();
+        expect(en.errors[code], code).toBeTruthy();
+      }
     });
   });
 });

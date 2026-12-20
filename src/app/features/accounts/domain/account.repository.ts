@@ -25,6 +25,18 @@ export abstract class AccountRepository {
 
   /** Extracto de una tarjeta en el mes de corte indicado; sin mes, el del próximo corte. */
   abstract statement(id: number, month?: CardMonth): Observable<CardStatement>;
+
+  /** Confirma o corrige el interés que el banco facturó en una cuota (0: el banco no cobró). Idempotente. */
+  abstract confirmInstallmentInterest(accountId: number, installmentId: number, billedInterest: number): Observable<void>;
+
+  /** Quita la confirmación del interés de una cuota: vuelve a ser una estimación. Idempotente. */
+  abstract clearInstallmentInterest(accountId: number, installmentId: number): Observable<void>;
+
+  /** Confirma el interés TOTAL del extracto, cuando el banco no lo desglosa por compra. Idempotente. */
+  abstract confirmStatementInterest(accountId: number, month: CardMonth, billedInterest: number): Observable<void>;
+
+  /** Quita el interés total del extracto. Idempotente. */
+  abstract clearStatementInterest(accountId: number, month: CardMonth): Observable<void>;
 }
 
 /** Puerto: el catálogo de tipos de cuenta activos, para el selector de tipo. */

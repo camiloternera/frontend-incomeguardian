@@ -65,6 +65,11 @@ const PREVIEW: InstallmentPreview = {
   installmentAmount: 15000,
   totalInterest: 0,
   totalAmount: 45000,
+  principal: 45000,
+  estimatedInterest: 0,
+  projectedTotal: 45000,
+  interestIsEstimated: true,
+  withoutInterest: true,
   schedule: [],
   budgetImpact: [],
 };

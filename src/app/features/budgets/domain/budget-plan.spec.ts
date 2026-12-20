@@ -1,4 +1,4 @@
-import { alertThresholdsValid, barWidth, isValidShape, kindOf, periodValid, shapeOf } from './budget-plan';
+import { alertThresholdsValid, barWidth, hasEstimateWarning, isValidShape, kindOf, periodValid, shapeOf } from './budget-plan';
 
 describe('budget plan rules', () => {
   it('tells the kind from scope, metric and the number of categories', () => {
@@ -45,5 +45,12 @@ describe('budget plan rules', () => {
     expect(barWidth(112.5)).toBe(100);
     expect(barWidth(42)).toBe(42);
     expect(barWidth(null)).toBe(0);
+  });
+
+  it('warns by estimate only when the projected level is worse than the recognized one (phase 06)', () => {
+    expect(hasEstimateWarning({ alertLevel: 'critical', projectedAlertLevel: 'exceeded' })).toBe(true);
+    expect(hasEstimateWarning({ alertLevel: 'none', projectedAlertLevel: 'warning' })).toBe(true);
+    expect(hasEstimateWarning({ alertLevel: 'exceeded', projectedAlertLevel: 'exceeded' })).toBe(false);
+    expect(hasEstimateWarning({ alertLevel: 'warning', projectedAlertLevel: 'warning' })).toBe(false);
   });
 });

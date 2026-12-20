@@ -121,6 +121,11 @@ export class QuickEntryComponent {
     installments: this.formBuilder.control(1),
   });
 
+  /** Se pidió confirmar que la compra a cuotas se registra sin intereses. */
+  private readonly askingNoInterest = signal(false);
+  /** La persona confirmó «Registrar sin intereses» para estas cuotas. */
+  private readonly noInterestConfirmed = signal(false);
+
   private readonly value = toSignal(this.form.valueChanges.pipe(map(() => this.form.getRawValue())), {
     initialValue: this.form.getRawValue(),
   });
@@ -152,6 +157,16 @@ export class QuickEntryComponent {
   protected readonly symbol = computed(() => currencySymbol(this.currency(), this.locale()));
   /** Un gasto con tarjeta puede diferirse a cuotas, como en el formulario completo. */
   protected readonly isCardExpense = computed(() => this.type() === 'expense' && this.selectedAccount()?.isCreditCard === true);
+
+  /**
+   * Compra con tarjeta a 2 cuotas o más: el registro rápido no tiene tasa, así que no se asume en silencio que no
+   * tiene intereses. Se pide «Registrar sin intereses» o agregar la tasa en «Más opciones».
+   */
+  private readonly needsNoInterestConfirmation = computed(
+    () => this.isCardExpense() && this.value().installments > 1 && !this.noInterestConfirmed(),
+  );
+
+  protected readonly showNoInterestPrompt = computed(() => this.askingNoInterest() && this.needsNoInterestConfirmation());
 
   /** Sugerencia visible: no aplicada, no descartada y de una categoría que se puede elegir. */
   protected readonly visibleSuggestion = computed(() => {
@@ -204,6 +219,11 @@ export class QuickEntryComponent {
         this.setType('income');
       }
     });
+
+    // Otro número de cuotas pide confirmar de nuevo que no tiene intereses.
+    this.form.controls.installments.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.noInterestConfirmed.set(false));
 
     this.loadAccounts();
     this.loadCategories();
@@ -289,7 +309,13 @@ export class QuickEntryComponent {
       return;
     }
 
+    if (this.needsNoInterestConfirmation()) {
+      this.askingNoInterest.set(true);
+      return;
+    }
+
     const account = this.selectedAccount();
+    this.askingNoInterest.set(false);
     this.isSubmitting.set(true);
     this.createTransaction
       .execute(draft, this.idempotencyKey)
@@ -312,6 +338,13 @@ export class QuickEntryComponent {
       });
   }
 
+  /** «Registrar sin intereses»: confirma que la compra a cuotas no tiene interés y la registra. */
+  protected confirmNoInterest(): void {
+    this.noInterestConfirmed.set(true);
+    this.askingNoInterest.set(false);
+    this.submit();
+  }
+
   /** Guarda lo escrito como borrador: no afecta saldos ni reportes hasta confirmarlo. */
   protected saveAsDraft(): void {
     if (this.busy()) {
@@ -332,8 +365,13 @@ export class QuickEntryComponent {
       });
   }
 
+  /** Abre el formulario completo con «Con interés» elegido, para escribir la tasa de la compra a cuotas. */
+  protected addInterestRate(): void {
+    this.moreOptions(true);
+  }
+
   /** Abre el formulario completo con lo que ya se escribió. */
-  protected moreOptions(): void {
+  protected moreOptions(askInterestRate = false): void {
     const value = this.form.getRawValue();
     const amount = parseAmount(value.amount);
     const type = this.type();
@@ -348,6 +386,7 @@ export class QuickEntryComponent {
       annualInterestRate: null,
       day: null,
       draftId: null,
+      ...(askInterestRate && this.isCardExpense() && value.installments > 1 ? { askInterestRate: true } : {}),
     };
 
     void this.router.navigate(['/transactions', 'new', type], {
@@ -362,6 +401,8 @@ export class QuickEntryComponent {
     this.saved.set(null);
     this.suggestion.set(null);
     this.form.reset({ amount: '', accountId, description: '', categoryId: null, installments: 1 });
+    this.noInterestConfirmed.set(false);
+    this.askingNoInterest.set(false);
     this.idempotencyKey = newIdempotencyKey();
     setTimeout(() => this.amountInput()?.nativeElement.focus());
   }

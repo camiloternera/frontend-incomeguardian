@@ -36,6 +36,11 @@ export interface InstallmentScheduleItemDto {
   principal: number;
   interest: number;
   amount: number;
+  /** Fase 06, solo en el detalle del movimiento. */
+  id?: number | null;
+  billedInterest?: number | null;
+  interestStatus?: string | null;
+  paymentDay?: number | null;
 }
 
 /** Cuerpo de `POST /api/v1/transactions/installments/preview`. */
@@ -72,6 +77,12 @@ export interface InstallmentPreviewDto {
   installmentAmount: number;
   totalInterest: number;
   totalAmount: number;
+  /** Fase 06; opcionales mientras el backend desplegado no los envíe. */
+  principal?: number | null;
+  estimatedInterest?: number | null;
+  projectedTotal?: number | null;
+  interestIsEstimated?: boolean | null;
+  withoutInterest?: boolean | null;
   schedule: InstallmentScheduleItemDto[];
   budgetImpact?: BudgetImpactDto[] | null;
 }
@@ -204,6 +215,8 @@ export interface BudgetImpactRequestDto {
   date: string | null;
   installments: number | null;
   annualInterestRate: number | null;
+  /** Comisión del avance; el backend la suma al consumo de los presupuestos que la cuentan. */
+  advanceFee: number | null;
   excludeTransactionId: number | null;
 }
 
@@ -227,6 +240,11 @@ export interface BudgetImpactItemDto {
   alertLevelBefore?: string | null;
   alertLevelAfter?: string | null;
   isEstimated?: boolean | null;
+  /** Fase 06. */
+  addedRecognized?: number | null;
+  addedEstimated?: number | null;
+  recognizedAlertLevelBefore?: string | null;
+  recognizedAlertLevelAfter?: string | null;
 }
 
 /** Respuesta de `POST /api/v1/budget-plans/impact`. */

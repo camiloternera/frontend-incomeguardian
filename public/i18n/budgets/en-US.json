@@ -35,7 +35,7 @@
       "usedAfter": "of your plan",
       "installmentsSpent": "Installments included in spending: {{amount}}",
       "overrun": "Budget exceeded by: {{amount}}",
-      "projected": "With estimated interest, projected spending is {{spent}} and projected remaining is {{available}}.",
+      "projected": "With estimated (unconfirmed) interest, projected spending is {{spent}} and projected remaining is {{available}}.",
       "uncategorized": "Uncategorized spending (uses no budget): {{amount}}"
     },
     "mobile": {
@@ -189,7 +189,7 @@
     "installmentsIncluded": "Installments included",
     "remaining": "Remaining budget",
     "overrun": "Budget exceeded",
-    "estimatedInterest": "Estimated interest",
+    "estimatedInterest": "Estimated interest (unconfirmed)",
     "projectedSpent": "Projected spending",
     "projectedRemaining": "Projected remaining",
     "limitNote": "The limit is the one you set: purchases and installments use it, but never change it.",
@@ -264,7 +264,7 @@
       "cardPurchases": "Tracks the full value of the purchases made during the month, regardless of the number of installments.",
       "newDebt": "Tracks the full value of the purchases made during the month, regardless of the number of installments, plus cash advances, which are new debt even though they are not consumer spending.",
       "debtObligations": "Tracks the installments and financial costs of the month, including commitments taken on earlier. Paying an installment does not free up this budget.",
-      "estimatedInterest": "Interest from statements that have not closed yet: it is a projection, not a confirmed charge.",
+      "estimatedInterest": "Interest IncomeGuardian calculates for statements that haven't closed yet or that closed and you haven't confirmed with your bank. It's a projection: it doesn't use the budget until you confirm it.",
       "overlap": "One transaction can use several budgets; their amounts do not add up."
     },
     "level": {
@@ -287,7 +287,7 @@
       "installments": "Card purchase installments",
       "interest": "Confirmed interest",
       "fees": "Fees",
-      "estimatedInterest": "Estimated interest",
+      "estimatedInterest": "Estimated interest (unconfirmed)",
       "purchases": "Purchases",
       "cashAdvances": "Cash advances",
       "previousInstallments": "Later installments of financed purchases",
@@ -362,6 +362,12 @@
       "removing": "Deleting…",
       "remove": "Delete budget",
       "submit": "Save budget"
+    },
+    "estimateWarning": {
+      "tag": "Estimate warning",
+      "overrun": "If the estimated interest is confirmed, it would exceed by {{amount}}.",
+      "level": "If the estimated interest is confirmed, it would move to “{{level}}”.",
+      "help": "This warning uses estimated interest you haven't confirmed with your bank statement yet. It isn't a recognized overrun: confirm the interest on the card statement to know the real amount."
     }
   }
 }

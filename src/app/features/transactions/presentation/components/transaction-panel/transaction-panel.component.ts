@@ -655,6 +655,24 @@ export class TransactionPanelComponent {
 
   protected readonly installmentPreview = signal<InstallmentPreviewState>({ status: 'idle' });
 
+  /** La persona eligió a propósito «Sin interés» o «Con interés» (o el movimiento ya lo traía). */
+  private readonly interestChosen = signal(false);
+  /** Se pidió confirmar que la compra a cuotas no tiene interés. */
+  private readonly askingNoInterest = signal(false);
+
+  /** Compra nueva con tarjeta a 2 cuotas o más, sin tasa, sin que la persona haya elegido «Sin interés». */
+  private readonly needsNoInterestConfirmation = computed(
+    () =>
+      !this.editing() &&
+      this.isCardExpense() &&
+      this.formValue().installments > 1 &&
+      !this.formValue().withInterest &&
+      !this.interestChosen(),
+  );
+
+  /** Muestra el aviso «Registrar sin intereses» mientras siga aplicando. */
+  protected readonly showNoInterestPrompt = computed(() => this.askingNoInterest() && this.needsNoInterestConfirmation());
+
   /**
    * Movimiento para el aviso de impacto en los presupuestos (fase 05.1): un gasto o compra con tarjeta, o un
    * avance. null en ingresos, transferencias normales, pagos de tarjeta o mientras falte un dato válido. Es solo
@@ -686,6 +704,8 @@ export class TransactionPanelComponent {
       date: toUtcIso(value.date),
       installments: installable ? value.installments : null,
       annualInterestRate: installable ? (rate ?? null) : null,
+      // La comisión del avance consume los presupuestos que la cuentan (limitación de la fase 05.1).
+      advanceFee: this.isCardAdvance() ? this.advanceFee() : null,
       excludeTransactionId: this.editing()?.id ?? null,
     };
   });
@@ -1195,6 +1215,21 @@ export class TransactionPanelComponent {
 
   protected setInterest(withInterest: boolean): void {
     this.form.controls.withInterest.setValue(withInterest);
+    this.interestChosen.set(true);
+    this.askingNoInterest.set(false);
+  }
+
+  /** «Registrar sin intereses»: la persona confirma que la compra a cuotas no tiene interés y se guarda. */
+  protected confirmNoInterest(): void {
+    this.interestChosen.set(true);
+    this.askingNoInterest.set(false);
+    this.submit();
+  }
+
+  /** «Agregar la tasa»: elige «Con interés» y lleva el foco al campo de la tasa. */
+  protected addInterestRate(): void {
+    this.setInterest(true);
+    setTimeout(() => document.getElementById('transaction-interest-rate')?.focus());
   }
 
   protected choosePreset(preset: PayPreset): void {
@@ -1316,6 +1351,12 @@ export class TransactionPanelComponent {
       return;
     }
 
+    // Una compra a varias cuotas sin tasa no se asume sin interés en silencio: se pide confirmarlo.
+    if (this.needsNoInterestConfirmation()) {
+      this.askingNoInterest.set(true);
+      return;
+    }
+
     this.isSubmitting.set(true);
     const editing = this.editing();
     const draftId = this.draftId();
@@ -1392,8 +1433,7 @@ export class TransactionPanelComponent {
 
   /** Valores con los que se abrió el formulario desde el registro rápido o un borrador. */
   private navigationPrefill(): TransactionPrefill | null {
-    const state =
-      this.router.currentNavigation()?.extras.state ?? this.router.lastSuccessfulNavigation()?.extras.state;
+    const state = this.router.currentNavigation()?.extras.state;
     const prefill = state?.[PREFILL_STATE_KEY] as TransactionPrefill | undefined;
 
     return prefill && isTransactionType(prefill.type) ? prefill : null;
@@ -1404,7 +1444,12 @@ export class TransactionPanelComponent {
     const controls = this.form.controls;
     const installments = prefill.installments ?? 1;
     const rate = prefill.annualInterestRate;
-    const withInterest = installments > 1 && rate !== null && rate > 0;
+    const withInterest = installments > 1 && ((rate !== null && rate > 0) || prefill.askInterestRate === true);
+
+    // Con una tasa o con «Agregar la tasa», la persona ya decidió sobre el interés.
+    if (withInterest) {
+      this.interestChosen.set(true);
+    }
 
     this.form.patchValue({
       amount: prefill.amount === null ? '' : String(prefill.amount),
@@ -1416,7 +1461,7 @@ export class TransactionPanelComponent {
       installments,
       customInstallments: (INSTALLMENT_CHOICES as readonly number[]).includes(installments) ? '' : String(installments),
       withInterest,
-      interestRate: withInterest ? String(rate) : '',
+      interestRate: withInterest && rate !== null ? String(rate) : '',
     });
     // `open` deja la categoría vacía y la vuelve a cargar: se fija después.
     controls.categoryId.setValue(prefill.categoryId);
@@ -1571,6 +1616,7 @@ export class TransactionPanelComponent {
     const previous = this.type();
     const controls = this.form.controls;
     this.type.set(type);
+    this.draftId.set(null);
     this.formError.set('');
     this.amountServerError.set(null);
     this.accountServerError.set(null);

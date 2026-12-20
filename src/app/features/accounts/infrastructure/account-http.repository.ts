@@ -8,10 +8,18 @@ import { GENERIC_ERROR_KEY, apiErrorCode, resolveApiError } from '@core/http/api
 import { Account, AccountDraft, AccountKindOption, isAccountKind, isCurrency } from '../domain/account';
 import { AccountError, isAccountErrorCode } from '../domain/account-error';
 import { AccountKindRepository, AccountRepository } from '../domain/account.repository';
-import { CardStatement, isStatementStatus, toStatementItemKind } from '../domain/card-statement';
+import { CardStatement, StatementInterest, isStatementStatus, toInterestStatus, toStatementItemKind } from '../domain/card-statement';
 import { CardMonth } from '../domain/credit-card-calendar';
 import { ACCOUNT_ERROR_KEYS, ACCOUNT_ERROR_PARAMS } from './account-error-messages';
-import { AccountDto, AccountKindDto, AccountRequestDto, StatementDto, StatementMonthDto } from './account.dto';
+import {
+  AccountDto,
+  AccountKindDto,
+  AccountRequestDto,
+  BilledInterestRequestDto,
+  StatementDto,
+  StatementItemDto,
+  StatementMonthDto,
+} from './account.dto';
 
 /** Valor que la app no conoce (moneda, tipo o estado): se trata como respuesta inválida en vez de inventarlo. */
 class UnknownCurrencyError extends Error {}
@@ -98,10 +106,49 @@ function toMonth(dto: StatementMonthDto | null | undefined): CardMonth | null {
   return dto ? { year: dto.year, month: dto.month } : null;
 }
 
+/**
+ * Conciliación de intereses. Sin el campo (backend anterior a la fase 06) todo el interés es proyectado y estimado:
+ * nunca se presenta como confirmado algo que el backend no confirmó.
+ */
+function toInterest(dto: StatementDto, items: StatementItemDto[]): StatementInterest {
+  const interest = dto.interest;
+
+  if (!interest) {
+    const projected = items.reduce((sum, item) => sum + item.interest, 0);
+
+    return {
+      status: 'projected',
+      projected,
+      confirmed: 0,
+      estimated: projected,
+      individuallyConfirmed: 0,
+      statementBilledInterest: null,
+      unallocated: 0,
+      difference: null,
+      statementConfirmedAt: null,
+    };
+  }
+
+  return {
+    status: toInterestStatus(interest.status),
+    projected: interest.projected,
+    confirmed: interest.confirmed,
+    estimated: interest.estimated,
+    individuallyConfirmed: interest.individuallyConfirmed,
+    statementBilledInterest: interest.statementBilledInterest ?? null,
+    unallocated: interest.unallocated,
+    difference: interest.difference ?? null,
+    statementConfirmedAt: interest.statementConfirmedAt ?? null,
+  };
+}
+
 function toStatement(dto: StatementDto): CardStatement {
   if (!isStatementStatus(dto.status)) {
     throw new UnknownCurrencyError(String(dto.status));
   }
+
+  const items = dto.items ?? [];
+  const interest = toInterest(dto, items);
 
   return {
     accountId: dto.accountId,
@@ -115,7 +162,7 @@ function toStatement(dto: StatementDto): CardStatement {
     balanceDue: dto.balanceDue,
     status: dto.status,
     openingDebt: dto.openingDebt ?? 0,
-    items: (dto.items ?? []).map((item) => ({
+    items: items.map((item) => ({
       transactionId: item.transactionId,
       kind: toStatementItemKind(item.kind),
       description: item.description ?? null,
@@ -126,6 +173,13 @@ function toStatement(dto: StatementDto): CardStatement {
       principal: item.principal,
       interest: item.interest,
       amount: item.amount,
+      installmentId: item.installmentId ?? 0,
+      dueDate: item.dueDate ? toDay(item.dueDate) : null,
+      billedInterest: item.billedInterest ?? null,
+      interestDifference: item.interestDifference ?? null,
+      interestStatus: toInterestStatus(item.interestStatus),
+      coveredByStatement: item.coveredByStatement ?? false,
+      total: item.total ?? item.amount,
     })),
     payments: (dto.payments ?? []).map((payment) => ({
       transactionId: payment.transactionId,
@@ -137,6 +191,14 @@ function toStatement(dto: StatementDto): CardStatement {
     })),
     previous: toMonth(dto.previous),
     next: toMonth(dto.next),
+    interest,
+    principal: dto.principal ?? items.filter((item) => item.kind !== 'fee').reduce((sum, item) => sum + item.principal, 0),
+    fees: dto.fees ?? items.filter((item) => item.kind === 'fee').reduce((sum, item) => sum + item.principal, 0),
+    projectedTotal: dto.projectedTotal ?? dto.total,
+    confirmedTotal: dto.confirmedTotal ?? null,
+    // Sin el campo, el total incluye intereses proyectados: se trata como estimado si hay alguno.
+    isEstimated: dto.isEstimated ?? interest.estimated > 0,
+    canConfirmInterest: dto.canConfirmInterest ?? false,
   };
 }
 
@@ -212,6 +274,38 @@ export class AccountHttpRepository extends AccountRepository {
     return this.http
       .get<ApiResponse<StatementDto>>(`${this.baseUrl}/${id}/statement`, { params })
       .pipe(unwrap(), map(toStatement), this.toErrors());
+  }
+
+  confirmInstallmentInterest(accountId: number, installmentId: number, billedInterest: number): Observable<void> {
+    const body: BilledInterestRequestDto = { billedInterest };
+
+    return this.http
+      .put<ApiResponse<unknown>>(`${this.baseUrl}/${accountId}/installments/${installmentId}/interest`, body)
+      .pipe(unwrap(false), map(() => undefined), this.toErrors());
+  }
+
+  clearInstallmentInterest(accountId: number, installmentId: number): Observable<void> {
+    return this.http
+      .delete<ApiResponse<unknown>>(`${this.baseUrl}/${accountId}/installments/${installmentId}/interest`)
+      .pipe(unwrap(false), map(() => undefined), this.toErrors());
+  }
+
+  confirmStatementInterest(accountId: number, month: CardMonth, billedInterest: number): Observable<void> {
+    const body: BilledInterestRequestDto = { billedInterest };
+
+    return this.http
+      .put<ApiResponse<unknown>>(this.statementInterestUrl(accountId, month), body)
+      .pipe(unwrap(false), map(() => undefined), this.toErrors());
+  }
+
+  clearStatementInterest(accountId: number, month: CardMonth): Observable<void> {
+    return this.http
+      .delete<ApiResponse<unknown>>(this.statementInterestUrl(accountId, month))
+      .pipe(unwrap(false), map(() => undefined), this.toErrors());
+  }
+
+  private statementInterestUrl(accountId: number, { year, month }: CardMonth): string {
+    return `${this.baseUrl}/${accountId}/statements/${year}/${month}/interest`;
   }
 
   private toErrors<T>(): OperatorFunction<T, T> {

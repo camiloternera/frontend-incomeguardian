@@ -354,7 +354,7 @@ describe('HomePageComponent', () => {
       expect(breakdownRows(element)).toEqual([
         'Debit and cash | $1,500,000',
         'Installment principal | $200,000',
-        'Calculated interest | $0',
+        'Confirmed interest | $0',
         'Fees | $0',
         'Taxes | $0',
         'Total | $1,700,000',
@@ -639,19 +639,40 @@ describe('HomePageComponent', () => {
       const { element } = render();
 
       expect(text(element, 'hero-estimated')).toContain('$9,000 of estimated interest');
-      expect(text(element, 'breakdown-estimated')).toBe('Estimated interest, not included: $9,000');
-      expect(text(element, 'obligations')).toContain('Includes $9,000 of estimated interest');
+      expect(text(element, 'breakdown-estimated')).toBe('Estimated interest (unconfirmed), not included: $9,000');
+      expect(text(element, 'obligations')).toContain('Includes $9,000 of estimated interest (unconfirmed)');
+      expect(text(element, 'kpi-committed-estimated')).toContain('Includes $9,000 of estimated interest');
       expect(breakdownRows(element).at(-1)).toBe('Total | $1,700,000');
     });
 
-    it('labels the interest that already counts as calculated, not confirmed (phase 03)', async () => {
+    it('marks the available as estimated and shows the estimated part of the debt (phase 06)', async () => {
+      await setupWith(summaryWith(cop({ committedEstimated: 9_000, availableIsEstimated: true, totalDebtEstimated: 9_000 })));
+      const { element } = render();
+
+      expect(text(element, 'hero-available-estimated')).toBe('Estimated');
+      expect(element.querySelector('[data-testid="tooltip-available-estimated"] [data-testid="info-tooltip-panel"]')?.textContent).toContain(
+        "interest IncomeGuardian calculated that you haven't confirmed",
+      );
+      expect(text(element, 'secondary-total-debt-estimated')).toBe('Includes $9,000 of unconfirmed estimated interest');
+    });
+
+    it('does not mark the available as estimated when everything is confirmed (phase 06)', async () => {
+      await setupWith(summaryWith(cop()));
+      const { element } = render();
+
+      expect(element.querySelector('[data-testid="hero-available-estimated"]')).toBeNull();
+      expect(element.querySelector('[data-testid="secondary-total-debt-estimated"]')).toBeNull();
+      expect(element.querySelector('[data-testid="kpi-committed-estimated"]')).toBeNull();
+    });
+
+    it('labels the interest that counts as confirmed with the bank statement (phase 06)', async () => {
       await setupWith(
         summaryWith(cop({ breakdown: { ...cop().breakdown, interest: 4_000, total: 1_704_000 } })),
       );
       const { element } = render();
 
-      expect(breakdownRows(element)).toContain('Calculated interest | $4,000');
-      expect(text(element, 'breakdown-calculated')).toContain('Your bank statement confirms the actual amount.');
+      expect(breakdownRows(element)).toContain('Confirmed interest | $4,000');
+      expect(text(element, 'breakdown-calculated')).toContain('Only the interest you confirmed with your bank statement counts.');
     });
 
     it('links the uncategorized movements of the month to the filtered list (phase 03)', async () => {
