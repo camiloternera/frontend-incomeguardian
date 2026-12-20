@@ -23,7 +23,8 @@
         "COP": "Pesos colombianos",
         "USD": "Dólares"
       },
-      "estimatedBadge": "Estimado"
+      "estimatedBadge": "Estimado",
+      "incompleteBadge": "Proyección incompleta"
     },
     "cushion": {
       "title": "Tu colchón",
@@ -198,7 +199,8 @@
       "totalDebt": "Saldo pendiente de todas tus tarjetas de crédito activas, incluidas las cuotas que aún no vencen.",
       "cashFlow": "Entradas y salidas efectivas de tus cuentas operativas en el mes: ingresos, avances y retiros del colchón frente a gastos directos, pagos de tarjeta y traslados al colchón.",
       "availableEstimated": "Este valor depende de intereses que calculó IncomeGuardian y que aún no confirmas con el extracto de tu banco. Puede cambiar cuando los confirmes.",
-      "committedEstimated": "Intereses proyectados de extractos que aún no cortan y de extractos cortados que no has confirmado. Confírmalos en el extracto de cada tarjeta."
+      "committedEstimated": "Intereses proyectados de extractos que aún no cortan y de extractos cortados que no has confirmado. Confírmalos en el extracto de cada tarjeta.",
+      "incompleteProjections": "{{count}} compra(s) financiada(s) tienen tasa desconocida: sus intereses no están proyectados, así que el comprometido, el disponible y la deuda futura no incluyen ese costo. Registra la tasa en la financiación de la tarjeta."
     },
     "breakdown": {
       "title": "Gasto mensual",

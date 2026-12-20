@@ -137,6 +137,8 @@ function toCurrency(item: CurrencyMonthDto): MonthSummary['currencies'][number] 
     availableToSpend: item.available ?? operatingCash - item.committed - (item.voluntaryReserves ?? 0),
     // Sin el campo (backend anterior a la fase 06), el disponible es estimado si el comprometido tiene interés estimado.
     availableIsEstimated: item.availableIsEstimated ?? (item.committedEstimated ?? 0) > 0,
+    // Sin el campo (backend anterior a la fase 07) no se sabe de proyecciones incompletas: no se inventa el aviso.
+    incompleteProjections: item.incompleteProjections ?? 0,
     breakdown: toBreakdown(item.expenseBreakdown),
     obligations: (item.obligations ?? []).map((obligation) => ({
       accountId: obligation.accountId,

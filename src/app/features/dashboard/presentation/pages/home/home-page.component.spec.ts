@@ -656,6 +656,23 @@ describe('HomePageComponent', () => {
       expect(text(element, 'secondary-total-debt-estimated')).toBe('Includes $9,000 of unconfirmed estimated interest');
     });
 
+    it('flags an incomplete projection when some purchase has an unknown rate (phase 07)', async () => {
+      await setupWith(summaryWith(cop({ incompleteProjections: 2 })));
+      const { element } = render();
+
+      expect(text(element, 'hero-incomplete-projections')).toBe('Incomplete projection');
+      expect(element.querySelector('[data-testid="tooltip-incomplete-projections"] [data-testid="info-tooltip-panel"]')?.textContent).toContain(
+        '2 financed purchases',
+      );
+    });
+
+    it('does not flag an incomplete projection when every rate is known (phase 07)', async () => {
+      await setupWith(summaryWith(cop()));
+      const { element } = render();
+
+      expect(element.querySelector('[data-testid="hero-incomplete-projections"]')).toBeNull();
+    });
+
     it('does not mark the available as estimated when everything is confirmed (phase 06)', async () => {
       await setupWith(summaryWith(cop()));
       const { element } = render();

@@ -278,6 +278,7 @@ export function planStatus(
     alertLevel: levelOf(usage),
     projectedAlertLevel: levelOf(projectedUsage),
     projectedOverrun: Math.max(0, projectedConsumption - limit),
+    projectionIncomplete: false,
     pendingPayment: null,
     breakdown: [],
     ...overrides,

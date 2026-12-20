@@ -626,6 +626,35 @@ describe('TransactionListPageComponent', () => {
       expect(query(element, 'delete-61')).toBeNull();
     });
 
+    it('sends an existing card debt to the card financing instead of offering edit or delete (phase 07)', async () => {
+      fakes.transactions.transactions = fakes.transactions.transactions.map((item) =>
+        item.id === 1 ? { ...item, isPreexistingDebt: true } : item,
+      );
+      const { harness, element } = await open();
+
+      await openMenu(harness, element, 1);
+
+      expect(text(element, 'preexisting-1')).toContain('a debt the card already had');
+      expect(query(element, 'open-financing-1')?.getAttribute('href')).toBe('/accounts/2/financing');
+      expect(query(element, 'edit-1')).toBeNull();
+      expect(query(element, 'delete-1')).toBeNull();
+    });
+
+    it('explains that a purchase with prepayments is managed from the card financing (phase 07)', async () => {
+      fakes.transactions.transactions = fakes.transactions.transactions.map((item) =>
+        item.id === 1 ? { ...item, canModify: false, hasPrepayments: true } : item,
+      );
+      const { harness, element } = await open();
+
+      await openMenu(harness, element, 1);
+
+      expect(text(element, 'has-prepayments-1')).toContain('recorded prepayments');
+      expect(query(element, 'prepayments-financing-1')?.getAttribute('href')).toBe('/accounts/2/financing');
+      expect(query(element, 'locked-1')).toBeNull();
+      expect(query(element, 'edit-1')).toBeNull();
+      expect(query(element, 'delete-1')).toBeNull();
+    });
+
     it('keeps the locked note for a locked row that is not a fee', async () => {
       fakes.transactions.transactions = fakes.transactions.transactions.map((item) =>
         item.id === 1 ? { ...item, canModify: false } : item,

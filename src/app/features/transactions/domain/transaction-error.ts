@@ -63,6 +63,21 @@ export const TransactionErrorCode = {
   DraftAlreadyConfirmed: 'TRANSACTION_DRAFT_ALREADY_CONFIRMED',
   /** El movimiento tiene intereses conciliados con el extracto: hay que quitarlos antes de editarlo o eliminarlo. */
   InterestConfirmed: 'TRANSACTION_INTEREST_CONFIRMED',
+  /** Fase 07: condiciones de la financiación. */
+  RateKindInvalid: 'TRANSACTION_RATE_KIND_INVALID',
+  InterestRateRequired: 'TRANSACTION_INTEREST_RATE_REQUIRED',
+  RateKindMismatch: 'TRANSACTION_RATE_KIND_MISMATCH',
+  RateTypeInvalid: 'TRANSACTION_RATE_TYPE_INVALID',
+  AmortizationMethodInvalid: 'TRANSACTION_AMORTIZATION_METHOD_INVALID',
+  PromotionInvalid: 'TRANSACTION_PROMOTION_INVALID',
+  /** La tarjeta no tiene tasa de referencia vigente en la fecha de la compra. */
+  CardReferenceRateNotFound: 'CARD_REFERENCE_RATE_NOT_FOUND',
+  /** La compra tiene abonos registrados: no se edita ni se elimina. */
+  HasPrepayments: 'TRANSACTION_HAS_PREPAYMENTS',
+  /** La compra tiene cuotas en un extracto conciliado. */
+  StatementReconciled: 'TRANSACTION_STATEMENT_RECONCILED',
+  /** Una deuda preexistente se gestiona desde la financiación de la tarjeta. */
+  PreexistingDebtManagedByCard: 'PREEXISTING_DEBT_MANAGED_BY_CARD',
 } as const;
 
 export type TransactionErrorCode = (typeof TransactionErrorCode)[keyof typeof TransactionErrorCode];
@@ -111,6 +126,13 @@ export const INSTALLMENT_ERROR_CODES: readonly TransactionErrorCode[] = [
   TransactionErrorCode.InstallmentsNotAllowed,
   TransactionErrorCode.InstallmentsOutOfRange,
   TransactionErrorCode.InterestRateOutOfRange,
+  TransactionErrorCode.RateKindInvalid,
+  TransactionErrorCode.InterestRateRequired,
+  TransactionErrorCode.RateKindMismatch,
+  TransactionErrorCode.RateTypeInvalid,
+  TransactionErrorCode.AmortizationMethodInvalid,
+  TransactionErrorCode.PromotionInvalid,
+  TransactionErrorCode.CardReferenceRateNotFound,
 ];
 
 export const ADVANCE_FEE_ERROR_CODES: readonly TransactionErrorCode[] = [

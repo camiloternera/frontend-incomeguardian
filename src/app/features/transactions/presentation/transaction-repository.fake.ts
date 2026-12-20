@@ -25,6 +25,7 @@ import {
   previewDestinationAmount,
 } from '../domain/transaction';
 import {
+  CardReferenceRateRepository,
   ExchangeRateRepository,
   StoredDraftRepository,
   TransactionAccountOptionsRepository,
@@ -33,6 +34,7 @@ import {
   TransactionRepository,
 } from '../domain/transaction.repository';
 import { BudgetPlanImpactItem, BudgetPlanImpactRequest } from '../domain/budget-plan-impact';
+import { CardReferenceRate } from '../domain/financing-terms';
 import { TransactionError, TransactionErrorCode } from '../domain/transaction-error';
 import { transactionsRoutes } from '../transactions.routes';
 
@@ -569,6 +571,20 @@ export class FakeTransactionBudgetImpactRepository extends TransactionBudgetImpa
   }
 }
 
+/** Tasa de referencia en memoria: por defecto la tarjeta no tiene tasa; anota cada consulta. */
+export class FakeCardReferenceRateRepository extends CardReferenceRateRepository {
+  result: CardReferenceRate = { annualRate: null, defaultAmortizationMethod: 'fixedPayment' };
+  failWith: unknown = null;
+  requests: { cardId: number; day: string }[] = [];
+
+  reference(cardId: number, day: string): Observable<CardReferenceRate> {
+    this.requests.push({ cardId, day });
+    const error = this.failWith;
+
+    return error ? throwError(() => error) : of({ ...this.result });
+  }
+}
+
 /** Los puertos falsos del dominio, enlazados entre sí. */
 export class TransactionFakes {
   readonly accounts = new FakeTransactionAccountOptionsRepository();
@@ -578,6 +594,8 @@ export class TransactionFakes {
   readonly drafts = new FakeStoredDraftRepository(this.transactions);
   /** Impacto en presupuestos del formulario; sin presupuestos afectados por defecto. */
   readonly budgetImpact = new FakeTransactionBudgetImpactRepository();
+  /** Tasa de referencia de la tarjeta (fase 07); sin tasa por defecto. */
+  readonly referenceRates = new FakeCardReferenceRateRepository();
   /** El cierre de períodos que usa la nota de fecha cerrada del formulario. */
   readonly periods = new FakePeriodRepository();
 }
@@ -600,6 +618,7 @@ export function fakeTransactionsRoutes(fakes = new TransactionFakes()): Routes {
             { provide: ExchangeRateRepository, useValue: fakes.rates },
             { provide: StoredDraftRepository, useValue: fakes.drafts },
             { provide: TransactionBudgetImpactRepository, useValue: fakes.budgetImpact },
+            { provide: CardReferenceRateRepository, useValue: fakes.referenceRates },
             ...provideFakePeriods(fakes.periods),
           ],
         },

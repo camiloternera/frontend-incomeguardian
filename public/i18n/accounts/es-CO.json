@@ -63,7 +63,8 @@
       "available": "Disponible {{available}} de {{limit}}",
       "overLimit": "Pasaste el cupo por {{amount}}",
       "noLimit": "Sin cupo registrado.",
-      "viewStatement": "Ver extracto"
+      "viewStatement": "Ver extracto",
+      "viewFinancing": "Ver financiación"
     },
     "cushionBadge": "Colchón"
   },
@@ -155,7 +156,31 @@
     "CARD_INTEREST_AMOUNT_INVALID": "El interés facturado debe ser 0 o mayor, con máximo 3 decimales.",
     "CARD_INTEREST_NOT_BILLED_YET": "Ese extracto todavía no corta: el interés facturado se confirma después de la fecha de corte.",
     "CARD_STATEMENT_INTEREST_BELOW_CONFIRMED": "El interés total del extracto no puede ser menor que la suma de los intereses ya confirmados por compra.",
-    "PERIOD_CLOSED": "El mes de corte o de vencimiento de este extracto está cerrado. Reábrelo para confirmar o corregir intereses."
+    "PERIOD_CLOSED": "El mes de corte o de vencimiento de este extracto está cerrado. Reábrelo para confirmar o corregir intereses.",
+    "CARD_INTEREST_RATE_INVALID": "La tasa debe estar entre 0 % y 200 % E.A., con máximo 2 decimales.",
+    "CARD_INTEREST_RATE_NOT_FOUND": "Esa tasa ya no existe en la tarjeta. Recarga la página.",
+    "CARD_INTEREST_RATE_OVERLAP": "Las fechas de esa tasa se cruzan con otra ya registrada. Ajusta la vigencia o elimina la otra tasa.",
+    "CARD_REFERENCE_RATE_NOT_FOUND": "La tarjeta no tiene una tasa de referencia vigente en esa fecha. Regístrala o escribe la tasa de la compra.",
+    "TRANSACTION_AMORTIZATION_METHOD_INVALID": "Elige cuota fija o abono constante a capital.",
+    "TRANSACTION_RATE_KIND_INVALID": "Elige qué sabes de la tasa: conocida, de la tarjeta, sin interés o desconocida.",
+    "TRANSACTION_INTEREST_RATE_REQUIRED": "Escribe la tasa de interés.",
+    "TRANSACTION_RATE_KIND_MISMATCH": "La tasa escrita no coincide con la opción elegida.",
+    "TRANSACTION_RATE_TYPE_INVALID": "El tipo de tasa no es válido.",
+    "PREEXISTING_DEBT_INVALID": "Revisa los datos de la deuda: capital pendiente, cuotas pendientes (1 a 120) y un próximo vencimiento de hoy en adelante.",
+    "PREEXISTING_DEBT_BILLED_INTEREST_NOT_INCLUDED": "Los intereses facturados solo se registran si la deuda ya está dentro del saldo inicial.",
+    "PREEXISTING_DEBT_NOT_FOUND": "Esa deuda ya no existe. Recarga la página.",
+    "PREEXISTING_DEBT_EXCEEDS_OPENING_BALANCE": "Con esta deuda, lo detallado superaría la deuda del saldo inicial de la tarjeta. Revisa el capital o desactiva «Ya está en el saldo inicial».",
+    "PREEXISTING_DEBT_MANAGED_BY_CARD": "Esta deuda se gestiona desde la financiación de la tarjeta.",
+    "ACCOUNT_OPENING_BALANCE_BELOW_DETAILED_DEBT": "El saldo inicial no puede quedar por debajo de las deudas preexistentes que ya detallaste. Ajusta o elimina esas deudas primero.",
+    "PREPAYMENT_INVALID": "Revisa el abono: un monto mayor que cero o un número de cuotas válido.",
+    "PREPAYMENT_PAYMENT_REQUIRED": "Elige el pago a la tarjeta del que sale el abono o la cuenta desde la que pagas.",
+    "PREPAYMENT_SCHEDULE_INVALID": "Escribe cuántas cuotas informó el banco (1 a 120).",
+    "PREPAYMENT_PAYMENT_NOT_FOUND": "Ese pago ya no existe o no es un pago a esta tarjeta.",
+    "PREPAYMENT_NO_FUTURE_INSTALLMENTS": "Esta compra ya no tiene cuotas por facturar: no admite abonos.",
+    "PREPAYMENT_PAYMENT_INSUFFICIENT": "El pago elegido no alcanza para este abono. Elige otro pago o paga desde una cuenta.",
+    "PREPAYMENT_SCHEDULE_NOT_PENDING": "El cronograma de esta compra ya está confirmado.",
+    "TRANSACTION_HAS_PREPAYMENTS": "Esta compra tiene abonos registrados: no se puede editar ni eliminar.",
+    "TRANSACTION_STATEMENT_RECONCILED": "Esta compra tiene cuotas en un extracto conciliado: no se puede cambiar."
   },
   "statement": {
     "breadcrumb": "Ruta",
@@ -264,6 +289,247 @@
       "save": "Guardar",
       "saving": "Guardando…",
       "cancel": "Cancelar"
+    },
+    "financingLink": "Financiación"
+  },
+  "financing": {
+    "loading": "Cargando la financiación…",
+    "title": "Financiación de {{name}}",
+    "subtitle": "Tasas, compras a cuotas, deudas que ya tenías y abonos. Todo en la moneda de la tarjeta.",
+    "viewStatement": "Ver extracto",
+    "summary": "Resumen de la financiación",
+    "referenceRate": "Tasa de referencia vigente",
+    "referenceRateHelp": "La tasa que la tarjeta cobra hoy, según lo que registraste. Se sugiere al registrar compras a cuotas, pero cada compra puede tener su propia tasa.",
+    "rateValue": "{{rate}} % E.A.",
+    "monthlyValue": "{{rate}} % mensual",
+    "noReferenceRate": "Sin tasa registrada",
+    "projectedIncomplete": "Incompleto: hay compras con tasa desconocida",
+    "incompleteTag": "Proyección incompleta",
+    "incompleteSummary": "{{count}} compra(s) tienen tasa desconocida: su interés no está proyectado y no se cuenta como 0 %.",
+    "incompleteNote": "La tasa es desconocida: el interés de estas cuotas no está proyectado. No se asume 0 %.",
+    "notProjected": "Sin proyectar",
+    "rateUnknownShort": "Desconocida",
+    "rateUnknownPartial": "No incluye cuotas con tasa desconocida",
+    "rateLabel": "Tasa efectiva anual",
+    "rateSuffix": "% E.A.",
+    "range": "{{min}}–{{max}}",
+    "optional": "(opcional)",
+    "cancel": "Cancelar",
+    "saving": "Guardando…",
+    "calculating": "Calculando…",
+    "delete": "Eliminar",
+    "noDescription": "Sin descripción",
+    "errors": {
+      "rate": "Escribe una tasa entre 0 y 200, con máximo 2 decimales."
+    },
+    "totals": {
+      "pendingPrincipal": "Capital pendiente",
+      "projectedInterest": "Interés proyectado",
+      "confirmedInterest": "Interés confirmado",
+      "pendingConfirmationInterest": "Interés por confirmar",
+      "remainingInstallments": "Cuotas pendientes",
+      "remainingCount": "{{count}} cuota(s) por facturar",
+      "incompleteProjections": "Compras con tasa desconocida"
+    },
+    "method": {
+      "label": "Método de amortización",
+      "fixedPayment": "Cuota fija",
+      "constantPrincipal": "Abono constante a capital",
+      "help": {
+        "fixedPayment": "Todas las cuotas valen lo mismo; al principio pagas más interés y menos capital.",
+        "constantPrincipal": "Abonas el mismo capital cada mes; la cuota empieza más alta y va bajando."
+      },
+      "defaultTitle": "Método predeterminado",
+      "defaultNote": "Se usa en las compras nuevas que no indiquen otro. No cambia las compras ya registradas.",
+      "saved": "Método predeterminado actualizado."
+    },
+    "opening": {
+      "title": "Conciliación del saldo inicial",
+      "openingDebt": "Deuda del saldo inicial",
+      "detailedPrincipal": "Capital de deudas detalladas",
+      "detailedBilledInterest": "Intereses facturados detallados",
+      "residual": "Sin desglosar",
+      "residualHelp": "La parte del saldo inicial que no corresponde a ninguna deuda detallada. Se trata como deuda del primer extracto.",
+      "reconciled": "Cuadra",
+      "notReconciled": "No cuadra",
+      "unreconciled": "Lo detallado supera la deuda del saldo inicial. Revisa las deudas preexistentes o el saldo inicial de la tarjeta."
+    },
+    "rates": {
+      "title": "Historial de tasas",
+      "add": "Agregar tasa",
+      "help": "Registra la tasa que te informa el banco y desde cuándo rige. Una tasa nueva cierra la anterior el día antes.",
+      "from": "Vigente desde",
+      "to": "Vigente hasta",
+      "formHelp": "Deja «Vigente hasta» vacío si sigue rigiendo.",
+      "save": "Guardar tasa",
+      "current": "Vigente",
+      "period": "Del {{from}} al {{to}}",
+      "since": "Desde el {{from}}",
+      "deleteLabel": "Eliminar la tasa de {{rate}} % E.A.",
+      "empty": "Aún no registras tasas. Sin tasa, las compras a cuotas se registran con su propia tasa o como tasa desconocida.",
+      "added": "Tasa registrada.",
+      "deleted": "Tasa eliminada.",
+      "errors": {
+        "from": "Elige desde cuándo rige la tasa.",
+        "range": "«Vigente hasta» no puede ser anterior a «Vigente desde»."
+      }
+    },
+    "purchases": {
+      "title": "Compras financiadas",
+      "kinds": {
+        "purchase": "Compra",
+        "advance": "Avance",
+        "preexistingDebt": "Deuda existente"
+      },
+      "pendingSchedule": "Cronograma por confirmar",
+      "installments": "{{remaining}} de {{total}} cuotas pendientes",
+      "amount": "Financiado",
+      "next": "Próxima cuota",
+      "nextDue": "Cuota {{number}} · vence {{date}}",
+      "prepay": "Abonar",
+      "prepayLabel": "Abonar a {{name}}",
+      "history": "Historial ({{count}})",
+      "confirmSchedule": "Confirmar cronograma del banco",
+      "empty": "Esta tarjeta no tiene compras a cuotas, avances ni deudas existentes pendientes."
+    },
+    "rateKinds": {
+      "known": "Tasa conocida",
+      "unknown": "Tasa desconocida",
+      "zero": "Sin interés (0 %)",
+      "estimated": "Tasa de la tarjeta",
+      "unspecified": "Tasa sin especificar"
+    },
+    "promotions": {
+      "interestFree": "Promoción sin intereses",
+      "interestFreeInstallments": "Primeras {{count}} cuotas sin interés",
+      "preferentialRate": "Primeras {{count}} cuotas al {{rate}} % E.A."
+    },
+    "schedule": {
+      "number": "Cuota",
+      "statement": "Corte",
+      "principal": "Capital",
+      "interest": "Interés",
+      "amount": "Valor",
+      "rate": "Tasa"
+    },
+    "debt": {
+      "open": "Registrar deuda existente",
+      "title": "Registrar deuda existente",
+      "subtitle": "Una compra a cuotas que la tarjeta ya tenía antes de empezar en IncomeGuardian. Solo necesitas el capital pendiente, las cuotas que faltan y el próximo vencimiento.",
+      "description": "Descripción",
+      "descriptionPlaceholder": "Por ejemplo, Televisor",
+      "category": "Categoría de gasto",
+      "noCategory": "Sin categoría",
+      "pendingPrincipal": "Capital pendiente",
+      "pendingPrincipalHelp": "Lo que aún debes de esta compra según el banco, en {{currency}}.",
+      "pendingInstallments": "Cuotas pendientes",
+      "nextDueDate": "Próximo vencimiento",
+      "originalPurchaseDate": "Fecha original de compra",
+      "originalAmount": "Valor original",
+      "originalInstallments": "Cuotas originales",
+      "paidInstallments": "Cuotas pagadas",
+      "rate": "Tasa de interés",
+      "rateKnown": "La conozco",
+      "rateUnknown": "No la conozco",
+      "rateUnknownNote": "Se registra como tasa desconocida: el interés no se proyecta (no se asume 0 %) y la proyección queda incompleta hasta que la conozcas.",
+      "included": "Ya está en el saldo inicial",
+      "includedHelp": "Actívalo si esta deuda ya hace parte de la deuda inicial que registraste en la tarjeta. Así no se cuenta dos veces: se desglosa del saldo inicial.",
+      "pendingBilledInterest": "Intereses facturados pendientes",
+      "pendingBilledInterestHelp": "Intereses que el banco ya facturó y aún no pagas, incluidos en el saldo inicial.",
+      "notIncludedNote": "La deuda se suma a la deuda de la tarjeta, aparte del saldo inicial.",
+      "previewTitle": "Simulación",
+      "simulate": "Ver simulación",
+      "save": "Guardar deuda",
+      "saved": "Deuda existente registrada.",
+      "deleted": "Deuda existente eliminada.",
+      "deleteConfirm": "¿Eliminar esta deuda existente?",
+      "deleteLabel": "Eliminar la deuda {{name}}",
+      "errors": {
+        "principal": "Escribe el capital pendiente, mayor que cero.",
+        "pendingInstallments": "Escribe entre {{min}} y {{max}} cuotas pendientes.",
+        "nextDueDate": "Elige un próximo vencimiento de hoy en adelante.",
+        "amount": "Escribe un monto válido.",
+        "installments": "Escribe un número de cuotas válido."
+      }
+    },
+    "prepay": {
+      "title": "Abonar a {{name}}",
+      "subtitle": "Capital pendiente {{principal}} · {{count}} cuota(s) por facturar.",
+      "kind": "Tipo de abono",
+      "kinds": {
+        "principal": "Abono a capital",
+        "installments": "Pago anticipado de cuotas"
+      },
+      "amount": "Monto del abono",
+      "strategy": "Qué hace el banco con el abono",
+      "strategies": {
+        "reduceTerm": "Reducir el plazo",
+        "reduceInstallment": "Reducir la cuota",
+        "pendingBankSchedule": "Pendiente del cronograma del banco"
+      },
+      "strategyHelp": {
+        "reduceTerm": "La cuota se mantiene y terminas de pagar antes.",
+        "reduceInstallment": "Mantienes el número de cuotas y cada una baja.",
+        "pendingBankSchedule": "Aún no sabes qué hará el banco: se reduce el capital con un cronograma provisional que confirmas después."
+      },
+      "installments": "Cuántas de las próximas cuotas pagas",
+      "installmentsHelp": "Pagas por anticipado las próximas cuotas completas.",
+      "source": "De dónde sale el abono",
+      "sources": {
+        "payment": "Un pago ya registrado",
+        "account": "Pagar desde una cuenta"
+      },
+      "payment": "Pago a la tarjeta",
+      "paymentPlaceholder": "Elige el pago",
+      "paymentHelp": "Pagos a esta tarjeta de los últimos extractos. El abono usa parte de ese pago; no se crea otro.",
+      "paymentOption": "{{date}} · {{account}} · {{amount}}",
+      "noPayments": "No hay pagos recientes a esta tarjeta. Paga desde una cuenta.",
+      "account": "Cuenta",
+      "accountPlaceholder": "Elige la cuenta",
+      "accountHelp": "Se registra una sola vez un pago a la tarjeta desde esta cuenta ({{currency}}).",
+      "noAccounts": "No tienes cuentas activas en {{currency}} para pagar.",
+      "previewTitle": "Antes y después del abono",
+      "incompleteNote": "Hay cuotas con tasa desconocida: el interés ahorrado no es exacto.",
+      "pendingNote": "El cronograma quedará provisional hasta que confirmes con el banco cuántas cuotas quedan.",
+      "concept": "Concepto",
+      "before": "Antes",
+      "after": "Después",
+      "nextInstallment": "Próxima cuota",
+      "interestSaved": "Interés que te ahorras",
+      "savedApprox": "Aproximado",
+      "schedules": "Ver los dos cronogramas",
+      "beforeSchedule": "Cronograma actual",
+      "afterSchedule": "Cronograma con el abono",
+      "confirmPrincipal": "Vas a registrar un abono a capital de {{amount}}. ¿Confirmas?",
+      "confirmInstallments": "Vas a pagar por anticipado {{count}} cuota(s). ¿Confirmas?",
+      "apply": "Confirmar y aplicar",
+      "back": "Volver",
+      "continue": "Aplicar abono",
+      "simulate": "Simular abono",
+      "applied": "Abono aplicado.",
+      "errors": {
+        "amount": "Escribe un monto mayor que cero.",
+        "amountTooHigh": "El abono no puede superar el capital pendiente.",
+        "installments": "Escribe entre 1 y {{max}} cuotas.",
+        "source": "Elige de dónde sale el abono."
+      }
+    },
+    "history": {
+      "title": "Historial de abonos y cronograma",
+      "loading": "Cargando el historial…",
+      "pendingNote": "El cronograma de esta compra es provisional. Cuando el banco te informe cuántas cuotas quedan, confírmalo.",
+      "bankInstallments": "Cuotas que informó el banco",
+      "confirmBank": "Confirmar cronograma del banco",
+      "prepaidInstallments": "{{count}} cuota(s) pagadas por anticipado",
+      "change": "Capital {{principalBefore}} → {{principalAfter}} · cuotas {{before}} → {{after}}",
+      "reasons": {
+        "prepayment": "Cambio por abono",
+        "scheduleConfirmed": "Cronograma confirmado con el banco"
+      },
+      "revisionCount": "{{before}} → {{after}} cuotas",
+      "empty": "Esta compra no tiene abonos ni cambios de cronograma.",
+      "invalidInstallments": "Escribe entre 1 y {{max}} cuotas.",
+      "confirmed": "Cronograma del banco confirmado."
     }
   }
 }

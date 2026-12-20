@@ -247,6 +247,18 @@
                 </p>
               }
 
+              @if (card.projectionIncomplete) {
+                <p data-testid="plan-projection-incomplete" class="m-0 flex flex-wrap items-center gap-1 text-[12px] text-ig-muted">
+                  <span class="rounded-full border border-dashed border-ig-warning px-2 py-0.5 text-[11px] font-bold text-ig-warning">{{
+                    t('budgets.plans.projectionIncomplete.tag')
+                  }}</span>
+                  <app-info-tooltip
+                    [text]="t('budgets.plans.projectionIncomplete.help')"
+                    [label]="tooltipLabel(t('budgets.plans.projectionIncomplete.tag'))"
+                  />
+                </p>
+              }
+
               @if (card.scheduled || card.projected || card.pendingPayment) {
                 <ul class="m-0 flex list-none flex-col gap-1 p-0 text-[12px] text-ig-muted">
                   @if (card.scheduled) {

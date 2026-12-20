@@ -22,13 +22,13 @@ import {
 } from './account.dto';
 
 /** Valor que la app no conoce (moneda, tipo o estado): se trata como respuesta inválida en vez de inventarlo. */
-class UnknownCurrencyError extends Error {}
+export class UnknownCurrencyError extends Error {}
 
 /** Zona horaria en la que el backend decide los días de corte y de compra. */
 const CARD_TIME_ZONE = 'America/Bogota';
 
 /** Día `YYYY-MM-DD`: tal cual si ya lo es; si es un instante, el día en hora de Colombia. */
-function toDay(value: string): string {
+export function toDay(value: string): string {
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     return value;
   }
@@ -206,7 +206,7 @@ function toStatement(dto: StatementDto): CardStatement {
  * Extrae `data` del sobre de respuesta. `requireData` en false acepta un éxito sin `data`,
  * como el de la desactivación.
  */
-function unwrap<T>(requireData = true): OperatorFunction<ApiResponse<T>, T> {
+export function unwrap<T>(requireData = true): OperatorFunction<ApiResponse<T>, T> {
   return map((response) => {
     // Un 2xx es éxito salvo que el sobre diga lo contrario.
     if (!response?.isSuccess || (requireData && response.data === null)) {
@@ -219,7 +219,7 @@ function unwrap<T>(requireData = true): OperatorFunction<ApiResponse<T>, T> {
 }
 
 /** Convierte cualquier fallo del backend en un `AccountError` traducido que conserva su código. */
-function toAccountError(error: unknown, transloco: TranslocoService): AccountError {
+export function toAccountError(error: unknown, transloco: TranslocoService): AccountError {
   if (error instanceof UnknownCurrencyError) {
     return new AccountError(transloco.translate(GENERIC_ERROR_KEY));
   }

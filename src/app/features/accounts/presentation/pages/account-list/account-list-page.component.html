@@ -379,6 +379,14 @@
                           <svg lucideFileText [size]="16" aria-hidden="true"></svg>
                           {{ t('accounts.list.card.viewStatement') }}
                         </a>
+                        <a
+                          [attr.data-testid]="'financing-' + account.id"
+                          class="flex min-h-11 items-center gap-3 rounded-md px-3 text-[14px] text-ig-text no-underline hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:-outline-offset-2"
+                          [routerLink]="[account.id, 'financing']"
+                        >
+                          <svg lucidePercent [size]="16" aria-hidden="true"></svg>
+                          {{ t('accounts.list.card.viewFinancing') }}
+                        </a>
                       }
                       <button
                         [attr.data-testid]="'deactivate-' + account.id"

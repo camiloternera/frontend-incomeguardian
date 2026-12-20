@@ -57,6 +57,13 @@
                   }}
                 </p>
               </div>
+              <a
+                data-testid="statement-financing-link"
+                class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-border px-4 text-[14px] font-bold text-ig-text no-underline hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                [routerLink]="['/accounts', card.id, 'financing']"
+              >
+                {{ t('accounts.statement.financingLink') }}
+              </a>
               <div
                 class="flex items-center gap-1 rounded-lg border border-ig-border bg-ig-surface p-1"
                 role="group"

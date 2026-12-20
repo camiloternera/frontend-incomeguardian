@@ -31,6 +31,7 @@ import {
 } from '../domain/transaction';
 import { TransactionError, isTransactionErrorCode } from '../domain/transaction-error';
 import {
+  CardReferenceRateRepository,
   ExchangeRateRepository,
   StoredDraftRepository,
   TransactionAccountOptionsRepository,
@@ -38,8 +39,11 @@ import {
   TransactionRepository,
 } from '../domain/transaction.repository';
 import { TRANSACTION_ERROR_KEYS, TRANSACTION_ERROR_PARAMS } from './transaction-error-messages';
+import { toFinancingFields, toTransactionFinancing } from './financing-terms.mapper';
+import { AMORTIZATION_METHODS, CardReferenceRate, financingCode } from '../domain/financing-terms';
 import {
   BulkCategorizeDto,
+  CardReferenceRateDto,
   CategorySuggestionDto,
   ExchangeRateDto,
   LastAccountsDto,
@@ -89,6 +93,10 @@ function toScheduleItem(dto: InstallmentScheduleItemDto): InstallmentScheduleIte
     ...(dto.interestStatus !== undefined
       ? { billedInterest: dto.billedInterest ?? null, interestStatus: toInstallmentInterestStatus(dto.interestStatus) }
       : {}),
+    // Fase 07: solo si el backend lo informa, para no confundir «sin dato» con «tasa conocida».
+    ...(dto.rateUnknown !== undefined && dto.rateUnknown !== null
+      ? { annualRate: dto.annualRate ?? null, rateUnknown: dto.rateUnknown }
+      : {}),
   };
 }
 
@@ -119,6 +127,14 @@ function toPreview(dto: InstallmentPreviewDto): InstallmentPreview {
       percentUsed: item.percentUsed ?? null,
       overrun: item.overrun ?? 0,
     })),
+    // Fase 07: solo si el backend los informa.
+    ...(dto.projectionIncomplete !== undefined && dto.projectionIncomplete !== null
+      ? {
+          projectionIncomplete: dto.projectionIncomplete,
+          referenceAnnualRate: dto.referenceAnnualRate ?? null,
+          financing: toTransactionFinancing(dto.financing),
+        }
+      : {}),
   };
 }
 
@@ -141,7 +157,7 @@ function toPreviewRequest(request: InstallmentPreviewRequest): InstallmentPrevie
     body.isAdvance = true;
   }
 
-  return body;
+  return { ...body, ...toFinancingFields(request.financing) };
 }
 
 function toTransaction(dto: TransactionDto): Transaction {
@@ -174,6 +190,10 @@ function toTransaction(dto: TransactionDto): Transaction {
     advanceFee: dto.advanceFee ?? null,
     feeTransactionId: dto.feeTransactionId ?? null,
     parentTransactionId: dto.parentTransactionId ?? null,
+    // Fase 07: solo si el backend los informa; sin ellos la compra no tiene condiciones ni es deuda preexistente.
+    ...(dto.financing ? { financing: toTransactionFinancing(dto.financing) } : {}),
+    ...(dto.isPreexistingDebt ? { isPreexistingDebt: true } : {}),
+    ...(dto.hasPrepayments ? { hasPrepayments: true } : {}),
   };
 }
 
@@ -230,6 +250,10 @@ function toRequest(draft: TransactionDraft): TransactionRequestDto {
   // Sin comisión no se envía: en un PUT, eso la quita.
   if (draft.type === 'transfer' && draft.advanceFee != null) {
     body.advanceFee = draft.advanceFee;
+  }
+  // Fase 07: la financiación solo aplica cuando aplica la tasa (compra a cuotas o avance).
+  if (rateApplies) {
+    Object.assign(body, toFinancingFields(draft.financing));
   }
 
   return body;
@@ -608,5 +632,30 @@ export class ExchangeRateHttpRepository extends ExchangeRateRepository {
     return this.http
       .get<ApiResponse<ExchangeRateDto>>(this.url, { params })
       .pipe(unwrap(), map(toExchangeRate), toErrors(this.transloco));
+  }
+}
+
+/**
+ * Lee la tasa de referencia de una tarjeta en una fecha (fase 07). Es solo una sugerencia: si falla, el formulario
+ * sigue sin ella y la persona escribe la tasa o elige otra opción.
+ */
+@Injectable()
+export class CardReferenceRateHttpRepository extends CardReferenceRateRepository {
+  private readonly http = inject(HttpClient);
+  private readonly transloco = inject(TranslocoService);
+  private readonly baseUrl = `${environment.apiUrl}/api/v1/accounts`;
+
+  reference(cardId: number, day: string): Observable<CardReferenceRate> {
+    const params = new HttpParams().set('date', day);
+
+    return this.http.get<ApiResponse<CardReferenceRateDto>>(`${this.baseUrl}/${cardId}/interest-rates/reference`, { params }).pipe(
+      unwrap(),
+      map((dto) => ({
+        annualRate: dto.rate?.annualRate ?? null,
+        // Un método desconocido se trata como cuota fija, el predeterminado del backend.
+        defaultAmortizationMethod: financingCode(AMORTIZATION_METHODS, dto.defaultAmortizationMethod) ?? 'fixedPayment',
+      })),
+      toErrors(this.transloco),
+    );
   }
 }

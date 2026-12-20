@@ -20,8 +20,10 @@ import {
   ListTransactionCategoryOptionsUseCase,
   ListTransactionsUseCase,
   GetBudgetPlanImpactUseCase,
+  GetCardReferenceRateUseCase,
 } from './application/transaction-use-cases';
 import {
+  CardReferenceRateRepository,
   ExchangeRateRepository,
   StoredDraftRepository,
   TransactionAccountOptionsRepository,
@@ -31,6 +33,7 @@ import {
 } from './domain/transaction.repository';
 import { TransactionBudgetImpactHttpRepository } from './infrastructure/transaction-budget-impact-http.repository';
 import {
+  CardReferenceRateHttpRepository,
   ExchangeRateHttpRepository,
   StoredDraftHttpRepository,
   TransactionAccountOptionsHttpRepository,
@@ -60,6 +63,7 @@ export const TRANSACTION_USE_CASES: Provider[] = [
   DeleteStoredDraftUseCase,
   ConfirmStoredDraftUseCase,
   GetBudgetPlanImpactUseCase,
+  GetCardReferenceRateUseCase,
 ];
 
 /**
@@ -74,6 +78,7 @@ export function provideTransactions(): Provider[] {
     { provide: ExchangeRateRepository, useClass: ExchangeRateHttpRepository },
     { provide: StoredDraftRepository, useClass: StoredDraftHttpRepository },
     { provide: TransactionBudgetImpactRepository, useClass: TransactionBudgetImpactHttpRepository },
+    { provide: CardReferenceRateRepository, useClass: CardReferenceRateHttpRepository },
     ...TRANSACTION_USE_CASES,
   ];
 }

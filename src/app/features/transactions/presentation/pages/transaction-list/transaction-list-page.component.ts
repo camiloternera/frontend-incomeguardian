@@ -53,6 +53,7 @@ import {
   parseMonth,
   shiftMonth,
   UNCATEGORIZED_FILTER,
+  financingCardId,
 } from '../../../domain/transaction';
 import { TransactionError } from '../../../domain/transaction-error';
 import { moneyDigits } from '@shared/money/money-format';
@@ -133,9 +134,13 @@ function parseCategory(value: string | null): number | null {
 }
 
 function parseId(value: string | null): number | null {
+  if (!value || !/^\d+$/.test(value)) {
+    return null;
+  }
+
   const id = Number(value);
 
-  return value && Number.isInteger(id) && id > 0 ? id : null;
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
 /** Solo la primera letra en mayúscula. */
@@ -198,6 +203,8 @@ export class TransactionListPageComponent {
   protected readonly notice = this.workspace.notice;
   /** Fila cuyo menú de acciones está desplegado. */
   protected readonly openMenuId = signal<number | null>(null);
+  /** Fase 07: la tarjeta a cuya financiación lleva un movimiento con abonos. */
+  protected readonly financingCardId = financingCardId;
   /** Movimiento cuya eliminación espera confirmación en su propia fila. */
   protected readonly pendingDeleteId = signal<number | null>(null);
   /** Por qué no se pudo eliminar un movimiento; sobrevive a la recarga del listado. */

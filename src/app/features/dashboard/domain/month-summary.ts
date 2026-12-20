@@ -122,6 +122,11 @@ export interface CurrencyMonth {
   availableToSpend: number;
   /** El disponible depende de obligaciones con interés estimado (sin confirmar con el banco). */
   availableIsEstimated: boolean;
+  /**
+   * Fase 07: compras financiadas en esta moneda con tasa desconocida y cuotas sin confirmar. Sus intereses no están
+   * proyectados: comprometido, disponible y deuda futura no incluyen ese costo. 0 si todo está proyectado.
+   */
+  incompleteProjections: number;
   breakdown: ExpenseBreakdown;
   obligations: PendingObligation[];
   flow: CashFlowSummary;

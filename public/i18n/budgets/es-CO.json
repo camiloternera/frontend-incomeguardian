@@ -368,6 +368,10 @@
       "overrun": "Si se confirman los intereses estimados, excedería en {{amount}}.",
       "level": "Si se confirman los intereses estimados, pasaría a «{{level}}».",
       "help": "Esta advertencia usa intereses estimados que aún no confirmas con el extracto de tu banco. No es un exceso reconocido: confirma el interés en el extracto de la tarjeta para saber el valor real."
+    },
+    "projectionIncomplete": {
+      "tag": "Proyección incompleta",
+      "help": "Alguna compra financiada de este presupuesto tiene tasa desconocida: el interés de esas cuotas no está en lo proyectado. Registra la tasa en la financiación de la tarjeta para completar la proyección."
     }
   }
 }

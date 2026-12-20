@@ -15,6 +15,12 @@ const loadStatement = () =>
     (m) => m.CardStatementPageComponent,
   );
 
+/** La financiación de una tarjeta (fase 07): tasas, deudas preexistentes y abonos. */
+const loadFinancing = () =>
+  import('./presentation/pages/card-financing/card-financing-page.component').then(
+    (m) => m.CardFinancingPageComponent,
+  );
+
 export const accountsRoutes: Routes = [
   {
     path: '',
@@ -29,6 +35,7 @@ export const accountsRoutes: Routes = [
         ],
       },
       { path: ':id/statement', loadComponent: loadStatement },
+      { path: ':id/financing', loadComponent: loadFinancing },
     ],
   },
 ];

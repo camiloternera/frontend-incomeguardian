@@ -86,7 +86,39 @@
       </div>
     }
     @case ('locked') {
-      @if (editing()?.parentTransactionId; as parentId) {
+      @if (editing()?.isPreexistingDebt) {
+        <div data-testid="edit-preexisting-debt" class="flex flex-col items-start gap-3 rounded-lg border border-ig-border bg-ig-surface-raised px-4 py-3 text-[14px] leading-normal">
+          <p class="m-0 flex gap-3">
+            <svg lucideLock [size]="16" class="mt-0.5 shrink-0 text-ig-muted" aria-hidden="true"></svg>
+            {{ t('transactions.detail.financing.preexistingDebt') }}
+          </p>
+          @if (editing()?.fromAccountId; as cardId) {
+            <a
+              data-testid="edit-open-financing"
+              class="inline-flex min-h-11 items-center rounded-lg border border-ig-border px-4 text-[14px] font-bold text-ig-text hover:bg-ig-surface focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+              [routerLink]="['/accounts', cardId, 'financing']"
+            >
+              {{ t('transactions.detail.financing.manage') }}
+            </a>
+          }
+        </div>
+      } @else if (editing()?.hasPrepayments) {
+        <div data-testid="edit-has-prepayments" class="flex flex-col items-start gap-3 rounded-lg border border-ig-border bg-ig-surface-raised px-4 py-3 text-[14px] leading-normal">
+          <p class="m-0 flex gap-3">
+            <svg lucideLock [size]="16" class="mt-0.5 shrink-0 text-ig-muted" aria-hidden="true"></svg>
+            {{ t('transactions.detail.financing.hasPrepayments') }}
+          </p>
+          @if (editingFinancingCardId(); as cardId) {
+            <a
+              data-testid="edit-prepayments-financing"
+              class="inline-flex min-h-11 items-center rounded-lg border border-ig-border px-4 text-[14px] font-bold text-ig-text hover:bg-ig-surface focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+              [routerLink]="['/accounts', cardId, 'financing']"
+            >
+              {{ t('transactions.detail.financing.manage') }}
+            </a>
+          }
+        </div>
+      } @else if (editing()?.parentTransactionId; as parentId) {
         <div data-testid="edit-managed" class="flex flex-col items-start gap-3 rounded-lg border border-ig-border bg-ig-surface-raised px-4 py-3 text-[14px] leading-normal">
           <p class="m-0 flex gap-3">
             <svg lucideLock [size]="16" class="mt-0.5 shrink-0 text-ig-muted" aria-hidden="true"></svg>
@@ -713,23 +745,40 @@
               @if (interestApplies()) {
                 <fieldset class="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
                   <legend class="mb-2 p-0 text-[13px] font-bold">{{ t('transactions.form.installments.interest') }}</legend>
-                  <div class="grid grid-cols-2 gap-1 rounded-lg border border-ig-border bg-ig-canvas p-1">
-                    @for (option of [false, true]; track option) {
+                  <div class="grid grid-cols-2 gap-1 rounded-lg border border-ig-border bg-ig-canvas p-1 sm:grid-cols-4">
+                    @for (option of rateOptions; track option) {
                       <button
                         type="button"
-                        [attr.data-testid]="option ? 'with-interest' : 'without-interest'"
-                        class="min-h-10 rounded-md border text-[14px] focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
-                        [class]="formValue().withInterest === option ? 'border-ig-border bg-ig-surface font-bold text-ig-text' : 'border-transparent bg-transparent text-ig-muted hover:text-ig-text'"
-                        [attr.aria-pressed]="formValue().withInterest === option"
-                        (click)="setInterest(option)"
+                        [attr.data-testid]="option === 'custom' ? 'with-interest' : option === 'zero' ? 'without-interest' : 'rate-' + option"
+                        class="min-h-10 rounded-md border px-2 text-[13px] leading-tight focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                        [class]="formValue().rateOption === option ? 'border-ig-border bg-ig-surface font-bold text-ig-text' : 'border-transparent bg-transparent text-ig-muted hover:text-ig-text'"
+                        [attr.aria-pressed]="formValue().rateOption === option"
+                        (click)="setRateOption(option)"
                       >
-                        {{ t(option ? 'transactions.form.installments.withInterest' : 'transactions.form.installments.withoutInterest') }}
+                        {{ t('transactions.form.financing.rateOptions.' + option) }}
                       </button>
                     }
                   </div>
+                  <p data-testid="rate-option-help" class="m-0 text-[12px] text-ig-muted">{{ t('transactions.form.financing.rateHelp.' + formValue().rateOption) }}</p>
+                  @if (formValue().rateOption === 'reference') {
+                    @switch (referenceState().status) {
+                      @case ('loading') {
+                        <p data-testid="reference-loading" class="m-0 text-[12px] text-ig-muted" role="status">{{ t('transactions.form.financing.referenceLoading') }}</p>
+                      }
+                      @default {
+                        @if (reference()?.annualRate === null || referenceState().status === 'error') {
+                          <p data-testid="reference-missing" class="m-0 text-[12px] text-ig-warning" role="note">{{ t('transactions.form.financing.referenceMissing') }}</p>
+                        } @else if (reference(); as ref) {
+                          <p data-testid="reference-rate" class="m-0 text-[12px] text-ig-muted">
+                            {{ t('transactions.form.financing.referenceValue', { rate: (ref.annualRate | number: '1.0-2' : locale()) }) }}
+                          </p>
+                        }
+                      }
+                    }
+                  }
                 </fieldset>
 
-                @if (formValue().withInterest) {
+                @if (formValue().rateOption === 'reference' || formValue().rateOption === 'custom') {
                   <div class="flex flex-col gap-2">
                     <label class="text-[13px] font-bold" for="transaction-interest-rate">{{ t('transactions.form.installments.rateLabel') }}</label>
                     <div
@@ -756,6 +805,101 @@
                     }
                     <p id="interest-rate-help" class="m-0 text-[12px] text-ig-muted">{{ t('transactions.form.installments.rateHelp') }}</p>
                   </div>
+                }
+
+                @if (formValue().installments > 1 || isCardAdvance()) {
+                  <fieldset class="m-0 flex min-w-0 flex-col gap-2 border-0 p-0" data-testid="amortization-method">
+                    <legend class="mb-2 p-0 text-[13px] font-bold">{{ t('transactions.form.financing.method') }}</legend>
+                    <div class="grid grid-cols-1 gap-1 rounded-lg border border-ig-border bg-ig-canvas p-1 min-[420px]:grid-cols-2">
+                      @for (method of amortizationMethods; track method) {
+                        <button
+                          type="button"
+                          [attr.data-testid]="'method-' + method"
+                          class="min-h-10 rounded-md border px-2 text-[13px] focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                          [class]="effectiveMethod() === method ? 'border-ig-border bg-ig-surface font-bold text-ig-text' : 'border-transparent bg-transparent text-ig-muted hover:text-ig-text'"
+                          [attr.aria-pressed]="effectiveMethod() === method"
+                          (click)="setAmortizationMethod(method)"
+                        >
+                          {{ t('transactions.form.financing.methods.' + method) }}
+                        </button>
+                      }
+                    </div>
+                    <p class="m-0 text-[12px] text-ig-muted">
+                      {{ t('transactions.form.financing.methodHelp.' + effectiveMethod()) }}
+                      @if (formValue().amortizationMethod === null) {
+                        {{ t('transactions.form.financing.methodDefault') }}
+                      }
+                    </p>
+                  </fieldset>
+                }
+
+                @if (promotionApplies()) {
+                  <fieldset class="m-0 flex min-w-0 flex-col gap-2 border-0 p-0" data-testid="promotion">
+                    <legend class="mb-2 p-0 text-[13px] font-bold">
+                      {{ t('transactions.form.financing.promotion') }}
+                      <span class="font-normal text-ig-muted">{{ t('transactions.form.optional') }}</span>
+                    </legend>
+                    <div class="grid grid-cols-2 gap-1 rounded-lg border border-ig-border bg-ig-canvas p-1 sm:grid-cols-4">
+                      @for (choice of promotionChoices; track choice) {
+                        <button
+                          type="button"
+                          [attr.data-testid]="'promotion-' + choice"
+                          class="min-h-10 rounded-md border px-2 text-[13px] leading-tight focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                          [class]="formValue().promotion === choice ? 'border-ig-border bg-ig-surface font-bold text-ig-text' : 'border-transparent bg-transparent text-ig-muted hover:text-ig-text'"
+                          [attr.aria-pressed]="formValue().promotion === choice"
+                          (click)="setPromotion(choice)"
+                        >
+                          {{ t('transactions.form.financing.promotions.' + choice) }}
+                        </button>
+                      }
+                    </div>
+                    @if (formValue().promotion !== 'none') {
+                      <p class="m-0 text-[12px] text-ig-muted">{{ t('transactions.form.financing.promotionHelp.' + formValue().promotion) }}</p>
+                    }
+                    @if (formValue().promotion === 'interestFreeInstallments' || formValue().promotion === 'preferentialRate') {
+                      <div class="flex flex-wrap gap-4">
+                        <div class="flex flex-col gap-2">
+                          <label class="text-[13px] font-bold" for="promotion-installments">{{ t('transactions.form.financing.promotionInstallments') }}</label>
+                          <input
+                            id="promotion-installments"
+                            data-testid="promotion-installments"
+                            class="min-h-11 w-[120px] rounded-lg border border-ig-border bg-ig-canvas px-3 text-[16px] tabular-nums text-ig-text focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 lg:text-[14px]"
+                            formControlName="promotionInstallments"
+                            type="text"
+                            inputmode="numeric"
+                            autocomplete="off"
+                            [placeholder]="t('transactions.form.installments.range', { min: 1, max: formValue().installments - 1 })"
+                            [attr.aria-invalid]="promotionError() !== null"
+                            [attr.aria-describedby]="promotionError() ? 'promotion-error' : null"
+                          />
+                        </div>
+                        @if (formValue().promotion === 'preferentialRate') {
+                          <div class="flex flex-col gap-2">
+                            <label class="text-[13px] font-bold" for="promotion-rate">{{ t('transactions.form.financing.promotionRate') }}</label>
+                            <div class="flex min-h-11 w-[180px] items-center rounded-lg border border-ig-border bg-ig-canvas focus-within:outline-2 focus-within:outline-ig-accent focus-within:outline-offset-2">
+                              <input
+                                id="promotion-rate"
+                                data-testid="promotion-rate"
+                                class="min-h-11 w-full min-w-0 flex-1 border-0 bg-transparent px-3 text-[16px] tabular-nums text-ig-text outline-none lg:text-[14px]"
+                                formControlName="promotionRate"
+                                type="text"
+                                inputmode="decimal"
+                                autocomplete="off"
+                                [attr.aria-invalid]="promotionError() !== null"
+                                [attr.aria-describedby]="promotionError() ? 'promotion-error' : null"
+                              />
+                              <span class="shrink-0 pr-3 text-[13px] text-ig-muted" aria-hidden="true">{{ t('transactions.form.installments.rateSuffix') }}</span>
+                            </div>
+                          </div>
+                        }
+                      </div>
+                      @if (promotionError(); as message) {
+                        <p id="promotion-error" data-testid="promotion-error" class="m-0 text-[13px] leading-snug text-ig-text" role="alert">
+                          {{ t(message.key, message.params) }}
+                        </p>
+                      }
+                    }
+                  </fieldset>
                 }
               }
 
@@ -814,7 +958,13 @@
                         <div data-testid="installments-plan" class="flex flex-col gap-2">
                           <div class="flex items-baseline justify-between gap-4 text-[13px]">
                             <p class="m-0 font-bold">{{ t('transactions.form.installments.plan') }}</p>
-                            <p class="m-0 font-bold tabular-nums">{{ plan.schedule.length }} × {{ money(plan.installmentAmount) }}</p>
+                            @if (installmentRange(plan.schedule); as range) {
+                              <p data-testid="installments-plan-range" class="m-0 font-bold tabular-nums">
+                                {{ t('transactions.form.installments.planRange', { count: plan.schedule.length, min: money(range.min), max: money(range.max) }) }}
+                              </p>
+                            } @else {
+                              <p data-testid="installments-plan-uniform" class="m-0 font-bold tabular-nums">{{ plan.schedule.length }} × {{ money(plan.installmentAmount) }}</p>
+                            }
                           </div>
                           <ol class="m-0 max-h-[196px] list-none overflow-y-auto rounded-lg border border-ig-border bg-ig-canvas p-0">
                             @for (item of plan.schedule; track item.number) {
@@ -822,7 +972,11 @@
                                 <span class="text-ig-muted">{{ item.number }}/{{ plan.schedule.length }}</span>
                                 <span>
                                   {{ monthDate(item) | date: 'MMM y' : 'UTC' : locale() }}
-                                  @if (item.interest > 0) {
+                                  @if (item.rateUnknown) {
+                                    <span data-testid="installment-rate-unknown" class="text-ig-warning">
+                                      · {{ t('transactions.form.financing.rateUnknownRow') }}
+                                    </span>
+                                  } @else if (item.interest > 0) {
                                     <span class="text-ig-muted">
                                       · {{ t('transactions.form.installments.split', { principal: money(item.principal), interest: money(item.interest) }) }}
                                     </span>
@@ -843,7 +997,7 @@
                             <dd data-testid="installments-count" class="m-0 text-right">{{ plan.schedule.length }}</dd>
                             <dt class="text-ig-muted">
                               {{ t('transactions.form.installments.totalInterest') }}
-                              @if (plan.interestIsEstimated && !plan.withoutInterest) {
+                              @if (plan.interestIsEstimated && !plan.withoutInterest && !(plan.projectionIncomplete && plan.estimatedInterest === 0)) {
                                 <span
                                   data-testid="installments-interest-estimated"
                                   class="ml-1 rounded-full border border-dashed border-ig-border px-1.5 text-[11px]"
@@ -851,17 +1005,38 @@
                                 >
                               }
                             </dt>
-                            <dd data-testid="installments-interest" class="m-0 text-right">{{ money(plan.estimatedInterest) }}</dd>
+                            <!-- Fase 07: con tasa desconocida el interés no se calcula; mostrar $ 0 parecería asumir 0 %. -->
+                            <dd data-testid="installments-interest" class="m-0 text-right">
+                              @if (plan.projectionIncomplete && plan.estimatedInterest === 0) {
+                                <span data-testid="installments-interest-not-projected" class="text-ig-warning">{{ t('transactions.form.installments.notProjected') }}</span>
+                              } @else {
+                                {{ money(plan.estimatedInterest) }}
+                                @if (plan.projectionIncomplete) {
+                                  <span class="block text-[11px] text-ig-warning">{{ t('transactions.form.installments.interestPartial') }}</span>
+                                }
+                              }
+                            </dd>
                             <dt class="text-ig-muted">{{ t('transactions.form.installments.total') }}</dt>
-                            <dd data-testid="installments-total" class="m-0 text-right font-bold">{{ money(plan.projectedTotal) }}</dd>
+                            <dd data-testid="installments-total" class="m-0 text-right font-bold">
+                              {{ money(plan.projectedTotal) }}
+                              @if (plan.projectionIncomplete) {
+                                <span data-testid="installments-total-partial" class="block text-[11px] font-normal text-ig-warning">{{ t('transactions.form.installments.totalPartial') }}</span>
+                              }
+                            </dd>
                           </dl>
-                          <p data-testid="installments-estimate-note" class="m-0 text-[12px] text-ig-muted">
-                            {{
-                              plan.withoutInterest
-                                ? t('transactions.form.installments.withoutInterestNote')
-                                : t('transactions.form.installments.estimateNote')
-                            }}
-                          </p>
+                          @if (plan.projectionIncomplete) {
+                            <p data-testid="installments-incomplete" class="m-0 rounded-lg border border-dashed border-ig-warning px-3 py-2 text-[12px]" role="note">
+                              {{ t('transactions.form.financing.incompleteNote') }}
+                            </p>
+                          } @else {
+                            <p data-testid="installments-estimate-note" class="m-0 text-[12px] text-ig-muted">
+                              {{
+                                plan.withoutInterest
+                                  ? t('transactions.form.installments.withoutInterestNote')
+                                  : t('transactions.form.installments.estimateNote')
+                              }}
+                            </p>
+                          }
                         </div>
 
                         @if (plan.budgetImpact.length) {
@@ -1049,6 +1224,14 @@
                   (click)="addInterestRate()"
                 >
                   {{ t('transactions.form.installments.addRate') }}
+                </button>
+                <button
+                  data-testid="confirm-unknown-rate"
+                  class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-border bg-transparent px-4 text-[14px] font-bold text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                  type="button"
+                  (click)="confirmUnknownRate()"
+                >
+                  {{ t('transactions.form.financing.confirmUnknown') }}
                 </button>
               </div>
             </div>

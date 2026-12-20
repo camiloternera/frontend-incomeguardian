@@ -5,6 +5,8 @@ import { Account, AccountDraft, AccountKindOption } from '../domain/account';
 import { AccountError, AccountErrorCode } from '../domain/account-error';
 import { AccountKindRepository, AccountRepository } from '../domain/account.repository';
 import { CardStatement } from '../domain/card-statement';
+import { CardFinancingRepository, FinancingCategoryRepository } from '../domain/card-financing.repository';
+import { FakeCardFinancingRepository, FakeFinancingCategoryRepository } from './card-financing-repository.fake';
 import { CardMonth } from '../domain/credit-card-calendar';
 
 /** Repositorio en memoria para los tests de presentation; `failWith` fuerza el siguiente error. */
@@ -244,6 +246,8 @@ export class FakeAccountKindRepository extends AccountKindRepository {
 export function fakeAccountsRoutes(
   fake: FakeAccountRepository,
   kinds: FakeAccountKindRepository = new FakeAccountKindRepository(),
+  financing: FakeCardFinancingRepository = new FakeCardFinancingRepository(),
+  categories: FakeFinancingCategoryRepository = new FakeFinancingCategoryRepository(),
 ): Routes {
   const [root] = accountsRoutes;
 
@@ -257,6 +261,8 @@ export function fakeAccountsRoutes(
             ...(root.providers ?? []),
             { provide: AccountRepository, useValue: fake },
             { provide: AccountKindRepository, useValue: kinds },
+            { provide: CardFinancingRepository, useValue: financing },
+            { provide: FinancingCategoryRepository, useValue: categories },
           ],
         },
       ],

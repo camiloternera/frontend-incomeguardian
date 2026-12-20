@@ -26,7 +26,9 @@ import {
   TransactionCategoryOptionsRepository,
   TransactionBudgetImpactRepository,
   TransactionRepository,
+  CardReferenceRateRepository,
 } from '../domain/transaction.repository';
+import { CardReferenceRate } from '../domain/financing-terms';
 import { BudgetPlanImpactItem, BudgetPlanImpactRequest } from '../domain/budget-plan-impact';
 
 /** Ordena por nombre sin distinguir mayúsculas ni tildes. */
@@ -101,6 +103,16 @@ export class PreviewInstallmentsUseCase {
 
   execute(request: InstallmentPreviewRequest): Observable<InstallmentPreview> {
     return this.repository.previewInstallments(request);
+  }
+}
+
+@Injectable()
+export class GetCardReferenceRateUseCase {
+  private readonly repository = inject(CardReferenceRateRepository);
+
+  /** Tasa de referencia de la tarjeta para el día de la compra; se sugiere, nunca se impone. */
+  execute(cardId: number, day: string): Observable<CardReferenceRate> {
+    return this.repository.reference(cardId, day);
   }
 }
 

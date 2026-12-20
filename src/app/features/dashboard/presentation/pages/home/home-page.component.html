@@ -104,6 +104,19 @@
                   [label]="tooltipLabel('dashboard.home.hero.estimatedBadge')"
                 />
               }
+              @if (activeFigures()?.incompleteProjections; as incomplete) {
+                <span
+                  data-testid="hero-incomplete-projections"
+                  class="ml-1 inline-flex items-center gap-1 rounded-full border border-dashed border-ig-warning px-2 py-0.5 text-[12px] font-bold text-ig-warning"
+                >
+                  {{ t('dashboard.home.hero.incompleteBadge') }}
+                </span>
+                <app-info-tooltip
+                  data-testid="tooltip-incomplete-projections"
+                  [text]="t('dashboard.home.tooltips.incompleteProjections', { count: incomplete })"
+                  [label]="tooltipLabel('dashboard.home.hero.incompleteBadge')"
+                />
+              }
             </h2>
             @if (hasManyCurrencies()) {
               <div data-testid="summary-currency" class="w-full sm:w-[240px]">

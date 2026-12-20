@@ -63,7 +63,8 @@
       "available": "{{available}} available of {{limit}}",
       "overLimit": "Over the limit by {{amount}}",
       "noLimit": "No credit limit recorded.",
-      "viewStatement": "View statement"
+      "viewStatement": "View statement",
+      "viewFinancing": "View financing"
     },
     "cushionBadge": "Cushion"
   },
@@ -155,7 +156,31 @@
     "CARD_INTEREST_AMOUNT_INVALID": "The billed interest must be 0 or more, with at most 3 decimals.",
     "CARD_INTEREST_NOT_BILLED_YET": "That statement hasn't closed yet: billed interest is confirmed after the statement date.",
     "CARD_STATEMENT_INTEREST_BELOW_CONFIRMED": "The statement's total interest can't be less than the interest already confirmed per purchase.",
-    "PERIOD_CLOSED": "The statement or due month of this statement is closed. Reopen it to confirm or correct interest."
+    "PERIOD_CLOSED": "The statement or due month of this statement is closed. Reopen it to confirm or correct interest.",
+    "CARD_INTEREST_RATE_INVALID": "The rate must be between 0% and 200% EA, with up to 2 decimals.",
+    "CARD_INTEREST_RATE_NOT_FOUND": "That rate no longer exists on the card. Reload the page.",
+    "CARD_INTEREST_RATE_OVERLAP": "That rate's dates overlap another registered rate. Adjust the dates or delete the other rate.",
+    "CARD_REFERENCE_RATE_NOT_FOUND": "The card has no reference rate on that date. Add one or type the purchase's rate.",
+    "TRANSACTION_AMORTIZATION_METHOD_INVALID": "Choose fixed payment or constant principal.",
+    "TRANSACTION_RATE_KIND_INVALID": "Choose what you know about the rate: known, card rate, no interest or unknown.",
+    "TRANSACTION_INTEREST_RATE_REQUIRED": "Enter the interest rate.",
+    "TRANSACTION_RATE_KIND_MISMATCH": "The rate you entered doesn't match the option you chose.",
+    "TRANSACTION_RATE_TYPE_INVALID": "The rate type isn't valid.",
+    "PREEXISTING_DEBT_INVALID": "Check the debt: pending principal, pending installments (1 to 120) and a next due date from today on.",
+    "PREEXISTING_DEBT_BILLED_INTEREST_NOT_INCLUDED": "Billed interest can only be recorded when the debt is already part of the opening balance.",
+    "PREEXISTING_DEBT_NOT_FOUND": "That debt no longer exists. Reload the page.",
+    "PREEXISTING_DEBT_EXCEEDS_OPENING_BALANCE": "With this debt, the detailed amount would exceed the card's opening debt. Check the principal or turn off “Already in the opening balance”.",
+    "PREEXISTING_DEBT_MANAGED_BY_CARD": "This debt is managed from the card's financing.",
+    "ACCOUNT_OPENING_BALANCE_BELOW_DETAILED_DEBT": "The opening balance can't be lower than the existing debts you already detailed. Adjust or delete those debts first.",
+    "PREPAYMENT_INVALID": "Check the prepayment: an amount above zero or a valid number of installments.",
+    "PREPAYMENT_PAYMENT_REQUIRED": "Choose the card payment the prepayment comes from, or the account you pay from.",
+    "PREPAYMENT_SCHEDULE_INVALID": "Enter how many installments the bank reported (1 to 120).",
+    "PREPAYMENT_PAYMENT_NOT_FOUND": "That payment no longer exists or isn't a payment to this card.",
+    "PREPAYMENT_NO_FUTURE_INSTALLMENTS": "This purchase has no installments left to bill: it can't take prepayments.",
+    "PREPAYMENT_PAYMENT_INSUFFICIENT": "The selected payment isn't enough for this prepayment. Choose another payment or pay from an account.",
+    "PREPAYMENT_SCHEDULE_NOT_PENDING": "This purchase's schedule is already confirmed.",
+    "TRANSACTION_HAS_PREPAYMENTS": "This purchase has prepayments: it can't be edited or deleted.",
+    "TRANSACTION_STATEMENT_RECONCILED": "This purchase has installments in a reconciled statement: it can't be changed."
   },
   "statement": {
     "breadcrumb": "Breadcrumb",
@@ -264,6 +289,247 @@
       "save": "Save",
       "saving": "Saving…",
       "cancel": "Cancel"
+    },
+    "financingLink": "Financing"
+  },
+  "financing": {
+    "loading": "Loading the financing…",
+    "title": "{{name}} financing",
+    "subtitle": "Rates, installment purchases, debts you already had and prepayments. All in the card's currency.",
+    "viewStatement": "View statement",
+    "summary": "Financing summary",
+    "referenceRate": "Current reference rate",
+    "referenceRateHelp": "The rate the card charges today, as you recorded it. It's suggested for new installment purchases, but each purchase can have its own rate.",
+    "rateValue": "{{rate}}% EA",
+    "monthlyValue": "{{rate}}% monthly",
+    "noReferenceRate": "No rate recorded",
+    "projectedIncomplete": "Incomplete: some purchases have an unknown rate",
+    "incompleteTag": "Incomplete projection",
+    "incompleteSummary": "{{count}} purchase(s) have an unknown rate: their interest isn't projected and isn't counted as 0%.",
+    "incompleteNote": "The rate is unknown: these installments' interest isn't projected. 0% isn't assumed.",
+    "notProjected": "Not projected",
+    "rateUnknownShort": "Unknown",
+    "rateUnknownPartial": "Excludes installments with an unknown rate",
+    "rateLabel": "Annual effective rate",
+    "rateSuffix": "% EA",
+    "range": "{{min}}–{{max}}",
+    "optional": "(optional)",
+    "cancel": "Cancel",
+    "saving": "Saving…",
+    "calculating": "Calculating…",
+    "delete": "Delete",
+    "noDescription": "No description",
+    "errors": {
+      "rate": "Enter a rate between 0 and 200, with up to 2 decimals."
+    },
+    "totals": {
+      "pendingPrincipal": "Pending principal",
+      "projectedInterest": "Projected interest",
+      "confirmedInterest": "Confirmed interest",
+      "pendingConfirmationInterest": "Interest to confirm",
+      "remainingInstallments": "Pending installments",
+      "remainingCount": "{{count}} installment(s) left to bill",
+      "incompleteProjections": "Purchases with unknown rate"
+    },
+    "method": {
+      "label": "Amortization method",
+      "fixedPayment": "Fixed payment",
+      "constantPrincipal": "Constant principal",
+      "help": {
+        "fixedPayment": "Every installment costs the same; early on you pay more interest and less principal.",
+        "constantPrincipal": "You pay the same principal every month; the installment starts higher and goes down."
+      },
+      "defaultTitle": "Default method",
+      "defaultNote": "Used for new purchases that don't set another one. It doesn't change purchases already recorded.",
+      "saved": "Default method updated."
+    },
+    "opening": {
+      "title": "Opening balance reconciliation",
+      "openingDebt": "Opening debt",
+      "detailedPrincipal": "Principal of detailed debts",
+      "detailedBilledInterest": "Detailed billed interest",
+      "residual": "Not broken down",
+      "residualHelp": "The part of the opening balance that doesn't belong to any detailed debt. It's treated as debt of the first statement.",
+      "reconciled": "Reconciled",
+      "notReconciled": "Doesn't match",
+      "unreconciled": "The detailed amount exceeds the opening debt. Check the existing debts or the card's opening balance."
+    },
+    "rates": {
+      "title": "Rate history",
+      "add": "Add rate",
+      "help": "Record the rate your bank reports and when it starts. A new rate closes the previous one the day before.",
+      "from": "Effective from",
+      "to": "Effective until",
+      "formHelp": "Leave “Effective until” empty if it still applies.",
+      "save": "Save rate",
+      "current": "Current",
+      "period": "{{from}} to {{to}}",
+      "since": "Since {{from}}",
+      "deleteLabel": "Delete the {{rate}}% EA rate",
+      "empty": "No rates yet. Without one, installment purchases are recorded with their own rate or as an unknown rate.",
+      "added": "Rate recorded.",
+      "deleted": "Rate deleted.",
+      "errors": {
+        "from": "Choose when the rate starts.",
+        "range": "“Effective until” can't be before “Effective from”."
+      }
+    },
+    "purchases": {
+      "title": "Financed purchases",
+      "kinds": {
+        "purchase": "Purchase",
+        "advance": "Cash advance",
+        "preexistingDebt": "Existing debt"
+      },
+      "pendingSchedule": "Schedule to confirm",
+      "installments": "{{remaining}} of {{total}} installments pending",
+      "amount": "Financed",
+      "next": "Next installment",
+      "nextDue": "Installment {{number}} · due {{date}}",
+      "prepay": "Prepay",
+      "prepayLabel": "Prepay {{name}}",
+      "history": "History ({{count}})",
+      "confirmSchedule": "Confirm the bank's schedule",
+      "empty": "This card has no pending installment purchases, cash advances or existing debts."
+    },
+    "rateKinds": {
+      "known": "Known rate",
+      "unknown": "Unknown rate",
+      "zero": "No interest (0%)",
+      "estimated": "Card rate",
+      "unspecified": "Rate not specified"
+    },
+    "promotions": {
+      "interestFree": "Interest-free promotion",
+      "interestFreeInstallments": "First {{count}} installments interest-free",
+      "preferentialRate": "First {{count}} installments at {{rate}}% EA"
+    },
+    "schedule": {
+      "number": "Installment",
+      "statement": "Statement",
+      "principal": "Principal",
+      "interest": "Interest",
+      "amount": "Amount",
+      "rate": "Rate"
+    },
+    "debt": {
+      "open": "Record existing debt",
+      "title": "Record existing debt",
+      "subtitle": "An installment purchase the card already had before you started using IncomeGuardian. You only need the pending principal, the installments left and the next due date.",
+      "description": "Description",
+      "descriptionPlaceholder": "For example, TV",
+      "category": "Expense category",
+      "noCategory": "No category",
+      "pendingPrincipal": "Pending principal",
+      "pendingPrincipalHelp": "What you still owe on this purchase according to the bank, in {{currency}}.",
+      "pendingInstallments": "Pending installments",
+      "nextDueDate": "Next due date",
+      "originalPurchaseDate": "Original purchase date",
+      "originalAmount": "Original amount",
+      "originalInstallments": "Original installments",
+      "paidInstallments": "Paid installments",
+      "rate": "Interest rate",
+      "rateKnown": "I know it",
+      "rateUnknown": "I don't know it",
+      "rateUnknownNote": "It's recorded as an unknown rate: interest isn't projected (0% isn't assumed) and the projection stays incomplete until you know it.",
+      "included": "Already in the opening balance",
+      "includedHelp": "Turn it on if this debt is already part of the opening debt you recorded on the card. That way it isn't counted twice: it's broken down from the opening balance.",
+      "pendingBilledInterest": "Pending billed interest",
+      "pendingBilledInterestHelp": "Interest the bank already billed and you haven't paid, included in the opening balance.",
+      "notIncludedNote": "The debt is added to the card's debt, apart from the opening balance.",
+      "previewTitle": "Simulation",
+      "simulate": "See simulation",
+      "save": "Save debt",
+      "saved": "Existing debt recorded.",
+      "deleted": "Existing debt deleted.",
+      "deleteConfirm": "Delete this existing debt?",
+      "deleteLabel": "Delete the debt {{name}}",
+      "errors": {
+        "principal": "Enter the pending principal, above zero.",
+        "pendingInstallments": "Enter between {{min}} and {{max}} pending installments.",
+        "nextDueDate": "Choose a next due date from today on.",
+        "amount": "Enter a valid amount.",
+        "installments": "Enter a valid number of installments."
+      }
+    },
+    "prepay": {
+      "title": "Prepay {{name}}",
+      "subtitle": "Pending principal {{principal}} · {{count}} installment(s) left to bill.",
+      "kind": "Prepayment type",
+      "kinds": {
+        "principal": "Principal prepayment",
+        "installments": "Prepay installments"
+      },
+      "amount": "Prepayment amount",
+      "strategy": "What the bank does with it",
+      "strategies": {
+        "reduceTerm": "Reduce the term",
+        "reduceInstallment": "Reduce the installment",
+        "pendingBankSchedule": "Waiting for the bank's schedule"
+      },
+      "strategyHelp": {
+        "reduceTerm": "The installment stays the same and you finish paying sooner.",
+        "reduceInstallment": "You keep the number of installments and each one goes down.",
+        "pendingBankSchedule": "You don't know yet what the bank will do: the principal goes down with a provisional schedule you confirm later."
+      },
+      "installments": "How many of the next installments you pay",
+      "installmentsHelp": "You prepay the next full installments.",
+      "source": "Where the prepayment comes from",
+      "sources": {
+        "payment": "A recorded payment",
+        "account": "Pay from an account"
+      },
+      "payment": "Card payment",
+      "paymentPlaceholder": "Choose the payment",
+      "paymentHelp": "Payments to this card from the latest statements. The prepayment uses part of that payment; no new one is created.",
+      "paymentOption": "{{date}} · {{account}} · {{amount}}",
+      "noPayments": "There are no recent payments to this card. Pay from an account.",
+      "account": "Account",
+      "accountPlaceholder": "Choose the account",
+      "accountHelp": "A single card payment is recorded from this account ({{currency}}).",
+      "noAccounts": "You have no active accounts in {{currency}} to pay from.",
+      "previewTitle": "Before and after the prepayment",
+      "incompleteNote": "Some installments have an unknown rate: the interest saved isn't exact.",
+      "pendingNote": "The schedule stays provisional until you confirm with the bank how many installments are left.",
+      "concept": "Item",
+      "before": "Before",
+      "after": "After",
+      "nextInstallment": "Next installment",
+      "interestSaved": "Interest you save",
+      "savedApprox": "Approximate",
+      "schedules": "See both schedules",
+      "beforeSchedule": "Current schedule",
+      "afterSchedule": "Schedule with the prepayment",
+      "confirmPrincipal": "You're about to record a principal prepayment of {{amount}}. Confirm?",
+      "confirmInstallments": "You're about to prepay {{count}} installment(s). Confirm?",
+      "apply": "Confirm and apply",
+      "back": "Back",
+      "continue": "Apply prepayment",
+      "simulate": "Simulate prepayment",
+      "applied": "Prepayment applied.",
+      "errors": {
+        "amount": "Enter an amount above zero.",
+        "amountTooHigh": "The prepayment can't exceed the pending principal.",
+        "installments": "Enter between 1 and {{max}} installments.",
+        "source": "Choose where the prepayment comes from."
+      }
+    },
+    "history": {
+      "title": "Prepayment and schedule history",
+      "loading": "Loading the history…",
+      "pendingNote": "This purchase's schedule is provisional. Once the bank tells you how many installments are left, confirm it.",
+      "bankInstallments": "Installments reported by the bank",
+      "confirmBank": "Confirm the bank's schedule",
+      "prepaidInstallments": "{{count}} installment(s) prepaid",
+      "change": "Principal {{principalBefore}} → {{principalAfter}} · installments {{before}} → {{after}}",
+      "reasons": {
+        "prepayment": "Change from a prepayment",
+        "scheduleConfirmed": "Schedule confirmed with the bank"
+      },
+      "revisionCount": "{{before}} → {{after}} installments",
+      "empty": "This purchase has no prepayments or schedule changes.",
+      "invalidInstallments": "Enter between 1 and {{max}} installments.",
+      "confirmed": "Bank schedule confirmed."
     }
   }
 }

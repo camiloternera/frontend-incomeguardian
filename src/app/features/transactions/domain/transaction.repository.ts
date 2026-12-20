@@ -19,6 +19,7 @@ import {
   TransactionType,
 } from './transaction';
 import { BudgetPlanImpactItem, BudgetPlanImpactRequest } from './budget-plan-impact';
+import { CardReferenceRate } from './financing-terms';
 
 /**
  * Puerto: cómo llega el dominio de movimientos al backend. Se implementa en infrastructure.
@@ -112,4 +113,13 @@ export abstract class ExchangeRateRepository {
  */
 export abstract class TransactionBudgetImpactRepository {
   abstract impact(request: BudgetPlanImpactRequest): Observable<BudgetPlanImpactItem[]>;
+}
+
+/**
+ * Puerto: la tasa de referencia de una tarjeta en una fecha (fase 07), para sugerirla en una compra a cuotas. Vive
+ * aquí porque un dominio no importa de otro; su adaptador consulta el mismo backend que `accounts`.
+ */
+export abstract class CardReferenceRateRepository {
+  /** Tasa vigente en el día `YYYY-MM-DD` y método predeterminado de la tarjeta. */
+  abstract reference(cardId: number, day: string): Observable<CardReferenceRate>;
 }

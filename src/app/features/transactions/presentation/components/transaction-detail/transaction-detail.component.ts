@@ -23,6 +23,7 @@ import {
   TransactionCategoryOption,
   categoryAppliesTo,
   dayOf,
+  financingCardId,
 } from '../../../domain/transaction';
 import { TransactionError, TransactionErrorCode } from '../../../domain/transaction-error';
 import { formatMoney } from '../../money-format';
@@ -97,6 +98,8 @@ export class TransactionDetailComponent {
   protected readonly transaction = signal<Transaction | null>(null);
   /** Si se pidió eliminar el movimiento y se espera la confirmación. */
   protected readonly askingDelete = signal(false);
+  /** Fase 07: la tarjeta a cuya financiación lleva un movimiento con abonos. */
+  protected readonly financingCardId = financingCardId;
   private readonly router = inject(Router);
   private transactionId: number | null = null;
 
