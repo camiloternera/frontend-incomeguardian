@@ -106,8 +106,25 @@ export interface InstallmentScheduleItem {
   /** Fecha de corte de ese mes (`YYYY-MM-DD`). */
   statementDate: string;
   principal: number;
+  /** Interés proyectado por IncomeGuardian. */
   interest: number;
   amount: number;
+  /**
+   * Interés facturado que confirmó el usuario con el extracto (fase 06): null si no se conoce, 0 si el banco no
+   * cobró. Ausente en la vista previa.
+   */
+  billedInterest?: number | null;
+  /** `projected`, `pendingConfirmation` o `confirmed`; ausente en la vista previa. */
+  interestStatus?: InstallmentInterestStatus;
+}
+
+/** Estado del interés de una cuota: proyectado (no ha cortado), pendiente de confirmar o confirmado. */
+export const INSTALLMENT_INTEREST_STATUSES = ['projected', 'pendingConfirmation', 'confirmed'] as const;
+export type InstallmentInterestStatus = (typeof INSTALLMENT_INTEREST_STATUSES)[number];
+
+/** Estado del interés; lo desconocido se trata como proyectado, nunca como confirmado. */
+export function toInstallmentInterestStatus(value: unknown): InstallmentInterestStatus {
+  return INSTALLMENT_INTEREST_STATUSES.find((item) => item === value) ?? 'projected';
 }
 
 /** Indica si el movimiento es una compra a varias cuotas. */
@@ -124,21 +141,39 @@ export interface InstallmentPreviewRequest {
   installments: number;
   /** % EA; null sin interés. */
   annualInterestRate: number | null;
-  /** Con categoría, el backend calcula cuánto subirán los topes del presupuesto. */
+  /** Con categoría, el backend proyecta el consumo del presupuesto de cada mes de pago. */
   categoryId: number | null;
   /** Un avance lleva interés aun a 1 cuota; una compra a 1 cuota no. */
   isAdvance: boolean;
 }
 
-/** Cuánto sube el tope de una categoría en un mes por las cuotas de la compra. */
-export interface BudgetAdjustment {
+/**
+ * Impacto proyectado de una cuota en el presupuesto de su categoría, en el mes de su fecha límite de pago.
+ * Es solo una proyección: registrar la compra nunca cambia el límite del presupuesto.
+ */
+export interface BudgetImpact {
+  /** Mes de la fecha límite de pago de la cuota; `month` va de 1 a 12. */
   year: number;
   month: number;
+  /** Fecha límite de pago, `YYYY-MM-DD`. */
+  dueDate: string;
+  installmentNumber: number;
   categoryId: number;
+  currencyId: number;
   currency: string;
-  /** Tope del mes hoy; null si el mes no tiene tope. */
-  currentAmount: number | null;
-  newAmount: number;
+  /** Límite del mes; null si la categoría no tiene presupuesto ese mes. */
+  budgetAmount: number | null;
+  /** Consumo del mes sin esta compra. */
+  currentSpent: number;
+  installmentAmount: number;
+  /** Consumo con esta cuota. */
+  projectedSpent: number;
+  /** Límite menos consumo proyectado (puede ser negativo); null sin presupuesto. */
+  projectedAvailable: number | null;
+  /** Porcentaje consumido proyectado (puede pasar de 100); null sin presupuesto. */
+  percentUsed: number | null;
+  /** Cuánto se excedería el límite; 0 si no se excede. */
+  overrun: number;
 }
 
 /** Plan de cuotas calculado por el backend. */
@@ -146,9 +181,19 @@ export interface InstallmentPreview {
   installmentAmount: number;
   totalInterest: number;
   totalAmount: number;
+  /** Capital financiado. */
+  principal: number;
+  /** Interés que calcula IncomeGuardian: siempre una estimación hasta que el banco lo facture. */
+  estimatedInterest: number;
+  /** Capital más interés estimado. */
+  projectedTotal: number;
+  /** El interés es una estimación (siempre, en una vista previa). */
+  interestIsEstimated: boolean;
+  /** El plan no tiene interés: sin tasa o con tasa 0. */
+  withoutInterest: boolean;
   schedule: InstallmentScheduleItem[];
-  /** Solo los meses posteriores al de la compra; el mes de la compra no se toca. */
-  budgetAdjustments: BudgetAdjustment[];
+  /** Impacto proyectado por mes de pago; vacío sin categoría o en un avance. */
+  budgetImpact: BudgetImpact[];
 }
 
 /** Una página del listado de movimientos. */
@@ -470,4 +515,104 @@ export function previewDestinationAmount(
   }
 
   return roundAwayFromZero(from === 'COP' ? amount / rate : amount * rate);
+}
+
+/** Máximo de movimientos que se categorizan en una sola operación (igual que el backend). */
+export const BULK_CATEGORIZE_MAX = 100;
+
+/** Resultado de categorizar varios movimientos a la vez. */
+export interface BulkCategorizeResult {
+  /** Movimientos pedidos. */
+  count: number;
+  /** Cuántos cambiaron de verdad (los que ya tenían esa categoría no cuentan). */
+  changed: number;
+  items: Transaction[];
+}
+
+/** Categoría que el historial propio del usuario sugiere para una descripción. Nunca se aplica sola. */
+export interface CategorySuggestion {
+  categoryId: number;
+  categoryName: string;
+  /** Cuántas veces la usó con esa descripción. */
+  uses: number;
+}
+
+/** Última cuenta usada en cada tipo, solo si sigue disponible; null si hay que pedirla. */
+export interface LastAccounts {
+  incomeAccountId: number | null;
+  expenseAccountId: number | null;
+  transferFromAccountId: number | null;
+  transferToAccountId: number | null;
+}
+
+/** La cuenta que se sugiere para un tipo de movimiento nuevo, solo si está entre las que se pueden usar. */
+export function suggestedAccountId(
+  last: LastAccounts | null,
+  type: 'income' | 'expense',
+  usable: readonly Pick<TransactionAccountOption, 'id'>[],
+): number | null {
+  const id = type === 'income' ? last?.incomeAccountId : last?.expenseAccountId;
+
+  return id != null && usable.some((account) => account.id === id) ? id : null;
+}
+
+/**
+ * Borrador guardado en el backend: un movimiento a medio registrar que no afecta saldos, gastos,
+ * cuotas ni topes hasta confirmarlo. Se llama distinto de `TransactionDraft` (el cuerpo del formulario).
+ */
+export interface StoredDraft {
+  id: number;
+  type: TransactionType;
+  amount: number | null;
+  /** Instante UTC con `Z`; null si aún no tiene fecha (al confirmar se usa hoy). */
+  date: string | null;
+  fromAccountId: number | null;
+  toAccountId: number | null;
+  categoryId: number | null;
+  description: string | null;
+  installments: number | null;
+  annualInterestRate: number | null;
+  advanceFee: number | null;
+  createdAt: string;
+  updatedAt: string | null;
+}
+
+/** Datos con los que se guarda o actualiza un borrador: solo el tipo es obligatorio. */
+export type StoredDraftInput = Omit<StoredDraft, 'id' | 'createdAt' | 'updatedAt'>;
+
+/**
+ * Valores con los que el formulario completo se abre desde el registro rápido o un borrador
+ * («Más opciones»): lo que la persona ya escribió no se pierde.
+ */
+export interface TransactionPrefill {
+  type: TransactionType;
+  amount: number | null;
+  fromAccountId: number | null;
+  toAccountId: number | null;
+  categoryId: number | null;
+  description: string | null;
+  installments: number | null;
+  annualInterestRate: number | null;
+  /** Fecha `YYYY-MM-DD`; null para hoy. */
+  day: string | null;
+  /** Borrador que se confirma al guardar, en lugar de crear un movimiento suelto. */
+  draftId: number | null;
+  /** Abrir con «Con interés» elegido para escribir la tasa (desde «Agregar la tasa» del registro rápido). */
+  askInterestRate?: boolean;
+}
+
+/** Total por moneda de una selección de movimientos (cada uno en la moneda en que se muestra). */
+export function totalsByCurrency(
+  items: readonly { currency: string; amount: number }[],
+): { currency: string; amount: number }[] {
+  const totals = new Map<string, number>();
+
+  for (const item of items) {
+    // En milésimas para no acumular errores de punto flotante.
+    totals.set(item.currency, (totals.get(item.currency) ?? 0) + Math.round(item.amount * 1000));
+  }
+
+  return [...totals.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([currency, amount]) => ({ currency, amount: amount / 1000 }));
 }

@@ -1,10 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { environment } from '@env/environment';
 import { translocoTesting } from '@core/i18n/i18n.testing';
 import { BudgetError, BudgetErrorCode } from '../domain/budget-error';
-import { BudgetSummary } from '../domain/budget';
+import { BudgetMovement, BudgetProjection, BudgetSummary } from '../domain/budget';
 import {
   BudgetCategoryOptionsHttpRepository,
   BudgetHttpRepository,
@@ -75,6 +75,7 @@ describe('BudgetHttpRepository', () => {
       year: 2026,
       month: 11,
       isClosed: false,
+      isFuture: false,
       rows: [
         {
           categoryId: 1,
@@ -88,19 +89,36 @@ describe('BudgetHttpRepository', () => {
           percentUsed: 3.5,
           recurringAmount: 800000,
           source: 'month',
-          // Sin los campos de tarjetas (backend anterior) quedan neutros.
+          // Sin los campos nuevos (backend anterior) se derivan de límite y consumo.
           monthAmount: null,
-          installmentsRaise: 0,
+          overrunAmount: 0,
           installmentsSpent: 0,
+          scheduledAmount: 0,
+          recognizedAmount: 30000,
+          estimatedInterest: 0,
+          projectedSpent: 30000,
+          projectedAvailable: 820000,
           installments: [],
         },
-        expect.objectContaining({ categoryId: 9, categoryType: 'transfer', source: 'none', percentUsed: null }),
+        expect.objectContaining({ categoryId: 9, categoryType: 'transfer', source: 'none', percentUsed: null, overrunAmount: 0 }),
       ],
-      totals: [{ currency: 'COP', budget: 850000, spent: 30000, available: 820000, installmentsSpent: 0 }],
+      totals: [
+        {
+          currency: 'COP',
+          budget: 850000,
+          spent: 30000,
+          available: 820000,
+          installmentsSpent: 0,
+          overrun: 0,
+          projectedSpent: 30000,
+          projectedAvailable: 820000,
+          uncategorizedSpent: 0,
+        },
+      ],
     });
   });
 
-  it('maps the installments that raise the limit and count this month', () => {
+  it('maps limit, consumption, overrun and the scheduled and projected parts (case 2)', () => {
     let result: BudgetSummary | undefined;
     repository.summary(NOVEMBER).subscribe((value) => (result = value));
 
@@ -109,12 +127,22 @@ describe('BudgetHttpRepository', () => {
         year: 2026,
         month: 11,
         isClosed: false,
+        isFuture: true,
         rows: [
           {
             ...ROW_DTO,
-            monthAmount: 900000,
-            installmentsRaise: 100000,
-            installmentsSpent: 150000,
+            budgetAmount: 400000,
+            spentAmount: 450000,
+            availableAmount: -50000,
+            percentUsed: 112.5,
+            monthAmount: 400000,
+            overrunAmount: 50000,
+            installmentsSpent: 200000,
+            scheduledAmount: 200000,
+            recognizedAmount: 250000,
+            estimatedInterest: 8000,
+            projectedSpent: 458000,
+            projectedAvailable: -58000,
             installments: [
               {
                 transactionId: 41,
@@ -125,17 +153,45 @@ describe('BudgetHttpRepository', () => {
                 accountName: 'Visa',
                 // Un instante se lleva al día en hora de Colombia.
                 purchaseDate: '2026-10-01T03:00:00Z',
-                amount: 50000,
-                budgetAdjustment: null,
+                dueDate: '2026-11-05',
+                amount: 200000,
+                isScheduled: true,
               },
             ],
           },
         ],
-        totals: [{ currency: 'COP', budget: 950000, spent: 180000, available: 770000, installmentsSpent: 150000 }],
+        totals: [
+          {
+            currencyId: 1,
+            currency: 'COP',
+            budget: 400000,
+            spent: 450000,
+            available: -50000,
+            installmentsSpent: 200000,
+            overrun: 50000,
+            projectedSpent: 458000,
+            projectedAvailable: -58000,
+            uncategorizedSpent: 12000,
+          },
+        ],
       }),
     );
 
-    expect(result?.rows[0]).toMatchObject({ monthAmount: 900000, installmentsRaise: 100000, installmentsSpent: 150000 });
+    expect(result?.isFuture).toBe(true);
+    expect(result?.rows[0]).toMatchObject({
+      budgetAmount: 400000,
+      spentAmount: 450000,
+      availableAmount: -50000,
+      percentUsed: 112.5,
+      overrunAmount: 50000,
+      installmentsSpent: 200000,
+      scheduledAmount: 200000,
+      recognizedAmount: 250000,
+      estimatedInterest: 8000,
+      projectedSpent: 458000,
+      projectedAvailable: -58000,
+    });
+    expect(result?.rows[0]).not.toHaveProperty('installmentsRaise');
     expect(result?.rows[0].installments).toEqual([
       {
         transactionId: 41,
@@ -145,11 +201,86 @@ describe('BudgetHttpRepository', () => {
         accountId: 9,
         accountName: 'Visa',
         purchaseDate: '2026-09-30',
-        amount: 50000,
-        budgetAdjustment: 0,
+        dueDate: '2026-11-05',
+        amount: 200000,
+        isScheduled: true,
       },
     ]);
-    expect(result?.totals[0].installmentsSpent).toBe(150000);
+    expect(result?.totals[0]).toEqual({
+      currency: 'COP',
+      budget: 400000,
+      spent: 450000,
+      available: -50000,
+      installmentsSpent: 200000,
+      overrun: 50000,
+      projectedSpent: 458000,
+      projectedAvailable: -58000,
+      uncategorizedSpent: 12000,
+    });
+  });
+
+  it('asks the projection from a month and maps each month (case 7)', () => {
+    let result: BudgetProjection | undefined;
+    repository.projection(NOVEMBER, 6).subscribe((value) => (result = value));
+
+    const request = http.expectOne((req) => req.url === `${URL}/projection`);
+    expect(request.request.params.get('year')).toBe('2026');
+    expect(request.request.params.get('month')).toBe('11');
+    expect(request.request.params.get('months')).toBe('6');
+    const months = Array.from({ length: 6 }, (_, index) => ({
+      year: index < 2 ? 2026 : 2027,
+      month: index < 2 ? 11 + index : index - 1,
+      isClosed: false,
+      isFuture: index > 0,
+      rows: [
+        {
+          ...ROW_DTO,
+          source: 'recurring',
+          budgetAmount: 500000,
+          spentAmount: 250000,
+          availableAmount: 250000,
+          percentUsed: 50,
+          recurringAmount: 500000,
+          installmentsSpent: 250000,
+          scheduledAmount: 250000,
+          recognizedAmount: 0,
+          estimatedInterest: 0,
+          projectedSpent: 250000,
+          projectedAvailable: 250000,
+        },
+      ],
+      totals: [],
+    }));
+    request.flush(ok({ months }));
+
+    expect(result?.months).toHaveLength(6);
+    for (const month of result!.months) {
+      expect(month.rows[0]).toMatchObject({ budgetAmount: 500000, projectedSpent: 250000, projectedAvailable: 250000 });
+    }
+    expect(result?.months.map((month) => month.isFuture)).toEqual([false, true, true, true, true, true]);
+  });
+
+  it('asks the projection from the current month when no month is given', () => {
+    repository.projection(null, 3).subscribe();
+
+    const request = http.expectOne((req) => req.url === `${URL}/projection`);
+    expect(request.request.params.has('year')).toBe(false);
+    expect(request.request.params.has('month')).toBe(false);
+    expect(request.request.params.get('months')).toBe('3');
+    request.flush(ok({ months: [] }));
+  });
+
+  it('translates BUDGET_PROJECTION_MONTHS_INVALID', () => {
+    let error: unknown;
+    repository.projection(NOVEMBER, 13).subscribe({ error: (value) => (error = value) });
+
+    http
+      .expectOne((req) => req.url === `${URL}/projection`)
+      .flush(failure(BudgetErrorCode.ProjectionMonthsInvalid), { status: 400, statusText: 'Bad Request' });
+
+    expect(error).toBeInstanceOf(BudgetError);
+    expect((error as BudgetError).code).toBe(BudgetErrorCode.ProjectionMonthsInvalid);
+    expect((error as BudgetError).message).toBe('The projection must cover 1 to 12 months.');
   });
 
   it('rejects a source the app does not know', () => {
@@ -307,5 +438,37 @@ describe('BudgetMovementsHttpRepository', () => {
     http.match(ACCOUNTS_URL);
 
     expect(error).toBeInstanceOf(BudgetError);
+  });
+
+  it('does not silently truncate category movements after 2,000 results', () => {
+    let result: BudgetMovement[] | undefined;
+    repository.list(NOVEMBER, { categoryId: 4, currency: 'COP', currencyId: 1 }, 'expense').subscribe((value) => (result = value));
+
+    const flushPage = (request: TestRequest, page: number) => {
+      const start = (page - 1) * 50;
+      const count = Math.min(50, 2001 - start);
+      request.flush(
+        ok({
+          totalItems: 2001,
+          items: Array.from({ length: count }, (_, index) => ({
+            id: start + index + 1,
+            amount: 100,
+            date: '2026-11-03T15:00:00Z',
+            fromAccountId: 2,
+            description: null,
+          })),
+        }),
+      );
+    };
+    flushPage(http.expectOne((req) => req.url === TRANSACTIONS_URL && req.params.get('page') === '1'), 1);
+    http.expectOne(ACCOUNTS_URL).flush(ok([{ id: 2, name: 'Cuenta', currency: 'COP', kind: 'standard' }]));
+    for (let page = 2; page <= 41; page++) {
+      const requests = http.match((req) => req.url === TRANSACTIONS_URL && req.params.get('page') === String(page));
+      expect(requests, `expected page ${page} to be requested`).toHaveLength(1);
+      flushPage(requests[0], page);
+    }
+
+    expect(result).toHaveLength(2001);
+    expect(result?.at(-1)?.transactionId).toBe(2001);
   });
 });

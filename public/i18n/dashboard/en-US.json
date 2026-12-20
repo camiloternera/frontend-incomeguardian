@@ -11,7 +11,7 @@
       "summary": "You have {{cash}} in your operating accounts and {{committed}} committed for this period.",
       "summaryNoCommitted": "You have {{cash}} in your operating accounts and nothing pending for this period.",
       "negative": "Your obligations for the period exceed your operating balance by {{amount}}.",
-      "estimated": "Committed includes {{amount}} of estimated interest: the bank hasn't closed that statement yet.",
+      "estimated": "Committed includes {{amount}} of estimated interest (unconfirmed): from statements that haven't closed yet or that closed and you haven't confirmed.",
       "loading": "Working out what's available to spend…",
       "loadError": "We couldn't work out your financial summary.",
       "retry": "Try again",
@@ -22,7 +22,8 @@
       "currency": {
         "COP": "Colombian pesos",
         "USD": "US dollars"
-      }
+      },
+      "estimatedBadge": "Estimated"
     },
     "cushion": {
       "title": "Your cushion",
@@ -169,7 +170,8 @@
       "balancePositive": "Left from your income after this month's spending",
       "committedCount": "{{count}} pending obligations",
       "committedCountOne": "1 pending obligation",
-      "committedNone": "No pending obligations in the period"
+      "committedNone": "No pending obligations in the period",
+      "committedEstimated": "Includes {{amount}} of estimated interest"
     },
     "secondary": {
       "label": "Other indicators",
@@ -179,7 +181,8 @@
       "economicResult": "Economic result",
       "totalDebt": "Total debt",
       "cashFlow": "Cash flow",
-      "cashFlowDetail": "In {{inflow}} · Out {{outflow}}"
+      "cashFlowDetail": "In {{inflow}} · Out {{outflow}}",
+      "totalDebtEstimated": "Includes {{amount}} of unconfirmed estimated interest"
     },
     "tooltips": {
       "open": "What {{name}} means",
@@ -193,20 +196,22 @@
       "cushion": "Current balance of the accounts you marked as your cushion. It's part of your net worth, but it doesn't count toward your operating balance or what's available to spend.",
       "economicResult": "The difference between your income and your economic spending for the month.",
       "totalDebt": "Outstanding balance of all your active credit cards, including installments that aren't due yet.",
-      "cashFlow": "Actual money in and out of your operating accounts this month: income, cash advances and cushion withdrawals versus direct spending, card payments and transfers to the cushion."
+      "cashFlow": "Actual money in and out of your operating accounts this month: income, cash advances and cushion withdrawals versus direct spending, card payments and transfers to the cushion.",
+      "availableEstimated": "This amount depends on interest IncomeGuardian calculated that you haven't confirmed with your bank statement yet. It may change once you confirm it.",
+      "committedEstimated": "Projected interest from statements that haven't closed yet and from closed statements you haven't confirmed. Confirm it on each card's statement."
     },
     "breakdown": {
       "title": "Monthly spending",
       "direct": "Debit and cash",
       "installmentPrincipal": "Installment principal",
-      "interest": "Calculated interest",
+      "interest": "Confirmed interest",
       "fees": "Fees",
       "taxes": "Taxes",
       "total": "Total",
-      "estimated": "Estimated interest, not included: {{amount}}",
+      "estimated": "Estimated interest (unconfirmed), not included: {{amount}}",
       "seeDetail": "See transactions and installments",
       "showComponent": "See {{name}}",
-      "calculatedNote": "Interest is calculated by the app using the rate you entered for each purchase. Your bank statement confirms the actual amount."
+      "calculatedNote": "Only the interest you confirmed with your bank statement counts. Estimated interest is shown separately until you confirm it."
     },
     "obligations": {
       "title": "Obligations in the period",
@@ -214,7 +219,7 @@
       "statement": "{{month}} statement",
       "due": "Due {{date}}",
       "overdue": "Overdue since {{date}}",
-      "estimated": "Includes {{amount}} of estimated interest"
+      "estimated": "Includes {{amount}} of estimated interest (unconfirmed)"
     },
     "expenseSheet": {
       "title": "Monthly spending for {{month}}",
@@ -228,11 +233,12 @@
       "installment": "Installment {{number}} of {{count}}",
       "countsOn": "Counts on {{date}}",
       "estimated": "Estimated",
-      "estimatedNote": "Estimated interest doesn't add to the total until the bank closes the statement.",
+      "estimatedNote": "Estimated interest (projected or pending confirmation) doesn't add to the total until you confirm the amount on your statement.",
       "filterLabel": "Component",
-      "calculated": "Calculated",
-      "calculatedNote": "Interest marked “Calculated” already adds to spending, but it is the app’s calculation with the rate you entered, not the statement amount."
-    }
+      "calculated": "Confirmed",
+      "calculatedNote": "Interest marked “Confirmed” is what you confirmed with your bank statement and already adds to expenses."
+    },
+    "quickEntry": "Quick entry"
   },
   "errors": {
     "PERIOD_INVALID": "That month is not valid.",

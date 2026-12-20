@@ -1,6 +1,17 @@
-/** Tipos de categoría que admiten tope: los ingresos no tienen. */
+/** Tipos de categoría que puede traer el resumen: las transferencias solo aparecen en datos antiguos. */
 export const BUDGET_CATEGORY_TYPES = ['expense', 'transfer'] as const;
 export type BudgetCategoryType = (typeof BUDGET_CATEGORY_TYPES)[number];
+
+/**
+ * Tipos de categoría a los que se les puede definir un presupuesto: solo gasto. Las transferencias entre cuentas
+ * propias nunca consumen presupuesto y el backend las rechaza con `BUDGET_CATEGORY_TYPE_INVALID`.
+ */
+export const BUDGETABLE_CATEGORY_TYPES: readonly BudgetCategoryType[] = ['expense'];
+
+/** Meses de la proyección: por defecto 6, entre 1 y 12 (`BUDGET_PROJECTION_MONTHS_INVALID` fuera de rango). */
+export const BUDGET_PROJECTION_MONTHS_DEFAULT = 6;
+export const BUDGET_PROJECTION_MONTHS_MIN = 1;
+export const BUDGET_PROJECTION_MONTHS_MAX = 12;
 
 /** Límites del monto, iguales a los del backend (NUMERIC(18,3)). */
 export const BUDGET_AMOUNT_MAX_DECIMALS = 2;
@@ -23,7 +34,10 @@ export interface BudgetMonth {
   month: number;
 }
 
-/** Una categoría en el resumen del mes, en una moneda. */
+/**
+ * Una categoría en el resumen del mes, en una moneda. El presupuesto es solo el límite que define el usuario:
+ * las compras y las cuotas lo consumen, pero nunca lo cambian.
+ */
 export interface BudgetRow {
   categoryId: number;
   categoryName: string;
@@ -33,26 +47,38 @@ export interface BudgetRow {
   currency: string;
   /** Id de la moneda en el catálogo, para editar o quitar el tope. */
   currencyId: number;
+  /** BudgetLimit: el límite que definió el usuario; 0 sin presupuesto. */
   budgetAmount: number;
+  /** BudgetConsumption: gasto del mes imputado a la categoría (gastos, cuotas por fecha límite, intereses y comisiones reconocidos). */
   spentAmount: number;
-  /** Tope menos gastado; negativo si se pasó. */
+  /** BudgetRemaining: límite menos consumo; negativo si se excedió. */
   availableAmount: number;
-  /** Porcentaje usado del tope; null si no hay tope. */
+  /** BudgetUsagePercentage: consumo sobre límite × 100 (puede pasar de 100); null sin límite. */
   percentUsed: number | null;
   /** Tope recurrente vigente en el mes, aunque el mes use uno propio. */
   recurringAmount: number | null;
   source: BudgetSource;
   /** Tope propio del mes; null si el mes usa el recurrente o no tiene tope. */
   monthAmount: number | null;
-  /** Cuánto subieron el tope las cuotas de compras de meses anteriores; > 0 = «subido por cuotas». */
-  installmentsRaise: number;
-  /** Lo gastado en compras de más de una cuota. */
+  /** BudgetOverrun: MAX(0, consumo − límite); 0 sin presupuesto. */
+  overrunAmount: number;
+  /** Parte del consumo que son cuotas de capital de compras con tarjeta («cuotas incluidas»). */
   installmentsSpent: number;
+  /** Parte del consumo en cuotas cuyo extracto aún no cierra: programado, todavía estimado. */
+  scheduledAmount: number;
+  /** Parte del consumo ya reconocida: consumo menos lo programado. */
+  recognizedAmount: number;
+  /** Intereses proyectados de las cuotas del mes; no están en el consumo. */
+  estimatedInterest: number;
+  /** ProjectedBudgetConsumption: consumo más intereses estimados. */
+  projectedSpent: number;
+  /** ProjectedBudgetRemaining: límite menos consumo proyectado. */
+  projectedAvailable: number;
   /** Cuotas con tarjeta que cuentan este mes, incluidas las compras de una sola cuota. */
   installments: BudgetInstallment[];
 }
 
-/** Una cuota de una compra con tarjeta que cuenta en el mes. */
+/** Una cuota de una compra con tarjeta que consume el presupuesto del mes de su fecha límite de pago. */
 export interface BudgetInstallment {
   transactionId: number;
   description: string | null;
@@ -63,9 +89,11 @@ export interface BudgetInstallment {
   accountName: string;
   /** Día de la compra, `YYYY-MM-DD`. */
   purchaseDate: string;
+  /** Fecha límite de pago de la cuota, `YYYY-MM-DD`: define el mes que consume. */
+  dueDate: string;
   amount: number;
-  /** Cuánto subió esta cuota el tope del mes; 0 si no lo subió (por ejemplo, en el mes de la compra). */
-  budgetAdjustment: number;
+  /** Programada: su extracto aún no cierra, así que el monto es estimado. */
+  isScheduled: boolean;
 }
 
 /** Compras de más de una cuota que cuentan en el mes, para el chip «N cuotas». */
@@ -86,11 +114,20 @@ export interface BudgetMovement {
 /** Totales del mes en una moneda; COP y USD nunca se mezclan. */
 export interface BudgetTotal {
   currency: string;
+  /** Suma de los límites. */
   budget: number;
+  /** Consumo de las categorías (sin lo que no tiene categoría). */
   spent: number;
+  /** Límites menos consumo; negativo si se excedió. */
   available: number;
-  /** De lo gastado, lo que fue en compras de más de una cuota. */
+  /** Del consumo, lo que fue en cuotas con tarjeta. */
   installmentsSpent: number;
+  /** Suma de lo excedido por categoría. */
+  overrun: number;
+  projectedSpent: number;
+  projectedAvailable: number;
+  /** Gasto del mes sin categoría: cuenta en el gasto mensual pero no consume presupuesto. */
+  uncategorizedSpent: number;
 }
 
 export interface BudgetSummary {
@@ -98,9 +135,16 @@ export interface BudgetSummary {
   month: number;
   /** Un mes cerrado es de solo lectura. */
   isClosed: boolean;
+  /** Mes posterior al actual: su consumo son cuotas programadas y gastos ya registrados con esa fecha. */
+  isFuture: boolean;
   /** Ordenadas por moneda y luego por nombre de categoría. */
   rows: BudgetRow[];
   totals: BudgetTotal[];
+}
+
+/** Proyección de los próximos meses: un resumen por mes, en orden. */
+export interface BudgetProjection {
+  months: BudgetSummary[];
 }
 
 /** Categoría del usuario: nombra el tipo, marca las desactivadas y se elige al crear un tope. */
@@ -169,6 +213,18 @@ export function barPercent(row: BudgetRow): number {
   }
 }
 
+/**
+ * Porcentaje consumido real (BudgetUsagePercentage), sin tope en 100; null sin límite. Usa el del backend y, si no
+ * llega, lo calcula.
+ */
+export function usagePercent(row: Pick<BudgetRow, 'percentUsed' | 'budgetAmount' | 'spentAmount'>): number | null {
+  if (row.budgetAmount <= 0) {
+    return null;
+  }
+
+  return row.percentUsed ?? (row.spentAmount / row.budgetAmount) * 100;
+}
+
 /** Porcentaje usado del total de una moneda, redondeado; null si no hay tope. */
 export function totalPercent(total: BudgetTotal): number | null {
   return total.budget > 0 ? Math.round((total.spent / total.budget) * 100) : null;
@@ -190,15 +246,24 @@ export function blocksOf(summary: BudgetSummary): BudgetCurrencyBlock[] {
     .sort((a, b) => a.localeCompare(b))
     .map((currency) => ({
       currency,
-      total: summary.totals.find((total) => total.currency === currency) ?? {
-          currency,
-          budget: 0,
-          spent: 0,
-          available: 0,
-          installmentsSpent: 0,
-        },
+      total: summary.totals.find((total) => total.currency === currency) ?? emptyTotal(currency),
       rows: summary.rows.filter((row) => row.currency === currency),
     }));
+}
+
+/** Totales en cero de una moneda que el backend no informó. */
+export function emptyTotal(currency: string): BudgetTotal {
+  return {
+    currency,
+    budget: 0,
+    spent: 0,
+    available: 0,
+    installmentsSpent: 0,
+    overrun: 0,
+    projectedSpent: 0,
+    projectedAvailable: 0,
+    uncategorizedSpent: 0,
+  };
 }
 
 /** Indica si la categoría ya tiene tope (recurrente o propio) en esa moneda este mes. */

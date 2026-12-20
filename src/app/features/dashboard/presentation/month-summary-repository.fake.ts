@@ -53,10 +53,12 @@ export function sampleCop(month: SummaryMonth): CurrencyMonth {
     operatingCash: 4_000_000,
     cushionBalance: 3_000_000,
     totalDebt: 2_400_000,
+    totalDebtEstimated: 0,
     committed: 200_000,
     committedEstimated: 0,
     voluntaryReserves: 0,
     availableToSpend: 3_800_000,
+    availableIsEstimated: false,
     breakdown: {
       direct: 1_500_000,
       installmentPrincipal: 200_000,

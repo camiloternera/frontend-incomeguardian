@@ -1,0 +1,625 @@
+<section
+  *transloco="let t"
+  data-testid="budget-plan-panel"
+  class="flex flex-col gap-6 lg:rounded-lg lg:border lg:border-ig-border lg:bg-ig-surface lg:p-6"
+  aria-labelledby="budget-plan-panel-title"
+  (keydown.escape)="closeOnEscape()"
+>
+  <div class="flex items-start justify-between gap-4">
+    <div class="flex min-w-0 flex-col gap-1">
+      <h2
+        #heading
+        id="budget-plan-panel-title"
+        tabindex="-1"
+        class="m-0 text-[20px] font-bold tracking-[-0.02em] outline-none"
+      >
+        @if (status() === 'notFound') {
+          {{ t('budgets.plans.form.notFoundTitle') }}
+        } @else {
+          {{ title() ?? t('budgets.plans.form.newTitle') }}
+        }
+      </h2>
+      @if (status() === 'ready') {
+        <p class="m-0 text-[13px] text-ig-muted">
+          {{ t(isNew() ? 'budgets.plans.form.newSubtitle' : 'budgets.plans.form.editSubtitle') }}
+        </p>
+      }
+    </div>
+    <a
+      data-testid="plan-panel-close"
+      class="-mr-2 -mt-2 inline-grid size-11 shrink-0 place-items-center rounded-lg text-ig-muted hover:bg-ig-surface-raised hover:text-ig-text focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+      [routerLink]="listUrl"
+      queryParamsHandling="preserve"
+      [attr.aria-label]="t('budgets.form.close')"
+    >
+      <svg lucideX [size]="18" aria-hidden="true"></svg>
+    </a>
+  </div>
+
+  @switch (status()) {
+    @case ('loading') {
+      <p class="m-0 text-[14px] text-ig-muted" role="status">{{ t('budgets.plans.loading') }}</p>
+    }
+    @case ('notFound') {
+      <div data-testid="plan-not-found" class="flex flex-col items-start gap-4">
+        <p class="m-0 text-[14px] text-ig-muted">{{ t('budgets.plans.form.notFound') }}</p>
+        <a
+          class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-border px-5 text-[14px] font-bold text-ig-text no-underline hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+          [routerLink]="listUrl"
+          queryParamsHandling="preserve"
+        >
+          {{ t('budgets.form.backToList') }}
+        </a>
+      </div>
+    }
+    @case ('error') {
+      <p data-testid="plan-load-error" class="m-0 text-[14px]" role="alert">{{ loadError() }}</p>
+    }
+    @default {
+      <form class="flex flex-col gap-6" novalidate [formGroup]="form" (ngSubmit)="submit()">
+        @if (isLocked()) {
+          <p
+            data-testid="plan-locked-note"
+            class="m-0 flex items-start gap-2 rounded-lg border border-ig-border bg-ig-canvas p-4 text-[13px]"
+            role="note"
+          >
+            <svg
+              lucideLock
+              [size]="16"
+              class="mt-0.5 shrink-0 text-ig-muted"
+              aria-hidden="true"
+            ></svg>
+            <span>{{ t('budgets.plans.form.lockedNote') }}</span>
+          </p>
+        }
+
+        <!-- Nombre -->
+        <div class="flex flex-col gap-2">
+          <label class="text-[13px] font-bold" for="plan-name">{{
+            t('budgets.plans.form.name')
+          }}</label>
+          <input
+            id="plan-name"
+            data-testid="plan-name"
+            type="text"
+            autocomplete="off"
+            class="min-h-11 rounded-lg border bg-ig-canvas px-3 text-[15px] text-ig-text outline-none focus:border-ig-accent focus-visible:outline-2 focus-visible:outline-ig-accent/30"
+            [class]="nameError() ? 'border-ig-text' : 'border-ig-border'"
+            formControlName="name"
+            [attr.maxlength]="nameMax"
+            [placeholder]="t('budgets.plans.form.namePlaceholder')"
+            [attr.aria-invalid]="nameError() !== null"
+            [attr.aria-describedby]="nameError() ? 'plan-name-error' : null"
+          />
+          @if (nameError(); as message) {
+            <p
+              id="plan-name-error"
+              data-testid="plan-name-error"
+              class="m-0 text-[13px] text-ig-text"
+              role="alert"
+            >
+              {{ t(message.key, message.params) }}
+            </p>
+          }
+        </div>
+
+        <!-- Tipo de presupuesto -->
+        <fieldset class="m-0 flex flex-col gap-2 border-0 p-0" [disabled]="isLocked()">
+          <legend class="mb-2 flex items-center gap-1 p-0 text-[13px] font-bold">
+            {{ t('budgets.plans.form.kind') }}
+            <app-info-tooltip
+              data-testid="plan-kind-help"
+              [text]="t(helpKey())"
+              [label]="t('budgets.plans.form.kindHelpLabel')"
+            />
+          </legend>
+          <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            @for (option of kinds; track option) {
+              <label
+                [attr.data-testid]="'plan-kind-' + option"
+                class="flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ig-accent"
+                [class]="
+                  kind() === option ? 'border-ig-accent bg-ig-surface-raised' : 'border-ig-border'
+                "
+              >
+                <input
+                  class="mt-0.5 size-4 shrink-0 accent-ig-accent"
+                  type="radio"
+                  name="plan-kind"
+                  [value]="option"
+                  [checked]="kind() === option"
+                  [disabled]="isLocked()"
+                  (change)="chooseKind(option)"
+                />
+                <span class="flex flex-col gap-0.5">
+                  <span class="text-[14px] font-bold">{{ t('budgets.plans.kind.' + option) }}</span>
+                  <span class="text-[12px] text-ig-muted">{{
+                    t('budgets.plans.kindHint.' + option)
+                  }}</span>
+                </span>
+              </label>
+            }
+          </div>
+          <p data-testid="plan-kind-explainer" class="m-0 text-[12px] text-ig-muted">
+            {{ t(helpKey()) }}
+          </p>
+          @if (kind() === 'cardPurchases') {
+            <label
+              data-testid="plan-include-advances"
+              class="flex cursor-pointer items-start gap-3 rounded-lg border border-ig-border px-3 py-2.5"
+            >
+              <input
+                class="mt-0.5 size-4 shrink-0 accent-ig-accent"
+                type="checkbox"
+                formControlName="includeAdvances"
+              />
+              <span class="flex flex-col gap-0.5">
+                <span class="text-[14px] font-bold">{{
+                  t('budgets.plans.form.includeAdvances')
+                }}</span>
+                <span class="text-[12px] text-ig-muted">{{
+                  t('budgets.plans.form.includeAdvancesHelp')
+                }}</span>
+              </span>
+            </label>
+          }
+        </fieldset>
+
+        <!-- Moneda -->
+        <fieldset class="m-0 flex flex-col gap-2 border-0 p-0">
+          <legend class="mb-2 p-0 text-[13px] font-bold">{{ t('budgets.form.currency') }}</legend>
+          <div
+            class="grid grid-cols-2 gap-1 rounded-lg border border-ig-border p-1"
+            role="radiogroup"
+            [attr.aria-label]="t('budgets.form.currency')"
+          >
+            @for (code of currencies(); track code) {
+              <button
+                [attr.data-testid]="'plan-currency-' + code"
+                type="button"
+                role="radio"
+                class="min-h-10 rounded-md border-0 text-[14px] focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:-outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                [class]="
+                  value().currency === code
+                    ? 'bg-ig-surface-raised font-bold text-ig-text'
+                    : 'bg-transparent text-ig-muted'
+                "
+                [attr.aria-checked]="value().currency === code"
+                [disabled]="isLocked()"
+                (click)="chooseCurrency(code)"
+              >
+                {{ code }}
+              </button>
+            }
+          </div>
+          @if (currencyError(); as message) {
+            <p class="m-0 text-[13px] text-ig-text" role="alert">
+              {{ t(message.key, message.params) }}
+            </p>
+          }
+        </fieldset>
+
+        <!-- Límite -->
+        <div class="flex flex-col gap-2">
+          <label class="text-[13px] font-bold" for="plan-amount">{{
+            t('budgets.plans.form.amount')
+          }}</label>
+          <div
+            class="flex min-h-14 items-center gap-2 rounded-lg border bg-ig-canvas px-3 focus-within:border-ig-accent focus-within:outline-2 focus-within:outline-ig-accent/30"
+            [class]="amountError() ? 'border-ig-text' : 'border-ig-border'"
+          >
+            <span class="text-[20px] font-bold text-ig-muted" aria-hidden="true">{{
+              symbol()
+            }}</span>
+            <input
+              id="plan-amount"
+              data-testid="plan-amount"
+              class="min-w-0 flex-1 border-0 bg-transparent text-[24px] font-bold tracking-[-0.02em] text-ig-text tabular-nums outline-none disabled:opacity-60"
+              type="text"
+              inputmode="decimal"
+              autocomplete="off"
+              formControlName="amount"
+              appMoneyInput
+              placeholder="0"
+              [attr.aria-invalid]="amountError() !== null"
+              [attr.aria-describedby]="amountError() ? 'plan-amount-error' : null"
+            />
+            <span class="text-[13px] font-medium text-ig-muted">{{ value().currency }}</span>
+          </div>
+          @if (amountError(); as message) {
+            <p
+              id="plan-amount-error"
+              data-testid="plan-amount-error"
+              class="m-0 text-[13px] text-ig-text"
+              role="alert"
+            >
+              {{ t(message.key, message.params) }}
+            </p>
+          }
+        </div>
+
+        <!-- Categorías: una en «Por categoría», dos o más en «Grupo» -->
+        @if (usesCategories()) {
+          <fieldset
+            data-testid="plan-categories"
+            class="m-0 flex flex-col gap-2 border-0 p-0"
+            [disabled]="isLocked()"
+            [attr.aria-describedby]="
+              categoriesError() ? 'plan-categories-error' : 'plan-categories-help'
+            "
+          >
+            <legend class="mb-2 p-0 text-[13px] font-bold">
+              {{
+                t(
+                  kind() === 'category'
+                    ? 'budgets.plans.form.category'
+                    : 'budgets.plans.form.categories'
+                )
+              }}
+            </legend>
+            @if (categoryChoices().length) {
+              <ul
+                class="m-0 flex max-h-64 list-none flex-col gap-1 overflow-y-auto rounded-lg border border-ig-border p-1"
+              >
+                @for (choice of categoryChoices(); track choice.id) {
+                  <li>
+                    <label
+                      [attr.data-testid]="'plan-category-' + choice.id"
+                      class="flex min-h-10 cursor-pointer items-center gap-3 rounded-md px-3 hover:bg-ig-surface-raised has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ig-accent"
+                    >
+                      <input
+                        class="size-4 shrink-0 accent-ig-accent"
+                        [type]="kind() === 'category' ? 'radio' : 'checkbox'"
+                        name="plan-category"
+                        [checked]="choice.checked"
+                        [disabled]="isLocked()"
+                        (change)="toggleCategory(choice.id, $any($event.target).checked)"
+                      />
+                      <span class="text-[14px]">{{ choice.label }}</span>
+                    </label>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p
+                data-testid="plan-no-categories"
+                class="m-0 rounded-lg border border-dashed border-ig-border p-4 text-[14px]"
+              >
+                {{ t('budgets.form.noCategories') }}
+              </p>
+            }
+            @if (categoriesError(); as message) {
+              <p
+                id="plan-categories-error"
+                data-testid="plan-categories-error"
+                class="m-0 text-[13px] text-ig-text"
+                role="alert"
+              >
+                {{ t(message.key, message.params) }}
+              </p>
+            } @else {
+              <p id="plan-categories-help" class="m-0 text-[12px] text-ig-muted">
+                {{
+                  t(
+                    kind() === 'category'
+                      ? 'budgets.plans.form.categoryHelp'
+                      : 'budgets.plans.form.categoriesHelp'
+                  )
+                }}
+              </p>
+            }
+          </fieldset>
+        }
+
+        <!-- Cuentas o tarjetas -->
+        @if (kind() === 'account' || isCardKind()) {
+          <fieldset
+            data-testid="plan-accounts"
+            class="m-0 flex flex-col gap-2 border-0 p-0"
+            [disabled]="isLocked()"
+            [attr.aria-describedby]="accountsError() ? 'plan-accounts-error' : null"
+          >
+            <legend class="mb-2 p-0 text-[13px] font-bold">
+              {{ t(isCardKind() ? 'budgets.plans.form.cards' : 'budgets.plans.form.accounts') }}
+            </legend>
+            @if (isCardKind()) {
+              <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <label
+                  data-testid="plan-all-cards"
+                  class="flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5"
+                  [class]="
+                    value().allCards ? 'border-ig-accent bg-ig-surface-raised' : 'border-ig-border'
+                  "
+                >
+                  <input
+                    class="size-4 shrink-0 accent-ig-accent"
+                    type="radio"
+                    formControlName="allCards"
+                    [value]="true"
+                  />
+                  <span class="text-[14px]">{{
+                    t('budgets.plans.form.allCards', { currency: value().currency })
+                  }}</span>
+                </label>
+                <label
+                  data-testid="plan-some-cards"
+                  class="flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5"
+                  [class]="
+                    !value().allCards ? 'border-ig-accent bg-ig-surface-raised' : 'border-ig-border'
+                  "
+                >
+                  <input
+                    class="size-4 shrink-0 accent-ig-accent"
+                    type="radio"
+                    formControlName="allCards"
+                    [value]="false"
+                  />
+                  <span class="text-[14px]">{{ t('budgets.plans.form.someCards') }}</span>
+                </label>
+              </div>
+            }
+            @if (usesAccounts()) {
+              @if (accountChoices().length) {
+                <ul
+                  class="m-0 flex max-h-64 list-none flex-col gap-1 overflow-y-auto rounded-lg border border-ig-border p-1"
+                >
+                  @for (choice of accountChoices(); track choice.id) {
+                    <li>
+                      <label
+                        [attr.data-testid]="'plan-account-' + choice.id"
+                        class="flex min-h-10 cursor-pointer items-center gap-3 rounded-md px-3 hover:bg-ig-surface-raised has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ig-accent"
+                      >
+                        <input
+                          class="size-4 shrink-0 accent-ig-accent"
+                          type="checkbox"
+                          [checked]="choice.checked"
+                          [disabled]="isLocked()"
+                          (change)="toggleAccount(choice.id, $any($event.target).checked)"
+                        />
+                        <span class="text-[14px]">{{ choice.label }}</span>
+                      </label>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p
+                  data-testid="plan-no-accounts"
+                  class="m-0 rounded-lg border border-dashed border-ig-border p-4 text-[14px]"
+                >
+                  {{
+                    t(
+                      isCardKind() ? 'budgets.plans.form.noCards' : 'budgets.plans.form.noAccounts',
+                      { currency: value().currency }
+                    )
+                  }}
+                </p>
+              }
+            }
+            @if (accountsError(); as message) {
+              <p
+                id="plan-accounts-error"
+                data-testid="plan-accounts-error"
+                class="m-0 text-[13px] text-ig-text"
+                role="alert"
+              >
+                {{ t(message.key, message.params) }}
+              </p>
+            } @else if (kind() === 'account') {
+              <p class="m-0 text-[12px] text-ig-muted">
+                {{ t('budgets.plans.form.accountsHelp') }}
+              </p>
+            }
+          </fieldset>
+        }
+
+        <!-- Período -->
+        <fieldset
+          class="m-0 flex flex-col gap-3 border-0 p-0"
+          [attr.aria-describedby]="periodError() ? 'plan-period-error' : null"
+        >
+          <legend class="mb-2 p-0 text-[13px] font-bold">
+            {{ t('budgets.plans.form.period') }}
+          </legend>
+          <label data-testid="plan-recurring" class="flex cursor-pointer items-start gap-3">
+            <input
+              class="mt-0.5 size-4 shrink-0 accent-ig-accent"
+              type="checkbox"
+              formControlName="isRecurring"
+            />
+            <span class="flex flex-col gap-0.5">
+              <span class="text-[14px] font-bold">{{ t('budgets.plans.form.recurring') }}</span>
+              <span class="text-[12px] text-ig-muted">{{
+                t('budgets.plans.form.recurringHelp')
+              }}</span>
+            </span>
+          </label>
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div class="flex flex-col gap-1">
+              <label class="text-[13px]" for="plan-start">{{
+                t(value().isRecurring ? 'budgets.plans.form.start' : 'budgets.plans.form.month')
+              }}</label>
+              <input
+                id="plan-start"
+                data-testid="plan-start"
+                type="month"
+                class="min-h-11 rounded-lg border border-ig-border bg-ig-canvas px-3 text-[14px] text-ig-text focus-visible:outline-2 focus-visible:outline-ig-accent disabled:opacity-60"
+                formControlName="start"
+              />
+            </div>
+            @if (value().isRecurring) {
+              <div class="flex flex-col gap-1">
+                <label class="text-[13px]" for="plan-end">{{ t('budgets.plans.form.end') }}</label>
+                <input
+                  id="plan-end"
+                  data-testid="plan-end"
+                  type="month"
+                  class="min-h-11 rounded-lg border border-ig-border bg-ig-canvas px-3 text-[14px] text-ig-text focus-visible:outline-2 focus-visible:outline-ig-accent"
+                  formControlName="end"
+                  [attr.min]="value().start || null"
+                />
+              </div>
+            }
+          </div>
+          @if (periodError(); as message) {
+            <p
+              id="plan-period-error"
+              data-testid="plan-period-error"
+              class="m-0 text-[13px] text-ig-text"
+              role="alert"
+            >
+              {{ t(message.key, message.params) }}
+            </p>
+          }
+        </fieldset>
+
+        <!-- Alertas -->
+        <fieldset
+          class="m-0 flex flex-col gap-3 border-0 p-0"
+          [attr.aria-describedby]="alertsError() ? 'plan-alerts-error' : 'plan-alerts-help'"
+        >
+          <legend class="mb-2 p-0 text-[13px] font-bold">
+            {{ t('budgets.plans.form.alerts') }}
+          </legend>
+          <label data-testid="plan-alerts-enabled" class="flex cursor-pointer items-center gap-3">
+            <input
+              class="size-4 shrink-0 accent-ig-accent"
+              type="checkbox"
+              formControlName="alertsEnabled"
+            />
+            <span class="text-[14px]">{{ t('budgets.plans.form.alertsEnabled') }}</span>
+          </label>
+          @if (value().alertsEnabled) {
+            <div class="grid grid-cols-2 gap-3">
+              <div class="flex flex-col gap-1">
+                <label class="text-[13px]" for="plan-warning">{{
+                  t('budgets.plans.form.warning')
+                }}</label>
+                <input
+                  id="plan-warning"
+                  data-testid="plan-warning"
+                  type="number"
+                  inputmode="numeric"
+                  min="1"
+                  max="99"
+                  class="min-h-11 rounded-lg border border-ig-border bg-ig-canvas px-3 text-[14px] text-ig-text focus-visible:outline-2 focus-visible:outline-ig-accent"
+                  formControlName="warningPercent"
+                />
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="text-[13px]" for="plan-critical">{{
+                  t('budgets.plans.form.critical')
+                }}</label>
+                <input
+                  id="plan-critical"
+                  data-testid="plan-critical"
+                  type="number"
+                  inputmode="numeric"
+                  min="2"
+                  max="99"
+                  class="min-h-11 rounded-lg border border-ig-border bg-ig-canvas px-3 text-[14px] text-ig-text focus-visible:outline-2 focus-visible:outline-ig-accent"
+                  formControlName="criticalPercent"
+                />
+              </div>
+            </div>
+          }
+          @if (alertsError(); as message) {
+            <p
+              id="plan-alerts-error"
+              data-testid="plan-alerts-error"
+              class="m-0 text-[13px] text-ig-text"
+              role="alert"
+            >
+              {{ t(message.key, message.params) }}
+            </p>
+          } @else {
+            <p id="plan-alerts-help" class="m-0 text-[12px] text-ig-muted">
+              {{ t('budgets.plans.form.alertsHelp') }}
+            </p>
+          }
+        </fieldset>
+
+        @if (formError()) {
+          <p
+            data-testid="plan-form-error"
+            class="m-0 rounded-lg border border-ig-border bg-ig-canvas p-3 text-[14px]"
+            role="alert"
+          >
+            {{ formError() }}
+          </p>
+        }
+
+        @if (confirmingRemove()) {
+          <div
+            data-testid="plan-remove-confirm"
+            class="flex flex-col gap-3 rounded-lg border border-ig-danger bg-ig-canvas p-4"
+            role="alertdialog"
+            aria-labelledby="plan-remove-title"
+            aria-describedby="plan-remove-body"
+          >
+            <p id="plan-remove-title" class="m-0 text-[14px] font-bold">
+              {{ t('budgets.plans.form.removeTitle', { name: plan()?.name }) }}
+            </p>
+            <p id="plan-remove-body" class="m-0 text-[13px] text-ig-muted">
+              {{ t('budgets.plans.form.removeBody') }}
+            </p>
+            <div class="flex flex-wrap gap-2">
+              <button
+                data-testid="plan-remove-confirm-button"
+                type="button"
+                class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-danger bg-transparent px-4 text-[14px] font-bold text-ig-danger focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:opacity-60"
+                [disabled]="isRemoving()"
+                (click)="confirmRemove()"
+              >
+                {{
+                  isRemoving()
+                    ? t('budgets.plans.form.removing')
+                    : t('budgets.plans.form.removeConfirm')
+                }}
+              </button>
+              <button
+                data-testid="plan-remove-cancel"
+                type="button"
+                class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-border bg-transparent px-4 text-[14px] text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                (click)="cancelRemove()"
+              >
+                {{ t('budgets.form.cancel') }}
+              </button>
+            </div>
+          </div>
+        }
+
+        <div
+          class="flex flex-wrap items-center justify-between gap-4 border-t border-ig-border pt-6"
+        >
+          @if (!isNew() && !confirmingRemove()) {
+            <button
+              data-testid="plan-remove"
+              type="button"
+              class="-ml-3 inline-flex min-h-11 items-center rounded-lg border border-transparent bg-transparent px-3 text-[14px] font-medium text-ig-muted hover:bg-ig-surface-raised hover:text-ig-text focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+              (click)="askRemove()"
+            >
+              {{ t('budgets.plans.form.remove') }}
+            </button>
+          }
+          <div class="ml-auto flex gap-2">
+            <a
+              class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-border px-4 text-[14px] text-ig-text no-underline hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+              [routerLink]="listUrl"
+              queryParamsHandling="preserve"
+            >
+              {{ t('budgets.form.cancel') }}
+            </a>
+            <button
+              data-testid="plan-submit"
+              type="submit"
+              class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-accent bg-ig-accent px-5 text-[14px] font-bold text-ig-on-accent focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+              [disabled]="isSubmitting()"
+            >
+              {{ isSubmitting() ? t('budgets.form.saving') : t('budgets.plans.form.submit') }}
+            </button>
+          </div>
+        </div>
+      </form>
+    }
+  }
+</section>

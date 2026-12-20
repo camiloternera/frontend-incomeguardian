@@ -1,0 +1,55 @@
+@if (state(); as current) {
+  @if (current.status === 'ready' && current.drafts.length) {
+    <section
+      *transloco="let t"
+      data-testid="stored-drafts"
+      class="flex flex-col gap-3 rounded-lg border border-dashed border-ig-border p-4"
+      aria-labelledby="stored-drafts-title"
+    >
+      <div class="flex flex-col gap-1">
+        <h2 id="stored-drafts-title" class="m-0 text-[15px] font-bold">
+          {{ t('transactions.drafts.title') }} <span class="font-normal text-ig-muted">({{ current.drafts.length }})</span>
+        </h2>
+        <p class="m-0 text-[13px] text-ig-muted">{{ t('transactions.drafts.subtitle') }}</p>
+      </div>
+      <ul class="m-0 flex list-none flex-col p-0">
+        @for (draft of current.drafts; track draft.id) {
+          <li
+            class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-ig-border py-2 last:border-b-0"
+            [attr.data-testid]="'draft-' + draft.id"
+          >
+            <span class="min-w-0 flex-1">
+              <span class="block truncate text-[14px] font-bold">{{ name(draft) }}</span>
+              <span class="block text-[12px] text-ig-muted">{{ t('transactions.types.' + draft.type) }}</span>
+            </span>
+            <span class="whitespace-nowrap text-[14px] font-bold tabular-nums">{{ amount(draft) }}</span>
+            <span class="flex gap-1">
+              <button
+                [attr.data-testid]="'draft-complete-' + draft.id"
+                class="min-h-11 rounded-lg border border-ig-border bg-transparent px-3 text-[13px] font-bold text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                type="button"
+                [attr.aria-label]="t('transactions.drafts.completeLabel', { name: name(draft) })"
+                (click)="complete(draft)"
+              >
+                {{ t('transactions.drafts.complete') }}
+              </button>
+              <button
+                [attr.data-testid]="'draft-remove-' + draft.id"
+                class="min-h-11 rounded-lg border-0 bg-transparent px-3 text-[13px] text-ig-muted hover:text-ig-text focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:opacity-60"
+                type="button"
+                [disabled]="removingId() !== null"
+                [attr.aria-label]="t('transactions.drafts.removeLabel', { name: name(draft) })"
+                (click)="remove(draft)"
+              >
+                {{ removingId() === draft.id ? t('transactions.drafts.removing') : t('transactions.drafts.remove') }}
+              </button>
+            </span>
+          </li>
+        }
+      </ul>
+      @if (error()) {
+        <p class="m-0 text-[13px]" role="alert" data-testid="drafts-error">{{ error() }}</p>
+      }
+    </section>
+  }
+}

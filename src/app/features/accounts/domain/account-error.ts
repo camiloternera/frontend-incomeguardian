@@ -29,6 +29,16 @@ export const AccountErrorCode = {
   NotCreditCard: 'ACCOUNT_NOT_CREDIT_CARD',
   /** Marcar una tarjeta de crédito como cuenta del colchón. */
   CushionCreditCard: 'ACCOUNT_CUSHION_CREDIT_CARD',
+  /** Confirmar el interés de una cuota que no existe en la tarjeta. */
+  InstallmentNotFound: 'CARD_INSTALLMENT_NOT_FOUND',
+  /** Interés facturado negativo o con más de 3 decimales. */
+  InterestAmountInvalid: 'CARD_INTEREST_AMOUNT_INVALID',
+  /** El extracto aún no corta: su interés todavía no se puede confirmar. */
+  InterestNotBilledYet: 'CARD_INTEREST_NOT_BILLED_YET',
+  /** El total del extracto quedaría por debajo de lo ya confirmado por cuota. */
+  StatementInterestBelowConfirmed: 'CARD_STATEMENT_INTEREST_BELOW_CONFIRMED',
+  /** El mes de corte o de vencimiento está cerrado. */
+  PeriodClosed: 'PERIOD_CLOSED',
 } as const;
 
 export type AccountErrorCode = (typeof AccountErrorCode)[keyof typeof AccountErrorCode];
@@ -73,6 +83,15 @@ export const PAYMENT_DAY_ERROR_CODES: readonly AccountErrorCode[] = [
 export const OPENING_DATE_ERROR_CODES: readonly AccountErrorCode[] = [
   AccountErrorCode.OpeningDateRequired,
   AccountErrorCode.OpeningDateFuture,
+];
+
+/** Códigos que devuelven las acciones de confirmar o quitar intereses del extracto. */
+export const INTEREST_ERROR_CODES: readonly AccountErrorCode[] = [
+  AccountErrorCode.InstallmentNotFound,
+  AccountErrorCode.InterestAmountInvalid,
+  AccountErrorCode.InterestNotBilledYet,
+  AccountErrorCode.StatementInterestBelowConfirmed,
+  AccountErrorCode.PeriodClosed,
 ];
 
 /**

@@ -1,4 +1,4 @@
-import { DatePipe, formatDate } from '@angular/common';
+import { DatePipe, formatDate, formatNumber } from '@angular/common';
 import {
   Component,
   ElementRef,
@@ -44,6 +44,7 @@ import { EarlyDateNoteComponent, LockedDateNoteComponent, ReopenPeriodButtonComp
 import { DatePickerComponent } from '@shared/ui/date-picker/date-picker.component';
 import { SelectComponent, SelectOption } from '@shared/ui/select/select.component';
 import {
+  ConfirmStoredDraftUseCase,
   CreateTransactionCategoryUseCase,
   CreateTransactionUseCase,
   GetExchangeRateUseCase,
@@ -51,6 +52,7 @@ import {
   ListTransactionAccountOptionsUseCase,
   ListTransactionCategoryOptionsUseCase,
   PreviewInstallmentsUseCase,
+  SaveStoredDraftUseCase,
   UpdateTransactionUseCase,
 } from '../../../application/transaction-use-cases';
 import {
@@ -64,6 +66,8 @@ import {
   InstallmentPreviewRequest,
   Transaction,
   TransactionMonth,
+  TransactionPrefill,
+  StoredDraftInput,
   TRANSACTION_AMOUNT_MAX_DECIMALS,
   TRANSACTION_AMOUNT_MAX_INTEGER_DIGITS,
   TRANSACTION_CATEGORY_NAME_MAX_LENGTH,
@@ -107,6 +111,9 @@ import { TransactionDeleteConfirmationComponent } from '../delete-confirmation/d
 import { amountValidator, parseAmount } from '../../validators/amount.validator';
 import { transactionName } from '../../transaction-name';
 import { MoneyInputDirective } from '@shared/money/money-input.directive';
+import { PREFILL_STATE_KEY, newIdempotencyKey } from '../../idempotency-key';
+import { BudgetPlanImpactRequest } from '../../../domain/budget-plan-impact';
+import { BudgetPlanImpactComponent } from '../budget-plan-impact/budget-plan-impact.component';
 
 /** Estado de una lista de opciones que se carga aparte del formulario. */
 type OptionsStatus = 'loading' | 'ready' | 'error';
@@ -155,6 +162,9 @@ interface FieldMessage {
 /** Ruta del listado, a la que vuelve el panel al cerrarse. */
 const LIST_URL = '/transactions';
 
+/** Meses del impacto en el presupuesto que se muestran antes de «Ver todos». */
+const BUDGET_IMPACT_PREVIEW_COUNT = 3;
+
 /** Orden del selector de tipo: el gasto es el movimiento más frecuente. */
 const TYPE_ORDER: readonly TransactionType[] = ['expense', 'income', 'transfer'];
 
@@ -181,11 +191,14 @@ const TYPE_ORDER: readonly TransactionType[] = ['expense', 'income', 'transfer']
     TransactionDeleteConfirmationComponent,
     EarlyDateNoteComponent,
     ReopenPeriodButtonComponent,
+    BudgetPlanImpactComponent,
   ],
   templateUrl: './transaction-panel.component.html',
 })
 export class TransactionPanelComponent {
   private readonly createTransaction = inject(CreateTransactionUseCase);
+  private readonly confirmDraft = inject(ConfirmStoredDraftUseCase);
+  private readonly saveStoredDraft = inject(SaveStoredDraftUseCase);
   private readonly updateTransaction = inject(UpdateTransactionUseCase);
   private readonly getTransaction = inject(GetTransactionUseCase);
   private readonly getExchangeRate = inject(GetExchangeRateUseCase);
@@ -227,6 +240,14 @@ export class TransactionPanelComponent {
   protected readonly type = signal<TransactionType>('expense');
 
   protected readonly isSubmitting = signal(false);
+  protected readonly isSavingDraft = signal(false);
+  /** Borrador que se está completando (abierto desde la lista de borradores o el registro rápido). */
+  protected readonly draftId = signal<number | null>(null);
+  /**
+   * Clave de idempotencia del movimiento nuevo: la misma en sus reintentos (el backend devuelve el
+   * original si el primero sí alcanzó a guardarse) y una nueva después de guardarlo.
+   */
+  private idempotencyKey = newIdempotencyKey();
 
   /** Movimiento que se edita (ruta `:id/edit`); `null` al registrar uno nuevo. */
   protected readonly editing = signal<Transaction | null>(null);
@@ -634,7 +655,66 @@ export class TransactionPanelComponent {
 
   protected readonly installmentPreview = signal<InstallmentPreviewState>({ status: 'idle' });
 
-  /** Nombre de la categoría elegida, para el aviso de los topes que subirán. */
+  /** La persona eligió a propósito «Sin interés» o «Con interés» (o el movimiento ya lo traía). */
+  private readonly interestChosen = signal(false);
+  /** Se pidió confirmar que la compra a cuotas no tiene interés. */
+  private readonly askingNoInterest = signal(false);
+
+  /** Compra nueva con tarjeta a 2 cuotas o más, sin tasa, sin que la persona haya elegido «Sin interés». */
+  private readonly needsNoInterestConfirmation = computed(
+    () =>
+      !this.editing() &&
+      this.isCardExpense() &&
+      this.formValue().installments > 1 &&
+      !this.formValue().withInterest &&
+      !this.interestChosen(),
+  );
+
+  /** Muestra el aviso «Registrar sin intereses» mientras siga aplicando. */
+  protected readonly showNoInterestPrompt = computed(() => this.askingNoInterest() && this.needsNoInterestConfirmation());
+
+  /**
+   * Movimiento para el aviso de impacto en los presupuestos (fase 05.1): un gasto o compra con tarjeta, o un
+   * avance. null en ingresos, transferencias normales, pagos de tarjeta o mientras falte un dato válido. Es solo
+   * un aviso: nunca bloquea el guardado.
+   */
+  protected readonly budgetPlanImpactRequest = computed<BudgetPlanImpactRequest | null>(() => {
+    const type = this.type();
+    const value = this.formValue();
+    const amount = this.amount();
+    const account = this.account();
+
+    if (type === 'income' || amount === null || !account || this.cardPayment() || !value.date) {
+      return null;
+    }
+
+    if (type === 'transfer' && !this.isCardAdvance()) {
+      return null;
+    }
+
+    const installable = this.installable();
+    const rate = this.interestRate();
+
+    return {
+      type,
+      fromAccountId: account.id,
+      toAccountId: type === 'transfer' ? (this.destination()?.id ?? null) : null,
+      categoryId: type === 'expense' ? value.categoryId : null,
+      amount,
+      date: toUtcIso(value.date),
+      installments: installable ? value.installments : null,
+      annualInterestRate: installable ? (rate ?? null) : null,
+      // La comisión del avance consume los presupuestos que la cuentan (limitación de la fase 05.1).
+      advanceFee: this.isCardAdvance() ? this.advanceFee() : null,
+      excludeTransactionId: this.editing()?.id ?? null,
+    };
+  });
+  /** Muestra todos los meses del impacto en el presupuesto, no solo los primeros. */
+  protected readonly showAllBudgetImpact = signal(false);
+  /** Meses del impacto en el presupuesto que se ven sin expandir. */
+  protected readonly budgetImpactPreviewCount = BUDGET_IMPACT_PREVIEW_COUNT;
+
+  /** Nombre de la categoría elegida, para el impacto proyectado en su presupuesto. */
   protected readonly categoryName = computed(() => {
     const id = this.formValue().categoryId;
 
@@ -908,7 +988,11 @@ export class TransactionPanelComponent {
         this.editLoad?.unsubscribe();
         this.filledAmountText = null;
         const type = params.get('type');
-        this.open(isTransactionType(type) ? type : 'expense');
+        const prefill = this.navigationPrefill();
+        this.open(prefill?.type ?? (isTransactionType(type) ? type : 'expense'));
+        if (prefill) {
+          this.applyPrefill(prefill);
+        }
       });
 
     // Un pago de tarjeta llega desde el extracto con la tarjeta, el mes y lo que falta por pagar.
@@ -1131,6 +1215,21 @@ export class TransactionPanelComponent {
 
   protected setInterest(withInterest: boolean): void {
     this.form.controls.withInterest.setValue(withInterest);
+    this.interestChosen.set(true);
+    this.askingNoInterest.set(false);
+  }
+
+  /** «Registrar sin intereses»: la persona confirma que la compra a cuotas no tiene interés y se guarda. */
+  protected confirmNoInterest(): void {
+    this.interestChosen.set(true);
+    this.askingNoInterest.set(false);
+    this.submit();
+  }
+
+  /** «Agregar la tasa»: elige «Con interés» y lleva el foco al campo de la tasa. */
+  protected addInterestRate(): void {
+    this.setInterest(true);
+    setTimeout(() => document.getElementById('transaction-interest-rate')?.focus());
   }
 
   protected choosePreset(preset: PayPreset): void {
@@ -1138,6 +1237,11 @@ export class TransactionPanelComponent {
   }
 
   /** Mes `{year, month}` como fecha `YYYY-MM-01` para formatearlo con el pipe en UTC. */
+  /** Porcentaje consumido proyectado, redondeado a un decimal: «112,5 %». */
+  protected impactPercent(percent: number): string {
+    return `${formatNumber(percent, this.locale(), '1.0-1')} %`;
+  }
+
   protected monthDate(month: { year: number; month: number }): string {
     return `${month.year}-${String(month.month).padStart(2, '0')}-01`;
   }
@@ -1247,17 +1351,29 @@ export class TransactionPanelComponent {
       return;
     }
 
+    // Una compra a varias cuotas sin tasa no se asume sin interés en silencio: se pide confirmarlo.
+    if (this.needsNoInterestConfirmation()) {
+      this.askingNoInterest.set(true);
+      return;
+    }
+
     this.isSubmitting.set(true);
     const editing = this.editing();
+    const draftId = this.draftId();
+    // Un borrador se confirma (el backend evita duplicarlo); un movimiento suelto lleva su clave.
     const request = editing
       ? this.updateTransaction.execute(editing.id, this.draft())
-      : this.createTransaction.execute(this.draft());
+      : draftId !== null
+        ? this.confirmDraft.execute(draftId, this.draft())
+        : this.createTransaction.execute(this.draft(), this.idempotencyKey);
 
     request.pipe(finalize(() => this.isSubmitting.set(false))).subscribe({
       next: (transaction) => {
         if (editing) {
           this.workspace.updated();
         } else {
+          this.idempotencyKey = newIdempotencyKey();
+          this.draftId.set(null);
           this.workspace.saved(transaction);
         }
 
@@ -1267,6 +1383,90 @@ export class TransactionPanelComponent {
       },
       error: (error: unknown) => this.handleSubmitError(error),
     });
+  }
+
+  /**
+   * Guarda lo escrito como borrador, sin validar que esté completo: no afecta saldos ni reportes
+   * hasta confirmarlo. Si ya era un borrador, se actualiza.
+   */
+  protected saveAsDraft(): void {
+    if (this.isSavingDraft() || this.isSubmitting() || this.editing()) {
+      return;
+    }
+
+    this.formError.set('');
+    this.isSavingDraft.set(true);
+    this.saveStoredDraft
+      .execute(this.draftInput(), this.draftId())
+      .pipe(finalize(() => this.isSavingDraft.set(false)))
+      .subscribe({
+        next: () => {
+          this.workspace.draftSaved();
+          this.form.markAsPristine();
+          this.close();
+        },
+        error: (error: unknown) => this.formError.set(this.messageOf(error)),
+      });
+  }
+
+  /** Lo escrito hasta ahora, sin exigir que esté completo. */
+  private draftInput(): StoredDraftInput {
+    const value = this.form.getRawValue();
+    const amount = parseAmount(value.amount);
+    const type = this.type();
+    const card = this.isCardExpense() || this.isCardAdvance();
+    const installments = card ? value.installments : null;
+
+    return {
+      type,
+      amount: amount !== null && amount > 0 ? amount : null,
+      date: value.date ? toUtcIso(value.date) : null,
+      fromAccountId: type === 'income' ? null : type === 'transfer' ? value.fromAccountId : value.accountId,
+      toAccountId: type === 'expense' ? null : type === 'transfer' ? value.toAccountId : value.accountId,
+      categoryId: value.categoryId,
+      description: value.description,
+      installments,
+      annualInterestRate: installments !== null && installments > 1 ? (this.interestRate() ?? null) : null,
+      advanceFee: this.isCardAdvance() ? this.advanceFee() : null,
+    };
+  }
+
+  /** Valores con los que se abrió el formulario desde el registro rápido o un borrador. */
+  private navigationPrefill(): TransactionPrefill | null {
+    const state = this.router.currentNavigation()?.extras.state;
+    const prefill = state?.[PREFILL_STATE_KEY] as TransactionPrefill | undefined;
+
+    return prefill && isTransactionType(prefill.type) ? prefill : null;
+  }
+
+  /** Llena el formulario con lo que la persona ya había escrito; queda como cambio sin guardar. */
+  private applyPrefill(prefill: TransactionPrefill): void {
+    const controls = this.form.controls;
+    const installments = prefill.installments ?? 1;
+    const rate = prefill.annualInterestRate;
+    const withInterest = installments > 1 && ((rate !== null && rate > 0) || prefill.askInterestRate === true);
+
+    // Con una tasa o con «Agregar la tasa», la persona ya decidió sobre el interés.
+    if (withInterest) {
+      this.interestChosen.set(true);
+    }
+
+    this.form.patchValue({
+      amount: prefill.amount === null ? '' : String(prefill.amount),
+      description: prefill.description ?? '',
+      date: prefill.day && prefill.day <= todayInputDate() ? prefill.day : todayInputDate(),
+      accountId: prefill.type === 'income' ? prefill.toAccountId : prefill.type === 'expense' ? prefill.fromAccountId : null,
+      fromAccountId: prefill.type === 'transfer' ? prefill.fromAccountId : null,
+      toAccountId: prefill.type === 'transfer' ? prefill.toAccountId : null,
+      installments,
+      customInstallments: (INSTALLMENT_CHOICES as readonly number[]).includes(installments) ? '' : String(installments),
+      withInterest,
+      interestRate: withInterest && rate !== null ? String(rate) : '',
+    });
+    // `open` deja la categoría vacía y la vuelve a cargar: se fija después.
+    controls.categoryId.setValue(prefill.categoryId);
+    this.draftId.set(prefill.draftId);
+    this.form.markAsDirty();
   }
 
   /**
@@ -1416,6 +1616,7 @@ export class TransactionPanelComponent {
     const previous = this.type();
     const controls = this.form.controls;
     this.type.set(type);
+    this.draftId.set(null);
     this.formError.set('');
     this.amountServerError.set(null);
     this.accountServerError.set(null);
@@ -1513,6 +1714,12 @@ export class TransactionPanelComponent {
   /** Ubica el error del backend junto a su campo; si no pertenece a ninguno, lo muestra en el formulario. */
   private handleSubmitError(error: unknown): void {
     const code = error instanceof TransactionError ? error.code : null;
+
+    // La clave ya registró un movimiento con otros datos (se cambió el formulario tras un corte):
+    // el mensaje lo explica y el próximo envío cuenta como un movimiento nuevo.
+    if (code === TransactionErrorCode.IdempotencyConflict) {
+      this.idempotencyKey = newIdempotencyKey();
+    }
 
     if (code === TransactionErrorCode.PeriodClosed) {
       const closed = error instanceof TransactionError ? error.closedMonth : null;

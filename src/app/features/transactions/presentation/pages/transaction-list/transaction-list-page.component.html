@@ -11,16 +11,26 @@
           {{ t('transactions.list.subtitle') }}
         </p>
       </div>
-      <a
-        data-testid="new-transaction"
-        class="min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg border border-ig-accent bg-ig-accent px-5 text-[14px] font-bold text-ig-on-accent no-underline focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
-        [class]="panelOpen() ? 'hidden lg:inline-flex' : 'inline-flex'"
-        routerLink="new/expense"
-        queryParamsHandling="preserve"
-      >
-        <svg lucidePlus [size]="18" aria-hidden="true"></svg>
-        {{ t('transactions.list.create') }}
-      </a>
+      <div class="max-w-full flex-wrap gap-2" [class]="panelOpen() ? 'hidden lg:flex' : 'flex'">
+        <a
+          data-testid="quick-entry-link"
+          class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-ig-border bg-transparent px-4 text-[14px] font-bold text-ig-text no-underline hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+          routerLink="quick"
+          queryParamsHandling="preserve"
+        >
+          <svg lucideZap [size]="16" aria-hidden="true"></svg>
+          {{ t('transactions.list.quickEntry') }}
+        </a>
+        <a
+          data-testid="new-transaction"
+          class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-ig-accent bg-ig-accent px-5 text-[14px] font-bold text-ig-on-accent no-underline focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+          routerLink="new/expense"
+          queryParamsHandling="preserve"
+        >
+          <svg lucidePlus [size]="18" aria-hidden="true"></svg>
+          {{ t('transactions.list.create') }}
+        </a>
+      </div>
     </header>
 
     <div
@@ -68,6 +78,8 @@
             </button>
           </div>
         }
+
+        <app-stored-drafts [accounts]="draftAccounts()" />
 
         <!-- Mes: stepper y resumen -->
         <section
@@ -159,6 +171,19 @@
 
         @if (result(); as current) {
           @if (groups().length) {
+            @if (selectableRows().length) {
+              <label class="-my-2 flex min-h-11 w-fit cursor-pointer items-center gap-3 text-[13px] text-ig-muted sm:-my-4">
+                <input
+                  data-testid="select-page"
+                  class="size-4 accent-ig-accent"
+                  type="checkbox"
+                  [checked]="pageSelection() === 'all'"
+                  [indeterminate]="pageSelection() === 'some'"
+                  (change)="togglePage()"
+                />
+                {{ t('transactions.list.select.page') }}
+              </label>
+            }
             <div class="flex flex-col sm:gap-8" data-testid="transaction-rows">
               @for (group of groups(); track group.day) {
                 <section
@@ -187,6 +212,20 @@
                         class="relative flex flex-wrap items-center gap-3 border-b border-ig-border py-3 sm:gap-4 sm:py-3.5 sm:pl-4 sm:pr-3 sm:last:border-b-0"
                         [attr.data-testid]="'transaction-' + item.id"
                       >
+                        @if (isSelectable(item)) {
+                          <label class="-ml-1 grid size-11 shrink-0 cursor-pointer place-items-center sm:-ml-2">
+                            <input
+                              [attr.data-testid]="'select-' + item.id"
+                              class="size-4 accent-ig-accent"
+                              type="checkbox"
+                              [checked]="isSelected(item.id)"
+                              [attr.aria-label]="t('transactions.list.select.row', { name: rowName(item) })"
+                              (change)="toggleSelected(item.id)"
+                            />
+                          </label>
+                        } @else if (selectableRows().length) {
+                          <span class="-ml-1 size-11 shrink-0 sm:-ml-2" aria-hidden="true"></span>
+                        }
                         <span
                           class="grid size-10 shrink-0 place-items-center rounded-lg border border-ig-border bg-ig-surface-raised"
                           [class]="item.type === 'income' ? 'text-ig-accent-text' : 'text-ig-muted'"
@@ -369,6 +408,15 @@
                 </section>
               }
             </div>
+
+            @if (selection().length) {
+              <app-bulk-categorize-bar
+                [selected]="selection()"
+                [categories]="bulkCategories()"
+                (applied)="categorized($event)"
+                (cleared)="clearSelection()"
+              />
+            }
 
             <app-pagination
               [page]="current.page"

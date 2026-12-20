@@ -1,0 +1,483 @@
+<section
+  *transloco="let t"
+  data-testid="budget-plans"
+  class="@container flex flex-col gap-4"
+  aria-labelledby="budget-plans-title"
+>
+  <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+    <div class="flex max-w-[640px] flex-col gap-1">
+      <h2 id="budget-plans-title" class="m-0 text-[20px] font-bold tracking-[-0.02em]">
+        {{ t('budgets.plans.title') }}
+      </h2>
+      <p class="m-0 text-[13px] text-ig-muted">{{ t('budgets.plans.subtitle') }}</p>
+    </div>
+    @if (canCreate()) {
+      <a
+        data-testid="new-plan"
+        class="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg border border-ig-accent bg-ig-accent px-5 text-[14px] font-bold text-ig-on-accent no-underline focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+        routerLink="plans/new"
+        [queryParams]="monthQuery()"
+      >
+        <svg lucidePlus [size]="18" aria-hidden="true"></svg>
+        {{ t('budgets.plans.create') }}
+      </a>
+    }
+  </div>
+
+  <!-- Alertas pendientes del mes: se descartan una a una y el umbral no se vuelve a avisar -->
+  @if (alertViews().length) {
+    <div data-testid="plan-alerts" role="alert" [attr.aria-label]="t('budgets.plans.alerts.label')">
+      <ul class="m-0 flex list-none flex-col gap-2 p-0">
+        @for (view of alertViews(); track view.key) {
+          <li
+            [attr.data-testid]="'plan-alert-' + view.alert.planId"
+            [attr.data-level]="view.alert.level"
+            class="flex items-center justify-between gap-3 rounded-lg border bg-ig-surface py-1 pl-4 pr-1 text-[14px]"
+            [class]="view.alert.level === 'warning' ? 'border-ig-warning' : 'border-ig-danger'"
+          >
+            <p class="m-0 flex min-w-0 items-start gap-2.5 py-2">
+              <svg
+                lucideTriangleAlert
+                [size]="16"
+                class="mt-0.5 shrink-0"
+                [class]="view.alert.level === 'warning' ? 'text-ig-warning' : 'text-ig-danger'"
+                aria-hidden="true"
+              ></svg>
+              <span>
+                <span class="font-bold">{{ t('budgets.plans.level.' + view.alert.level) }}:</span>
+                {{ t(view.copy.key, view.copy.params) }}
+              </span>
+            </p>
+            <button
+              data-testid="plan-alert-dismiss"
+              type="button"
+              class="inline-grid size-11 shrink-0 place-items-center rounded-lg border-0 bg-transparent text-ig-muted hover:bg-ig-surface-raised hover:text-ig-text focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:opacity-60"
+              [disabled]="acknowledging() === view.alert.planId"
+              [attr.aria-label]="t('budgets.plans.alerts.dismiss', { name: view.alert.name })"
+              (click)="dismissAlert(view.alert)"
+            >
+              <svg lucideX [size]="16" aria-hidden="true"></svg>
+            </button>
+          </li>
+        }
+      </ul>
+    </div>
+  }
+
+  @switch (state().status) {
+    @case ('loading') {
+      <p data-testid="plans-loading" class="m-0 text-[14px] text-ig-muted" role="status">
+        {{ t('budgets.plans.loading') }}
+      </p>
+    }
+    @case ('error') {
+      @if (state(); as current) {
+        @if (current.status === 'error') {
+          <div
+            class="flex flex-wrap items-center gap-4 rounded-lg border border-ig-border bg-ig-surface px-4 py-3"
+          >
+            <p data-testid="plans-error" class="m-0 text-[14px]" role="alert">
+              {{ current.message }}
+            </p>
+            <button
+              data-testid="plans-retry"
+              type="button"
+              class="inline-flex min-h-11 items-center rounded-lg border border-ig-border bg-transparent px-4 text-[14px] font-bold text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+              (click)="retry()"
+            >
+              {{ t('budgets.list.retry') }}
+            </button>
+          </div>
+        }
+      }
+    }
+    @default {
+      @if (cards().length) {
+        <ul class="m-0 grid list-none grid-cols-1 gap-4 p-0 @3xl:grid-cols-2">
+          @for (card of cards(); track card.id) {
+            <li
+              [attr.data-testid]="'plan-card-' + card.id"
+              [attr.data-level]="card.level"
+              class="flex min-w-0 flex-col gap-4 rounded-lg border bg-ig-surface p-4 tabular-nums sm:p-5"
+              [class]="selectedPlanId() === card.id ? 'border-ig-accent' : 'border-ig-border'"
+            >
+              <!-- Nombre, modalidad, qué mira y vigencia -->
+              <div class="flex items-start justify-between gap-3">
+                <div class="flex min-w-0 flex-col gap-1">
+                  <a
+                    data-testid="plan-edit"
+                    class="self-start text-[16px] font-bold text-ig-text no-underline hover:underline focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                    [routerLink]="['plans', card.id]"
+                    [queryParams]="monthQuery()"
+                    [attr.aria-label]="t('budgets.plans.edit', { name: card.name })"
+                  >
+                    {{ card.name }}
+                  </a>
+                  <span
+                    class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-ig-muted"
+                  >
+                    <span class="inline-flex items-center gap-1">
+                      <span data-testid="plan-kind" class="font-medium text-ig-text">
+                        {{
+                          t(
+                            card.includesAdvances
+                              ? 'budgets.plans.kind.newDebt'
+                              : 'budgets.plans.kind.' + card.kind
+                          )
+                        }}
+                      </span>
+                      <app-info-tooltip
+                        [text]="t(card.helpKey)"
+                        [label]="tooltipLabel(card.name)"
+                      />
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span data-testid="plan-scope" class="min-w-0 break-words">{{
+                      card.scopeText
+                    }}</span>
+                  </span>
+                  <span
+                    class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-ig-muted"
+                  >
+                    <span data-testid="plan-recurrence" class="inline-flex items-center gap-1">
+                      @if (card.recurrence.key === 'budgets.plans.recurrence.every') {
+                        <svg lucideRepeat [size]="12" aria-hidden="true"></svg>
+                      }
+                      {{ t(card.recurrence.key, card.recurrence.params) }}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>{{ card.currency }}</span>
+                    @if (card.isLocked) {
+                      <span data-testid="plan-locked" class="inline-flex items-center gap-1">
+                        <svg lucideLock [size]="12" aria-hidden="true"></svg>
+                        {{ t('budgets.plans.lockedBadge') }}
+                      </span>
+                    }
+                  </span>
+                </div>
+                <span
+                  data-testid="plan-level"
+                  class="shrink-0 rounded-full border px-2 py-0.5 text-[12px] font-bold"
+                  [class]="
+                    card.level === 'none'
+                      ? 'border-ig-border text-ig-muted'
+                      : card.level === 'warning'
+                        ? 'border-ig-warning text-ig-warning'
+                        : 'border-ig-danger text-ig-danger'
+                  "
+                >
+                  {{ t('budgets.plans.level.' + card.level) }}
+                </span>
+              </div>
+
+              <!-- Límite, consumo y restante -->
+              <dl class="m-0 grid grid-cols-3 gap-3">
+                <div class="flex min-w-0 flex-col gap-0.5">
+                  <dt class="text-[12px] text-ig-muted">{{ t('budgets.plans.limit') }}</dt>
+                  <dd data-testid="plan-limit" class="m-0 text-[15px] font-bold break-words">
+                    {{ card.limit }}
+                  </dd>
+                </div>
+                <div class="flex min-w-0 flex-col gap-0.5">
+                  <dt class="text-[12px] text-ig-muted">{{ t('budgets.plans.consumption') }}</dt>
+                  <dd data-testid="plan-consumption" class="m-0 text-[15px] font-bold break-words">
+                    {{ card.consumption }}
+                  </dd>
+                </div>
+                <div class="flex min-w-0 flex-col gap-0.5">
+                  <dt class="text-[12px] text-ig-muted">{{ t('budgets.plans.remaining') }}</dt>
+                  <dd
+                    data-testid="plan-remaining"
+                    class="m-0 text-[15px] font-bold break-words"
+                    [class]="card.remainingNegative ? 'text-ig-danger' : 'text-ig-accent-text'"
+                  >
+                    {{ card.remaining }}
+                  </dd>
+                </div>
+              </dl>
+
+              <div class="flex flex-col gap-1.5">
+                <div class="h-2 overflow-hidden rounded-full bg-ig-border" aria-hidden="true">
+                  <div
+                    data-testid="plan-bar"
+                    class="h-full rounded-full"
+                    [class]="
+                      card.level === 'none'
+                        ? 'bg-ig-accent'
+                        : card.level === 'warning'
+                          ? 'bg-ig-warning'
+                          : 'bg-ig-danger'
+                    "
+                    [style.width.%]="card.bar"
+                  ></div>
+                </div>
+                <p class="m-0 flex flex-wrap justify-between gap-x-3 text-[12px]">
+                  <span data-testid="plan-percent" class="text-ig-muted">
+                    @if (card.percent) {
+                      {{ t('budgets.plans.used', { percent: card.percent }) }}
+                    }
+                  </span>
+                  @if (card.overrun) {
+                    <span data-testid="plan-overrun" class="font-bold text-ig-danger">{{
+                      t('budgets.plans.overrun', { amount: card.overrun })
+                    }}</span>
+                  }
+                </p>
+              </div>
+
+              @if (card.estimateWarning; as warning) {
+                <p
+                  data-testid="plan-estimate-warning"
+                  class="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-dashed border-ig-warning px-3 py-2 text-[12px] text-ig-text"
+                >
+                  <span class="rounded-full border border-ig-warning px-2 py-0.5 text-[11px] font-bold text-ig-warning">{{
+                    t('budgets.plans.estimateWarning.tag')
+                  }}</span>
+                  <span>
+                    @if (warning.overrun) {
+                      {{ t('budgets.plans.estimateWarning.overrun', { amount: warning.overrun }) }}
+                    } @else {
+                      {{ t('budgets.plans.estimateWarning.level', { level: t('budgets.plans.level.' + warning.level) }) }}
+                    }
+                  </span>
+                  <app-info-tooltip
+                    [text]="t('budgets.plans.estimateWarning.help')"
+                    [label]="tooltipLabel(t('budgets.plans.estimateWarning.tag'))"
+                  />
+                </p>
+              }
+
+              @if (card.scheduled || card.projected || card.pendingPayment) {
+                <ul class="m-0 flex list-none flex-col gap-1 p-0 text-[12px] text-ig-muted">
+                  @if (card.scheduled) {
+                    <li data-testid="plan-scheduled">
+                      {{ t('budgets.plans.scheduled', { amount: card.scheduled }) }}
+                    </li>
+                  }
+                  @if (card.projected; as projected) {
+                    <li
+                      data-testid="plan-projected"
+                      class="flex flex-wrap items-center gap-x-2 gap-y-1"
+                    >
+                      <span
+                        class="rounded-full border border-dashed border-ig-border px-2 py-0.5 text-[11px] font-medium"
+                        >{{ t('budgets.plans.estimatedTag') }}</span
+                      >
+                      <span>
+                        {{
+                          t('budgets.plans.projected', {
+                            consumption: projected.consumption,
+                            remaining: projected.remaining,
+                            estimated: projected.estimated,
+                          })
+                        }}
+                      </span>
+                      <app-info-tooltip
+                        [text]="t('budgets.plans.help.estimatedInterest')"
+                        [label]="tooltipLabel(t('budgets.plans.estimatedTag'))"
+                      />
+                    </li>
+                  }
+                  @if (card.pendingPayment) {
+                    <li
+                      data-testid="plan-pending-payment"
+                      class="flex flex-wrap items-center gap-1"
+                    >
+                      <span class="font-medium text-ig-text">{{
+                        t('budgets.plans.pendingPayment', { amount: card.pendingPayment })
+                      }}</span>
+                      <span>{{ t('budgets.plans.pendingPaymentNote') }}</span>
+                    </li>
+                  }
+                </ul>
+              }
+
+              @if (card.breakdown.length) {
+                <details class="group text-[13px]">
+                  <summary
+                    class="cursor-pointer select-none rounded text-[13px] font-bold text-ig-text focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                  >
+                    {{ t('budgets.plans.breakdownTitle') }}
+                  </summary>
+                  <dl
+                    data-testid="plan-breakdown"
+                    class="m-0 mt-2 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1"
+                  >
+                    @for (item of card.breakdown; track item.key) {
+                      <dt class="text-ig-muted">
+                        {{ item.label }}
+                        @if (item.isEstimated) {
+                          <span
+                            class="ml-1 rounded-full border border-dashed border-ig-border px-1.5 text-[11px]"
+                            >{{ t('budgets.plans.estimatedTag') }}</span
+                          >
+                        }
+                      </dt>
+                      <dd [attr.data-testid]="'plan-breakdown-' + item.key" class="m-0 text-right">
+                        {{ item.amount }}
+                      </dd>
+                    }
+                  </dl>
+                </details>
+              }
+            </li>
+          }
+        </ul>
+        <p class="m-0 flex items-center gap-1 text-[13px] text-ig-muted">
+          <span data-testid="plans-overlap-note">{{ t('budgets.plans.overlapNote') }}</span>
+          <app-info-tooltip
+            [text]="t('budgets.plans.help.overlap')"
+            [label]="tooltipLabel(t('budgets.plans.overlapNote'))"
+          />
+        </p>
+      } @else {
+        <div
+          data-testid="plans-empty"
+          class="flex flex-col gap-2 rounded-lg border border-dashed border-ig-border px-6 py-6"
+        >
+          <p class="m-0 text-[15px] font-bold">{{ t('budgets.plans.empty.title') }}</p>
+          <p class="m-0 max-w-[560px] text-[14px] text-ig-muted">
+            {{ t('budgets.plans.empty.body') }}
+          </p>
+        </div>
+      }
+
+      <!-- Proyección: gasto mensual y obligaciones de los próximos meses -->
+      <div data-testid="plans-projection" class="flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+          <div class="flex max-w-[640px] flex-col gap-1">
+            <h3 id="plans-projection-title" class="m-0 text-[16px] font-bold">
+              {{ t('budgets.plans.projection.title', { count: projectionMonths }) }}
+            </h3>
+            <p class="m-0 text-[13px] text-ig-muted">{{ t('budgets.plans.projection.body') }}</p>
+          </div>
+          <button
+            data-testid="plans-projection-toggle"
+            type="button"
+            class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-border bg-transparent px-4 text-[14px] font-bold text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+            [attr.aria-expanded]="projection().status !== 'closed'"
+            aria-controls="plans-projection-content"
+            (click)="toggleProjection()"
+          >
+            {{
+              t(
+                projection().status === 'closed'
+                  ? 'budgets.projection.show'
+                  : 'budgets.projection.hide'
+              )
+            }}
+          </button>
+        </div>
+        <div id="plans-projection-content">
+          @switch (projection().status) {
+            @case ('loading') {
+              <p
+                data-testid="plans-projection-loading"
+                class="m-0 text-[14px] text-ig-muted"
+                role="status"
+              >
+                {{ t('budgets.projection.loading') }}
+              </p>
+            }
+            @case ('error') {
+              @if (projection(); as current) {
+                @if (current.status === 'error') {
+                  <div class="flex flex-wrap items-center gap-4">
+                    <p data-testid="plans-projection-error" class="m-0 text-[14px]" role="alert">
+                      {{ current.message }}
+                    </p>
+                    <button
+                      type="button"
+                      class="inline-flex min-h-11 items-center rounded-lg border border-ig-border bg-transparent px-4 text-[14px] font-bold text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                      (click)="retryProjection()"
+                    >
+                      {{ t('budgets.list.retry') }}
+                    </button>
+                  </div>
+                }
+              }
+            }
+            @case ('ready') {
+              @if (projection(); as current) {
+                @if (current.status === 'ready') {
+                  @if (current.plans.length) {
+                    <div class="grid grid-cols-1 gap-4 @3xl:grid-cols-2">
+                      @for (plan of current.plans; track plan.id) {
+                        <div
+                          [attr.data-testid]="'plan-projection-' + plan.id"
+                          class="min-w-0 overflow-x-auto rounded-lg border border-ig-border bg-ig-surface"
+                        >
+                          <table class="w-full border-collapse text-[13px] tabular-nums">
+                            <caption class="px-4 pt-3 text-left text-[14px] font-bold">
+                              {{
+                                plan.name
+                              }}
+                              <span class="font-normal text-ig-muted">· {{ t(plan.kindKey) }}</span>
+                            </caption>
+                            <thead>
+                              <tr class="text-[12px] text-ig-muted">
+                                <th scope="col" class="px-4 py-2 text-left font-medium">
+                                  {{ t('budgets.plans.projection.month') }}
+                                </th>
+                                <th scope="col" class="px-2 py-2 text-right font-medium">
+                                  {{ t('budgets.plans.limit') }}
+                                </th>
+                                <th scope="col" class="px-2 py-2 text-right font-medium">
+                                  {{ t('budgets.plans.projection.projected') }}
+                                </th>
+                                <th scope="col" class="px-4 py-2 text-right font-medium">
+                                  {{ t('budgets.plans.remaining') }}
+                                </th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              @for (row of plan.rows; track row.key) {
+                                <tr
+                                  [attr.data-testid]="'plan-projection-row-' + row.key"
+                                  class="border-t border-ig-border"
+                                >
+                                  <th scope="row" class="px-4 py-2 text-left font-medium">
+                                    {{ row.month }}
+                                  </th>
+                                  <td class="px-2 py-2 text-right">{{ row.limit }}</td>
+                                  <td
+                                    data-testid="plan-projection-projected"
+                                    class="px-2 py-2 text-right"
+                                  >
+                                    {{ row.projected }}
+                                    @if (row.estimated) {
+                                      <span class="block text-[11px] text-ig-muted">{{
+                                        t('budgets.plans.projection.includesEstimates')
+                                      }}</span>
+                                    }
+                                  </td>
+                                  <td
+                                    data-testid="plan-projection-remaining"
+                                    class="px-4 py-2 text-right font-bold"
+                                    [class]="
+                                      row.negative ? 'text-ig-danger' : 'text-ig-accent-text'
+                                    "
+                                  >
+                                    {{ row.remaining }}
+                                  </td>
+                                </tr>
+                              }
+                            </tbody>
+                          </table>
+                        </div>
+                      }
+                    </div>
+                  } @else {
+                    <p data-testid="plans-projection-empty" class="m-0 text-[13px] text-ig-muted">
+                      {{ t('budgets.plans.projection.empty') }}
+                    </p>
+                  }
+                }
+              }
+            }
+          }
+        </div>
+      </div>
+    }
+  }
+</section>

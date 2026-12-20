@@ -5,6 +5,8 @@ import { TranslocoService } from '@jsverse/transloco';
 import { environment } from '@env/environment';
 import { translocoTesting } from '@core/i18n/i18n.testing';
 import { TransactionError, TransactionErrorCode } from '../domain/transaction-error';
+import transactionsEnUS from '../../../../../public/i18n/transactions/en-US.json';
+import transactionsEsCO from '../../../../../public/i18n/transactions/es-CO.json';
 import {
   ExchangeRateHttpRepository,
   TransactionAccountOptionsHttpRepository,
@@ -686,7 +688,37 @@ describe('TransactionHttpRepository', () => {
           totalInterest: 0,
           totalAmount: 30000,
           schedule: SCHEDULE_DTO,
-          budgetAdjustments: [{ year: 2026, month: 12, categoryId: 4, currency: 'COP', newAmount: 15000 }],
+          budgetImpact: [
+            {
+              year: 2027,
+              month: 1,
+              dueDate: '2027-01-05',
+              installmentNumber: 2,
+              categoryId: 4,
+              currencyId: 1,
+              currency: 'COP',
+              budgetAmount: 400000,
+              currentSpent: 435000,
+              installmentAmount: 15000,
+              projectedSpent: 450000,
+              projectedAvailable: -50000,
+              percentUsed: 112.5,
+              overrun: 50000,
+            },
+            {
+              year: 2027,
+              month: 2,
+              dueDate: '2027-02-05T05:00:00Z',
+              installmentNumber: 3,
+              categoryId: 4,
+              currencyId: 1,
+              currency: 'COP',
+              budgetAmount: null,
+              currentSpent: 0,
+              installmentAmount: 15000,
+              projectedSpent: 15000,
+            },
+          ],
         }),
       );
 
@@ -694,9 +726,98 @@ describe('TransactionHttpRepository', () => {
         installmentAmount: 15000,
         totalInterest: 0,
         totalAmount: 30000,
+        // Sin los campos de la fase 06 se deducen del plan; el interés siempre es estimado.
+        principal: 30000,
+        estimatedInterest: 0,
+        projectedTotal: 30000,
+        interestIsEstimated: true,
+        withoutInterest: true,
         schedule: SCHEDULE,
-        budgetAdjustments: [{ year: 2026, month: 12, categoryId: 4, currency: 'COP', currentAmount: null, newAmount: 15000 }],
+        budgetImpact: [
+          {
+            year: 2027,
+            month: 1,
+            dueDate: '2027-01-05',
+            installmentNumber: 2,
+            categoryId: 4,
+            currencyId: 1,
+            currency: 'COP',
+            budgetAmount: 400000,
+            currentSpent: 435000,
+            installmentAmount: 15000,
+            projectedSpent: 450000,
+            projectedAvailable: -50000,
+            percentUsed: 112.5,
+            overrun: 50000,
+          },
+          {
+            year: 2027,
+            month: 2,
+            dueDate: '2027-02-05',
+            installmentNumber: 3,
+            categoryId: 4,
+            currencyId: 1,
+            currency: 'COP',
+            budgetAmount: null,
+            currentSpent: 0,
+            installmentAmount: 15000,
+            projectedSpent: 15000,
+            projectedAvailable: null,
+            percentUsed: null,
+            overrun: 0,
+          },
+        ],
       });
+    });
+
+    it('maps the principal, the estimated interest and the projected total of the preview (phase 06)', () => {
+      let result: unknown;
+      repository
+        .previewInstallments({ fromAccountId: 9, amount: 1200000, date: EXPENSE.date, installments: 12, annualInterestRate: 24, categoryId: null, isAdvance: false })
+        .subscribe((value) => (result = value));
+
+      http.expectOne(`${URL}/installments/preview`).flush(
+        ok({
+          installmentAmount: 112000,
+          totalInterest: 144000,
+          totalAmount: 1344000,
+          principal: 1200000,
+          estimatedInterest: 144000,
+          projectedTotal: 1344000,
+          interestIsEstimated: true,
+          withoutInterest: false,
+          schedule: [],
+        }),
+      );
+
+      expect(result).toMatchObject({
+        principal: 1200000,
+        estimatedInterest: 144000,
+        projectedTotal: 1344000,
+        interestIsEstimated: true,
+        withoutInterest: false,
+      });
+    });
+
+    it('maps the billed interest and the interest status of each installment of a transaction (phase 06)', () => {
+      let result: { schedule: { billedInterest?: number | null; interestStatus?: string }[] } | undefined;
+      repository.get(9).subscribe((value) => (result = value));
+
+      http.expectOne(`${URL}/9`).flush(
+        ok({
+          ...LEGACY_DTO,
+          installments: 2,
+          schedule: [
+            { ...SCHEDULE_DTO[0], id: 81, billedInterest: 0, interestStatus: 'confirmed', paymentDay: 5 },
+            { ...SCHEDULE_DTO[1], id: 82, billedInterest: null, interestStatus: 'pendingConfirmation', paymentDay: 5 },
+          ],
+        }),
+      );
+
+      expect(result!.schedule.map((item) => [item.billedInterest, item.interestStatus])).toEqual([
+        [0, 'confirmed'],
+        [null, 'pendingConfirmation'],
+      ]);
     });
 
     it('sends the rate and the category of the preview when set', () => {
@@ -811,6 +932,25 @@ describe('TransactionHttpRepository', () => {
       expect((error() as TransactionError).message).not.toBe('Backend message');
       expect((error() as TransactionError).message).not.toContain('transactions.errors');
     });
+  });
+  it('translates TRANSACTION_INTEREST_CONFIRMED when editing or deleting a reconciled transaction (phase 06)', () => {
+    let error: unknown;
+    repository.remove(9).subscribe({ error: (value: unknown) => (error = value) });
+
+    http.expectOne(`${URL}/9`).flush(failure(TransactionErrorCode.InterestConfirmed), { status: 409, statusText: 'Conflict' });
+
+    expect((error as TransactionError).code).toBe(TransactionErrorCode.InterestConfirmed);
+    expect((error as TransactionError).message).toBe(
+      'This transaction has interest reconciled with the bank statement. Remove those confirmations before editing or deleting it.',
+    );
+  });
+
+  it('has a translation for TRANSACTION_INTEREST_CONFIRMED in both languages', () => {
+    const es = transactionsEsCO as { errors: Record<string, string> };
+    const en = transactionsEnUS as { errors: Record<string, string> };
+
+    expect(es.errors[TransactionErrorCode.InterestConfirmed]).toContain('intereses conciliados');
+    expect(en.errors[TransactionErrorCode.InterestConfirmed]).toContain('interest reconciled');
   });
 });
 
@@ -1037,4 +1177,5 @@ describe('ExchangeRateHttpRepository', () => {
     expect((error() as TransactionError).code).toBeNull();
     expect((error() as TransactionError).message).toBe(GENERIC);
   });
+
 });

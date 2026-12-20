@@ -24,6 +24,21 @@ export function toStatementItemKind(value: unknown): StatementItemKind {
     : 'purchase';
 }
 
+/**
+ * Estado del interés de una cuota o de un extracto. El interés que calcula IncomeGuardian es una estimación
+ * (`projected` mientras el extracto no corta, `pendingConfirmation` cuando ya cortó); solo el valor que el usuario
+ * confirma con el extracto del banco es `confirmed`. La fecha de corte nunca confirma un interés.
+ */
+export const INTEREST_STATUSES = ['projected', 'pendingConfirmation', 'confirmed'] as const;
+export type InterestStatus = (typeof INTEREST_STATUSES)[number];
+
+/** Estado del interés; lo que no se reconoce se trata como proyectado (estimación), nunca como confirmado. */
+export function toInterestStatus(value: unknown): InterestStatus {
+  return typeof value === 'string' && (INTEREST_STATUSES as readonly string[]).includes(value)
+    ? (value as InterestStatus)
+    : 'projected';
+}
+
 /** Una cuota que cobra el extracto: de una compra, de un avance o su comisión. Las de una sola cuota también aparecen. */
 export interface StatementItem {
   transactionId: number;
@@ -36,8 +51,44 @@ export interface StatementItem {
   number: number;
   installments: number;
   principal: number;
+  /** Interés PROYECTADO por IncomeGuardian (estimación original). */
   interest: number;
+  /** Capital más interés proyectado. */
   amount: number;
+  /** La cuota, para confirmar su interés; 0 si el backend no la informa. */
+  installmentId: number;
+  /** Fecha límite de la cuota, `YYYY-MM-DD`; null si el backend no la informa. */
+  dueDate: string | null;
+  /** Interés facturado confirmado por el usuario; null si no se conoce, 0 si el banco no cobró. */
+  billedInterest: number | null;
+  /** Facturado menos proyectado; null sin confirmar. */
+  interestDifference: number | null;
+  interestStatus: InterestStatus;
+  /** La cuota no tiene confirmación propia pero el total del extracto sí: su interés va en «no distribuido». */
+  coveredByStatement: boolean;
+  /** Valor vigente: capital más el interés facturado o, sin confirmar, el proyectado (sin interés si lo cubre el total). */
+  total: number;
+}
+
+/** Conciliación de intereses del extracto, tal cual la calcula el backend. */
+export interface StatementInterest {
+  status: InterestStatus;
+  /** Suma de los intereses proyectados. */
+  projected: number;
+  /** Interés confirmado: el total del extracto si existe; si no, la suma por cuota. */
+  confirmed: number;
+  /** Interés que todavía es estimación. */
+  estimated: number;
+  /** Suma de los intereses confirmados por cuota. */
+  individuallyConfirmed: number;
+  /** Interés total del extracto confirmado; null si no se registró. */
+  statementBilledInterest: number | null;
+  /** Parte del total del extracto sin distribuir entre compras. */
+  unallocated: number;
+  /** Confirmado menos proyectado de lo confirmado; null si nada está confirmado. */
+  difference: number | null;
+  /** Instante ISO 8601 en UTC; null sin total del extracto. */
+  statementConfirmedAt: string | null;
 }
 
 /** Un pago a la tarjeta abonado (del todo o en parte) a este extracto. */
@@ -63,7 +114,7 @@ export interface CardStatement {
   periodStart: string;
   periodEnd: string;
   paymentDueDate: string;
-  /** openingDebt más la suma de las cuotas. */
+  /** openingDebt más las cuotas, con el interés confirmado y, donde no lo hay, el proyectado (ver `isEstimated`). */
   total: number;
   /** Lo abonado a este extracto. */
   paymentsTotal: number;
@@ -77,6 +128,19 @@ export interface CardStatement {
   /** Extractos vecinos; null si no hay más en esa dirección. */
   previous: CardMonth | null;
   next: CardMonth | null;
+  interest: StatementInterest;
+  /** Capital de las cuotas (sin comisiones). */
+  principal: number;
+  /** Comisiones facturadas. */
+  fees: number;
+  /** Total con los intereses proyectados originales. */
+  projectedTotal: number;
+  /** Total confirmado; null mientras haya intereses estimados. */
+  confirmedTotal: number | null;
+  /** `total` y `balanceDue` dependen de intereses estimados. */
+  isEstimated: boolean;
+  /** El extracto ya cortó y sus meses están abiertos: se puede confirmar o corregir el interés. */
+  canConfirmInterest: boolean;
 }
 
 /**
@@ -85,4 +149,21 @@ export interface CardStatement {
  */
 export function canPayStatement(statement: Pick<CardStatement, 'balanceDue' | 'status'>): boolean {
   return statement.status !== 'upcoming' && statement.balanceDue > 0;
+}
+
+/** Cuántos decimales admite el backend en un interés facturado. */
+export const BILLED_INTEREST_DECIMALS = 3;
+
+/** Indica si el valor sirve como interés facturado: 0 o mayor, con máximo 3 decimales. */
+export function isValidBilledInterest(value: number | null): value is number {
+  if (value === null || !Number.isFinite(value) || value < 0) {
+    return false;
+  }
+
+  return Math.abs(Math.round(value * 10 ** BILLED_INTEREST_DECIMALS) - value * 10 ** BILLED_INTEREST_DECIMALS) < 1e-6;
+}
+
+/** Indica si la línea es una cuota cuyo interés se puede confirmar (tiene id y no es una comisión). */
+export function canConfirmItemInterest(item: Pick<StatementItem, 'installmentId' | 'kind'>): boolean {
+  return item.installmentId > 0 && item.kind !== 'fee';
 }

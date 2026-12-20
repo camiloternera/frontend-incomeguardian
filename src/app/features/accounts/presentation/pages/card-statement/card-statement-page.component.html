@@ -102,6 +102,11 @@
                 <p data-testid="statement-balance-due" class="m-0 text-[24px] font-bold tabular-nums tracking-[-0.02em]">
                   {{ s.balanceDue | money: card.currency : moneyDigits(card.currency, s.balanceDue) : locale() }}
                 </p>
+                @if (s.isEstimated) {
+                  <span data-testid="statement-balance-estimated" class="text-[12px] text-ig-muted">
+                    {{ t('accounts.statement.interest.estimatedTag') }}
+                  </span>
+                }
                 <span
                   data-testid="statement-status"
                   class="self-start rounded-full border px-2.5 py-0.5 text-[12px] font-bold"
@@ -121,6 +126,15 @@
                 <p data-testid="statement-total" class="m-0 text-[20px] font-bold tabular-nums">
                   {{ s.total | money: card.currency : moneyDigits(card.currency, s.total) : locale() }}
                 </p>
+                @if (s.isEstimated) {
+                  <span data-testid="statement-total-estimated" class="inline-flex items-center gap-1 text-[12px] text-ig-muted">
+                    {{ t('accounts.statement.interest.estimatedTag') }}
+                    <app-info-tooltip
+                      [text]="t('accounts.statement.interest.estimatedTotalHelp')"
+                      [label]="t('accounts.statement.interest.helpLabel', { name: t('accounts.statement.total') })"
+                    />
+                  </span>
+                }
               </div>
               <div class="flex flex-col gap-1">
                 <p class="m-0 text-[13px] text-ig-muted">{{ t('accounts.statement.paid') }}</p>
@@ -170,38 +184,204 @@
               </p>
             }
 
+            <section
+              data-testid="statement-interest"
+              class="flex flex-col gap-4 rounded-lg border border-ig-border bg-ig-surface px-4 py-4 sm:px-6"
+              aria-labelledby="statement-interest-title"
+              [attr.aria-busy]="isChangingMonth()"
+            >
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 id="statement-interest-title" class="m-0 flex items-center gap-2 text-[15px] font-bold">
+                  {{ t('accounts.statement.interest.title') }}
+                  <span
+                    data-testid="statement-interest-status"
+                    class="rounded-full border px-2.5 py-0.5 text-[12px] font-bold"
+                    [class]="
+                      s.interest.status === 'confirmed'
+                        ? 'border-ig-accent text-ig-accent-text'
+                        : s.interest.status === 'pendingConfirmation'
+                          ? 'border-ig-warning text-ig-warning'
+                          : 'border-ig-border text-ig-muted'
+                    "
+                    >{{ t('accounts.statement.interest.status.' + s.interest.status) }}</span
+                  >
+                  <app-info-tooltip
+                    [text]="t('accounts.statement.interest.statusHelp.' + s.interest.status)"
+                    [label]="t('accounts.statement.interest.helpLabel', { name: t('accounts.statement.interest.status.' + s.interest.status) })"
+                  />
+                </h2>
+              </div>
+
+              @if (s.interest.status === 'pendingConfirmation') {
+                <p data-testid="statement-interest-note" class="m-0 text-[14px] text-ig-muted">
+                  {{ s.canConfirmInterest ? t('accounts.statement.interest.pendingNote') : t('accounts.statement.interest.lockedNote') }}
+                </p>
+              } @else if (s.interest.status === 'projected' && s.interest.projected > 0) {
+                <p data-testid="statement-interest-note" class="m-0 text-[14px] text-ig-muted">
+                  {{ t('accounts.statement.interest.projectedNote') }}
+                </p>
+              }
+
+              <dl class="m-0 grid grid-cols-1 gap-x-6 gap-y-3 min-[420px]:grid-cols-2 lg:grid-cols-3">
+                <div class="flex justify-between gap-4 border-b border-ig-border pb-2" data-testid="statement-principal">
+                  <dt class="text-[13px] text-ig-muted">{{ t('accounts.statement.interest.principal') }}</dt>
+                  <dd class="m-0 text-right font-bold tabular-nums">{{ s.principal | money: card.currency : moneyDigits(card.currency, s.principal) : locale() }}</dd>
+                </div>
+                <div class="flex justify-between gap-4 border-b border-ig-border pb-2" data-testid="statement-fees">
+                  <dt class="text-[13px] text-ig-muted">{{ t('accounts.statement.interest.fees') }}</dt>
+                  <dd class="m-0 text-right font-bold tabular-nums">{{ s.fees | money: card.currency : moneyDigits(card.currency, s.fees) : locale() }}</dd>
+                </div>
+                <div class="flex justify-between gap-4 border-b border-ig-border pb-2" data-testid="statement-interest-confirmed">
+                  <dt class="text-[13px] text-ig-muted">{{ t('accounts.statement.interest.confirmed') }}</dt>
+                  <dd class="m-0 text-right font-bold tabular-nums">
+                    {{ s.interest.confirmed | money: card.currency : moneyDigits(card.currency, s.interest.confirmed) : locale() }}
+                  </dd>
+                </div>
+                <div class="flex justify-between gap-4 border-b border-ig-border pb-2" data-testid="statement-interest-estimated">
+                  <dt class="text-[13px] text-ig-muted">{{ t('accounts.statement.interest.estimated') }}</dt>
+                  <dd class="m-0 text-right font-bold tabular-nums">
+                    {{ s.interest.estimated | money: card.currency : moneyDigits(card.currency, s.interest.estimated) : locale() }}
+                  </dd>
+                </div>
+                @if (s.interest.statementBilledInterest !== null) {
+                  <div class="flex justify-between gap-4 border-b border-ig-border pb-2" data-testid="statement-interest-unallocated">
+                    <dt class="inline-flex items-center gap-1 text-[13px] text-ig-muted">
+                      {{ t('accounts.statement.interest.unallocated') }}
+                      <app-info-tooltip
+                        [text]="t('accounts.statement.interest.unallocatedHelp')"
+                        [label]="t('accounts.statement.interest.helpLabel', { name: t('accounts.statement.interest.unallocated') })"
+                      />
+                    </dt>
+                    <dd class="m-0 text-right font-bold tabular-nums">
+                      {{ s.interest.unallocated | money: card.currency : moneyDigits(card.currency, s.interest.unallocated) : locale() }}
+                    </dd>
+                  </div>
+                }
+                @if (s.interest.difference !== null) {
+                  <div class="flex justify-between gap-4 border-b border-ig-border pb-2" data-testid="statement-interest-difference">
+                    <dt class="text-[13px] text-ig-muted">{{ t('accounts.statement.interest.difference') }}</dt>
+                    <dd class="m-0 text-right font-bold tabular-nums">
+                      {{ s.interest.difference > 0 ? '+' : '' }}{{ s.interest.difference | money: card.currency : moneyDigits(card.currency, s.interest.difference) : locale() }}
+                    </dd>
+                  </div>
+                }
+                <div class="flex justify-between gap-4 border-b border-ig-border pb-2" data-testid="statement-projected-total">
+                  <dt class="inline-flex items-center gap-1 text-[13px] text-ig-muted">
+                    {{ t('accounts.statement.interest.projectedTotal') }}
+                    <app-info-tooltip
+                      [text]="t('accounts.statement.interest.projectedTotalHelp')"
+                      [label]="t('accounts.statement.interest.helpLabel', { name: t('accounts.statement.interest.projectedTotal') })"
+                    />
+                  </dt>
+                  <dd class="m-0 text-right font-bold tabular-nums">
+                    {{ s.projectedTotal | money: card.currency : moneyDigits(card.currency, s.projectedTotal) : locale() }}
+                  </dd>
+                </div>
+                <div class="flex justify-between gap-4 border-b border-ig-border pb-2" data-testid="statement-current-total">
+                  <dt class="text-[13px] text-ig-muted">
+                    {{ s.isEstimated ? t('accounts.statement.interest.totalEstimated') : t('accounts.statement.interest.totalConfirmed') }}
+                  </dt>
+                  <dd class="m-0 text-right font-bold tabular-nums">{{ s.total | money: card.currency : moneyDigits(card.currency, s.total) : locale() }}</dd>
+                </div>
+                <div class="flex justify-between gap-4 border-b border-ig-border pb-2" data-testid="statement-payments-total">
+                  <dt class="text-[13px] text-ig-muted">{{ t('accounts.statement.interest.payments') }}</dt>
+                  <dd class="m-0 text-right font-bold tabular-nums">
+                    {{ s.paymentsTotal | money: card.currency : moneyDigits(card.currency, s.paymentsTotal) : locale() }}
+                  </dd>
+                </div>
+                <div class="flex justify-between gap-4 border-b border-ig-border pb-2" data-testid="statement-pending">
+                  <dt class="text-[13px] text-ig-muted">
+                    {{ s.isEstimated ? t('accounts.statement.interest.pendingEstimated') : t('accounts.statement.interest.pending') }}
+                  </dt>
+                  <dd class="m-0 text-right font-bold tabular-nums">
+                    {{ s.balanceDue | money: card.currency : moneyDigits(card.currency, s.balanceDue) : locale() }}
+                  </dd>
+                </div>
+              </dl>
+
+              @if (s.canConfirmInterest) {
+                <div class="flex flex-col gap-3" data-testid="statement-interest-actions">
+                  @if (editing() === statementKey) {
+                    <app-interest-editor
+                      [label]="t('accounts.statement.interest.statementInputLabel')"
+                      [initial]="s.interest.statementBilledInterest"
+                      [busy]="busyKey() === statementKey"
+                      [error]="errorFor(statementKey)"
+                      (saved)="saveStatement($event)"
+                      (cancelled)="cancelEdit()"
+                    />
+                  } @else {
+                    <div class="flex flex-wrap gap-2">
+                      <button
+                        data-testid="statement-interest-confirm"
+                        class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-border bg-transparent px-4 text-[14px] font-bold text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                        type="button"
+                        [disabled]="busyKey() !== null"
+                        (click)="startEdit(statementKey)"
+                      >
+                        {{
+                          s.interest.statementBilledInterest === null
+                            ? t('accounts.statement.interest.confirmStatement')
+                            : t('accounts.statement.interest.correctStatement')
+                        }}
+                      </button>
+                      @if (s.interest.statementBilledInterest !== null) {
+                        <button
+                          data-testid="statement-interest-clear"
+                          class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-border bg-transparent px-4 text-[14px] font-bold text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                          type="button"
+                          [disabled]="busyKey() !== null"
+                          (click)="clearStatement()"
+                        >
+                          {{ busyKey() === statementKey ? t('accounts.statement.interest.saving') : t('accounts.statement.interest.clearStatement') }}
+                        </button>
+                      }
+                    </div>
+                    @if (errorFor(statementKey); as message) {
+                      <p data-testid="statement-interest-error" class="m-0 text-[13px] text-ig-danger" role="alert">{{ message }}</p>
+                    }
+                  }
+                  <p class="m-0 text-[12px] text-ig-muted">{{ t('accounts.statement.interest.statementHint') }}</p>
+                </div>
+              }
+            </section>
+
             @if (s.items.length || s.openingDebt > 0) {
-              <div class="overflow-x-auto rounded-lg border border-ig-border bg-ig-surface">
-                <table data-testid="statement-items" class="w-full min-w-[720px] border-collapse text-[14px] tabular-nums">
+              <div class="relative overflow-x-auto rounded-lg border border-ig-border bg-ig-surface">
+                <table data-testid="statement-items" class="w-full min-w-[1000px] border-collapse text-[14px] tabular-nums">
                   <caption class="sr-only">{{ t('accounts.statement.itemsCaption') }}</caption>
                   <thead>
                     <tr class="border-b border-ig-border text-left text-[12px] text-ig-muted">
-                      <th scope="col" class="px-4 py-3 font-medium">{{ t('accounts.statement.columns.date') }}</th>
-                      <th scope="col" class="px-4 py-3 font-medium">{{ t('accounts.statement.columns.description') }}</th>
-                      <th scope="col" class="px-4 py-3 font-medium">{{ t('accounts.statement.columns.category') }}</th>
-                      <th scope="col" class="px-4 py-3 font-medium">{{ t('accounts.statement.columns.installment') }}</th>
-                      <th scope="col" class="px-4 py-3 text-right font-medium">{{ t('accounts.statement.columns.principal') }}</th>
-                      <th scope="col" class="px-4 py-3 text-right font-medium">{{ t('accounts.statement.columns.interest') }}</th>
-                      <th scope="col" class="px-4 py-3 text-right font-medium">{{ t('accounts.statement.columns.amount') }}</th>
+                      <th scope="col" class="px-2 py-3 font-medium">{{ t('accounts.statement.columns.date') }}</th>
+                      <th scope="col" class="px-2 py-3 font-medium">{{ t('accounts.statement.columns.description') }}</th>
+                      <th scope="col" class="px-2 py-3 font-medium">{{ t('accounts.statement.columns.installment') }}</th>
+                      <th scope="col" class="px-2 py-3 text-right font-medium">{{ t('accounts.statement.columns.principal') }}</th>
+                      <th scope="col" class="px-2 py-3 text-right font-medium">{{ t('accounts.statement.columns.projectedInterest') }}</th>
+                      <th scope="col" class="px-2 py-3 text-right font-medium">{{ t('accounts.statement.columns.billedInterest') }}</th>
+                      <th scope="col" class="px-2 py-3 text-right font-medium">{{ t('accounts.statement.columns.difference') }}</th>
+                      <th scope="col" class="px-2 py-3 text-right font-medium">{{ t('accounts.statement.columns.currentTotal') }}</th>
+                      <th scope="col" class="px-2 py-3 font-medium">{{ t('accounts.statement.columns.interestStatus') }}</th>
+                      <th scope="col" class="px-2 py-3 font-medium"><span class="sr-only">{{ t('accounts.statement.columns.actions') }}</span></th>
                     </tr>
                   </thead>
                   <tbody>
                     @if (s.openingDebt > 0) {
                       <tr data-testid="statement-opening-debt" class="border-b border-ig-border">
-                        <td class="px-4 py-3 text-ig-muted">—</td>
-                        <td class="px-4 py-3" colspan="5">
+                        <td class="px-2 py-3 text-ig-muted">—</td>
+                        <td class="px-2 py-3" colspan="6">
                           <span class="font-bold">{{ t('accounts.statement.openingDebt') }}</span>
                           <span class="block text-[12px] text-ig-muted">{{ t('accounts.statement.openingDebtHint') }}</span>
                         </td>
-                        <td class="px-4 py-3 text-right font-bold">
+                        <td class="px-2 py-3 text-right font-bold">
                           {{ s.openingDebt | money: card.currency : moneyDigits(card.currency, s.openingDebt) : locale() }}
                         </td>
+                        <td colspan="2"></td>
                       </tr>
                     }
-                    @for (item of s.items; track item.transactionId + '-' + item.number) {
-                      <tr class="border-b border-ig-border">
-                        <td class="whitespace-nowrap px-4 py-3 text-ig-muted">{{ item.purchaseDate | date: shortDay() : 'UTC' : locale() }}</td>
-                        <td class="px-4 py-3">
+                    @for (item of s.items; track item.transactionId + '-' + item.number + '-' + item.kind) {
+                      <tr class="border-b border-ig-border align-top" [attr.data-testid]="'statement-item-' + item.installmentId">
+                        <td class="whitespace-nowrap px-3 py-3 text-ig-muted">{{ item.purchaseDate | date: shortDay() : 'UTC' : locale() }}</td>
+                        <td class="px-2 py-3">
                           <a
                             class="text-ig-text underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
                             [routerLink]="['/transactions', item.transactionId]"
@@ -214,33 +394,138 @@
                               >{{ t('accounts.statement.kinds.' + item.kind) }}</span
                             >
                           }
+                          <span class="block text-[12px] text-ig-muted">{{ item.categoryName ?? '—' }}</span>
                         </td>
-                        <td class="px-4 py-3 text-ig-muted">{{ item.categoryName ?? '—' }}</td>
-                        <td class="whitespace-nowrap px-4 py-3 text-ig-muted">
+                        <td class="whitespace-nowrap px-3 py-3 text-ig-muted">
                           {{ t('accounts.statement.installmentOf', { number: item.number, total: item.installments }) }}
+                          @if (item.dueDate) {
+                            <span data-testid="statement-item-due" class="block text-[12px]">
+                              {{ t('accounts.statement.interest.dueOn', { date: (item.dueDate | date: shortDay() : 'UTC' : locale()) }) }}
+                            </span>
+                          }
                         </td>
-                        <td class="px-4 py-3 text-right">
+                        <td class="px-2 py-3 text-right">
                           {{ item.principal | money: card.currency : moneyDigits(card.currency, item.principal) : locale() }}
                         </td>
-                        <td class="px-4 py-3 text-right text-ig-muted">
+                        <td class="px-2 py-3 text-right text-ig-muted" data-testid="statement-item-projected">
                           @if (item.interest > 0) {
                             {{ item.interest | money: card.currency : moneyDigits(card.currency, item.interest) : locale() }}
                           } @else {
                             —
                           }
                         </td>
-                        <td class="px-4 py-3 text-right font-bold">
-                          {{ item.amount | money: card.currency : moneyDigits(card.currency, item.amount) : locale() }}
+                        <td class="px-2 py-3 text-right" data-testid="statement-item-billed">
+                          @if (item.billedInterest !== null) {
+                            {{ item.billedInterest | money: card.currency : moneyDigits(card.currency, item.billedInterest) : locale() }}
+                            @if (item.billedInterest === 0) {
+                              <span class="block text-[12px] text-ig-muted">{{ t('accounts.statement.interest.noInterestCharged') }}</span>
+                            }
+                          } @else if (item.coveredByStatement) {
+                            <span data-testid="statement-item-covered" class="text-[12px] text-ig-muted">{{ t('accounts.statement.interest.coveredByStatement') }}</span>
+                          } @else {
+                            <span class="text-ig-muted">—</span>
+                          }
+                        </td>
+                        <td class="px-2 py-3 text-right" data-testid="statement-item-difference">
+                          @if (item.interestDifference !== null) {
+                            {{ item.interestDifference > 0 ? '+' : '' }}{{ item.interestDifference | money: card.currency : moneyDigits(card.currency, item.interestDifference) : locale() }}
+                          } @else {
+                            <span class="text-ig-muted">—</span>
+                          }
+                        </td>
+                        <td class="px-2 py-3 text-right font-bold" data-testid="statement-item-total">
+                          {{ item.total | money: card.currency : moneyDigits(card.currency, item.total) : locale() }}
+                        </td>
+                        <td class="px-2 py-3">
+                          <span class="inline-flex items-center gap-1">
+                            <span
+                              data-testid="statement-item-interest-status"
+                              class="whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-bold"
+                              [class]="
+                                item.interestStatus === 'confirmed'
+                                  ? 'border-ig-accent text-ig-accent-text'
+                                  : item.interestStatus === 'pendingConfirmation'
+                                    ? 'border-ig-warning text-ig-warning'
+                                    : 'border-ig-border text-ig-muted'
+                              "
+                              >{{ t('accounts.statement.interest.status.' + item.interestStatus) }}</span
+                            >
+                            <app-info-tooltip
+                              [text]="t('accounts.statement.interest.statusHelp.' + item.interestStatus)"
+                              [label]="t('accounts.statement.interest.helpLabel', { name: t('accounts.statement.interest.status.' + item.interestStatus) })"
+                            />
+                          </span>
+                        </td>
+                        <td class="px-2 py-3">
+                          @if (s.canConfirmInterest && canConfirmItemInterest(item) && editing() !== itemKey(item)) {
+                            <div class="flex flex-col items-start gap-1">
+                              <button
+                                data-testid="statement-item-confirm"
+                                class="inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-lg border border-ig-border bg-transparent px-3 text-[13px] font-bold text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                                type="button"
+                                [disabled]="busyKey() !== null"
+                                [attr.aria-label]="
+                                  t(item.billedInterest === null ? 'accounts.statement.interest.confirmItemLabel' : 'accounts.statement.interest.correctItemLabel', {
+                                    name: item.description || t('accounts.statement.noDescription'),
+                                    number: item.number
+                                  })
+                                "
+                                (click)="startEdit(itemKey(item))"
+                              >
+                                {{ item.billedInterest === null ? t('accounts.statement.interest.confirmItem') : t('accounts.statement.interest.correctItem') }}
+                              </button>
+                              @if (item.billedInterest !== null) {
+                                <button
+                                  data-testid="statement-item-clear"
+                                  class="inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-lg border-0 bg-transparent px-3 text-[13px] font-bold text-ig-muted underline-offset-2 hover:text-ig-text hover:underline focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                                  type="button"
+                                  [disabled]="busyKey() !== null"
+                                  [attr.aria-label]="
+                                    t('accounts.statement.interest.clearItemLabel', {
+                                      name: item.description || t('accounts.statement.noDescription'),
+                                      number: item.number
+                                    })
+                                  "
+                                  (click)="clearItem(item)"
+                                >
+                                  {{ busyKey() === itemKey(item) ? t('accounts.statement.interest.saving') : t('accounts.statement.interest.clearItem') }}
+                                </button>
+                              }
+                              @if (errorFor(itemKey(item)); as message) {
+                                <p data-testid="statement-item-error" class="m-0 max-w-[220px] text-[12px] text-ig-danger" role="alert">{{ message }}</p>
+                              }
+                            </div>
+                          }
                         </td>
                       </tr>
+                      @if (editing() === itemKey(item)) {
+                        <tr class="border-b border-ig-border bg-ig-surface-raised" data-testid="statement-item-editor-row">
+                          <td colspan="10" class="px-2 py-3">
+                            <app-interest-editor
+                              [label]="
+                                t('accounts.statement.interest.itemInputLabel', {
+                                  name: item.description || t('accounts.statement.noDescription'),
+                                  number: item.number
+                                })
+                              "
+                              [initial]="item.billedInterest"
+                              [busy]="busyKey() === itemKey(item)"
+                              [error]="errorFor(itemKey(item))"
+                              (saved)="saveItem(item, $event)"
+                              (cancelled)="cancelEdit()"
+                            />
+                          </td>
+                        </tr>
+                      }
                     }
                     <tr>
-                      <th scope="row" colspan="6" class="px-4 py-3 text-right text-[13px] font-medium text-ig-muted">
-                        {{ t('accounts.statement.total') }}
+                      <th scope="row" colspan="7" class="px-2 py-3 text-right text-[13px] font-medium text-ig-muted">
+                        {{ s.isEstimated ? t('accounts.statement.interest.totalEstimated') : t('accounts.statement.total') }}
                       </th>
-                      <td class="px-4 py-3 text-right font-bold">
+                      <td class="px-2 py-3 text-right font-bold">
                         {{ s.total | money: card.currency : moneyDigits(card.currency, s.total) : locale() }}
                       </td>
+                      <td colspan="2"></td>
                     </tr>
                   </tbody>
                 </table>

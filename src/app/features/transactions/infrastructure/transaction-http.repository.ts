@@ -1,12 +1,17 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpHeaders, HttpParams } from '@angular/common/http';
 import { TranslocoService } from '@jsverse/transloco';
-import { Observable, OperatorFunction, catchError, map, pipe, throwError } from 'rxjs';
+import { Observable, OperatorFunction, catchError, map, pipe, retry, throwError, timer } from 'rxjs';
 import { environment } from '@env/environment';
 import { ApiResponse } from '@core/http/api-response';
 import { GENERIC_ERROR_KEY, apiErrorCode, apiErrorData, resolveApiError } from '@core/http/api-error';
 import {
+  BulkCategorizeResult,
+  CategorySuggestion,
   ExchangeRate,
+  LastAccounts,
+  StoredDraft,
+  StoredDraftInput,
   InstallmentPreview,
   InstallmentPreviewRequest,
   InstallmentScheduleItem,
@@ -22,17 +27,24 @@ import {
   TransactionType,
   UNCATEGORIZED_FILTER,
   isTransactionType,
+  toInstallmentInterestStatus,
 } from '../domain/transaction';
 import { TransactionError, isTransactionErrorCode } from '../domain/transaction-error';
 import {
   ExchangeRateRepository,
+  StoredDraftRepository,
   TransactionAccountOptionsRepository,
   TransactionCategoryOptionsRepository,
   TransactionRepository,
 } from '../domain/transaction.repository';
 import { TRANSACTION_ERROR_KEYS, TRANSACTION_ERROR_PARAMS } from './transaction-error-messages';
 import {
+  BulkCategorizeDto,
+  CategorySuggestionDto,
   ExchangeRateDto,
+  LastAccountsDto,
+  StoredDraftDto,
+  StoredDraftRequestDto,
   InstallmentPreviewDto,
   InstallmentPreviewRequestDto,
   InstallmentScheduleItemDto,
@@ -73,6 +85,10 @@ function toScheduleItem(dto: InstallmentScheduleItemDto): InstallmentScheduleIte
     principal: dto.principal,
     interest: dto.interest,
     amount: dto.amount,
+    // Solo el detalle trae el estado del interés; la vista previa no lo envía.
+    ...(dto.interestStatus !== undefined
+      ? { billedInterest: dto.billedInterest ?? null, interestStatus: toInstallmentInterestStatus(dto.interestStatus) }
+      : {}),
   };
 }
 
@@ -81,14 +97,27 @@ function toPreview(dto: InstallmentPreviewDto): InstallmentPreview {
     installmentAmount: dto.installmentAmount,
     totalInterest: dto.totalInterest,
     totalAmount: dto.totalAmount,
+    principal: dto.principal ?? dto.totalAmount - dto.totalInterest,
+    estimatedInterest: dto.estimatedInterest ?? dto.totalInterest,
+    projectedTotal: dto.projectedTotal ?? dto.totalAmount,
+    interestIsEstimated: dto.interestIsEstimated ?? true,
+    withoutInterest: dto.withoutInterest ?? dto.totalInterest === 0,
     schedule: (dto.schedule ?? []).map(toScheduleItem),
-    budgetAdjustments: (dto.budgetAdjustments ?? []).map((item) => ({
+    budgetImpact: (dto.budgetImpact ?? []).map((item) => ({
       year: item.year,
       month: item.month,
+      dueDate: toDay(item.dueDate),
+      installmentNumber: item.installmentNumber,
       categoryId: item.categoryId,
+      currencyId: item.currencyId,
       currency: item.currency,
-      currentAmount: item.currentAmount ?? null,
-      newAmount: item.newAmount,
+      budgetAmount: item.budgetAmount ?? null,
+      currentSpent: item.currentSpent,
+      installmentAmount: item.installmentAmount,
+      projectedSpent: item.projectedSpent,
+      projectedAvailable: item.projectedAvailable ?? null,
+      percentUsed: item.percentUsed ?? null,
+      overrun: item.overrun ?? 0,
     })),
   };
 }
@@ -275,6 +304,75 @@ function toExchangeRate(dto: ExchangeRateDto): ExchangeRate {
   };
 }
 
+/** Encabezado con el que el backend reconoce los reintentos de un mismo movimiento. */
+export const IDEMPOTENCY_HEADER = 'Idempotency-Key';
+
+/** Reintentos automáticos de una creación cuando la respuesta no llegó (sin conexión, corte de red). */
+export const CREATE_RETRIES = 2;
+
+/**
+ * Reintenta solo cuando la petición no obtuvo respuesta (status 0): con la misma clave de
+ * idempotencia el backend devuelve el movimiento original si la primera sí alcanzó a guardarse.
+ * Un error del backend (4xx/5xx) no se reintenta.
+ */
+function retryUnanswered<T>(delayMs = 800): OperatorFunction<T, T> {
+  return retry({
+    count: CREATE_RETRIES,
+    delay: (error: unknown, attempt: number) =>
+      error instanceof HttpErrorResponse && error.status === 0 ? timer(delayMs * attempt) : throwError(() => error),
+  });
+}
+
+function toBulkResult(dto: BulkCategorizeDto): BulkCategorizeResult {
+  return { count: dto.count, changed: dto.changed, items: (dto.items ?? []).map(toTransaction) };
+}
+
+function toLastAccounts(dto: LastAccountsDto): LastAccounts {
+  return {
+    incomeAccountId: dto.incomeAccountId ?? null,
+    expenseAccountId: dto.expenseAccountId ?? null,
+    transferFromAccountId: dto.transferFromAccountId ?? null,
+    transferToAccountId: dto.transferToAccountId ?? null,
+  };
+}
+
+function toStoredDraft(dto: StoredDraftDto): StoredDraft {
+  if (!isTransactionType(dto.type)) {
+    throw new InvalidResponseError(String(dto.type));
+  }
+
+  return {
+    id: dto.id,
+    type: dto.type,
+    amount: dto.amount ?? null,
+    date: dto.date ?? null,
+    fromAccountId: dto.fromAccountId ?? null,
+    toAccountId: dto.toAccountId ?? null,
+    categoryId: dto.categoryId ?? null,
+    description: dto.description ?? null,
+    installments: dto.installments ?? null,
+    annualInterestRate: dto.annualInterestRate ?? null,
+    advanceFee: dto.advanceFee ?? null,
+    createdAt: dto.createdAt,
+    updatedAt: dto.updatedAt ?? null,
+  };
+}
+
+function toStoredDraftRequest(input: StoredDraftInput): StoredDraftRequestDto {
+  return { ...input };
+}
+
+/** Como `unwrap`, pero un `data` nulo es una respuesta válida (por ejemplo, «sin sugerencia»). */
+function unwrapNullable<T>(): OperatorFunction<ApiResponse<T | null>, T | null> {
+  return map((response) => {
+    if (!response?.isSuccess) {
+      throw response;
+    }
+
+    return response.data ?? null;
+  });
+}
+
 /** Extrae `data` del sobre de respuesta; un éxito sin `data` se trata como fallo. */
 function unwrap<T>(): OperatorFunction<ApiResponse<T>, T> {
   return map((response) => {
@@ -337,10 +435,43 @@ export class TransactionHttpRepository extends TransactionRepository {
       .pipe(unwrap(), map(toSummary), toErrors(this.transloco));
   }
 
-  create(draft: TransactionDraft): Observable<Transaction> {
+  /** Sin clave no se reintenta: sin ella el backend no puede reconocer un reintento y crearía otro movimiento. */
+  create(draft: TransactionDraft, idempotencyKey?: string): Observable<Transaction> {
+    if (!idempotencyKey) {
+      return this.http
+        .post<ApiResponse<TransactionDto>>(this.baseUrl, toRequest(draft))
+        .pipe(unwrap(), map(toTransaction), toErrors(this.transloco));
+    }
+
+    const headers = new HttpHeaders({ [IDEMPOTENCY_HEADER]: idempotencyKey });
+
     return this.http
-      .post<ApiResponse<TransactionDto>>(this.baseUrl, toRequest(draft))
-      .pipe(unwrap(), map(toTransaction), toErrors(this.transloco));
+      .post<ApiResponse<TransactionDto>>(this.baseUrl, toRequest(draft), { headers })
+      .pipe(retryUnanswered(), unwrap(), map(toTransaction), toErrors(this.transloco));
+  }
+
+  categorizeMany(ids: readonly number[], categoryId: number | null): Observable<BulkCategorizeResult> {
+    return this.http
+      .post<ApiResponse<BulkCategorizeDto>>(`${this.baseUrl}/categorize`, { transactionIds: ids, categoryId })
+      .pipe(unwrap(), map(toBulkResult), toErrors(this.transloco));
+  }
+
+  suggestCategory(type: 'income' | 'expense', description: string): Observable<CategorySuggestion | null> {
+    const params = new HttpParams().set('type', type).set('description', description);
+
+    return this.http
+      .get<ApiResponse<CategorySuggestionDto | null>>(`${this.baseUrl}/category-suggestion`, { params })
+      .pipe(
+        unwrapNullable(),
+        map((dto) => (dto ? { categoryId: dto.categoryId, categoryName: dto.categoryName, uses: dto.uses } : null)),
+        toErrors(this.transloco),
+      );
+  }
+
+  lastAccounts(): Observable<LastAccounts> {
+    return this.http
+      .get<ApiResponse<LastAccountsDto>>(`${this.baseUrl}/last-accounts`)
+      .pipe(unwrap(), map(toLastAccounts), toErrors(this.transloco));
   }
 
   get(id: number): Observable<Transaction> {
@@ -371,6 +502,47 @@ export class TransactionHttpRepository extends TransactionRepository {
     return this.http
       .post<ApiResponse<InstallmentPreviewDto>>(`${this.baseUrl}/installments/preview`, toPreviewRequest(request))
       .pipe(unwrap(), map(toPreview), toErrors(this.transloco));
+  }
+}
+
+/** Borradores del usuario en `/api/v1/transactions/drafts`. */
+@Injectable()
+export class StoredDraftHttpRepository extends StoredDraftRepository {
+  private readonly http = inject(HttpClient);
+  private readonly transloco = inject(TranslocoService);
+  private readonly url = `${environment.apiUrl}/api/v1/transactions/drafts`;
+
+  list(): Observable<StoredDraft[]> {
+    return this.http.get<ApiResponse<StoredDraftDto[]>>(this.url).pipe(
+      unwrap(),
+      map((dtos) => dtos.map(toStoredDraft)),
+      toErrors(this.transloco),
+    );
+  }
+
+  create(input: StoredDraftInput): Observable<StoredDraft> {
+    return this.http
+      .post<ApiResponse<StoredDraftDto>>(this.url, toStoredDraftRequest(input))
+      .pipe(unwrap(), map(toStoredDraft), toErrors(this.transloco));
+  }
+
+  update(id: number, input: StoredDraftInput): Observable<StoredDraft> {
+    return this.http
+      .put<ApiResponse<StoredDraftDto>>(`${this.url}/${id}`, toStoredDraftRequest(input))
+      .pipe(unwrap(), map(toStoredDraft), toErrors(this.transloco));
+  }
+
+  remove(id: number): Observable<void> {
+    return this.http
+      .delete<ApiResponse<boolean>>(`${this.url}/${id}`)
+      .pipe(unwrap(), map(() => undefined), toErrors(this.transloco));
+  }
+
+  /** Confirmar es idempotente en el backend (un borrador confirmado devuelve su movimiento): se puede reintentar. */
+  confirm(id: number, draft: TransactionDraft): Observable<Transaction> {
+    return this.http
+      .post<ApiResponse<TransactionDto>>(`${this.url}/${id}/confirm`, toRequest(draft))
+      .pipe(retryUnanswered(), unwrap(), map(toTransaction), toErrors(this.transloco));
   }
 }
 

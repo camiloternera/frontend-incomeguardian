@@ -27,6 +27,14 @@
         }
       </button>
       <a
+        data-testid="quick-entry"
+        class="inline-flex min-h-11 items-center gap-2 rounded-lg border border-ig-border bg-transparent px-4 text-[14px] font-bold text-ig-text no-underline hover:bg-ig-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ig-accent"
+        routerLink="/transactions/quick"
+      >
+        <svg lucideZap [size]="16" aria-hidden="true"></svg>
+        {{ t('dashboard.home.quickEntry') }}
+      </a>
+      <a
         data-testid="add-movement"
         class="inline-flex min-h-11 items-center gap-2 rounded-lg border border-ig-accent bg-ig-accent px-5 text-[14px] font-bold text-ig-on-accent no-underline hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ig-accent"
         routerLink="/transactions/new/expense"
@@ -83,6 +91,19 @@
                 [text]="t('dashboard.home.tooltips.available')"
                 [label]="tooltipLabel('dashboard.home.kpis.available')"
               />
+              @if (activeFigures()?.availableIsEstimated) {
+                <span
+                  data-testid="hero-available-estimated"
+                  class="ml-1 inline-flex items-center gap-1 rounded-full border border-ig-warning px-2 py-0.5 text-[12px] font-bold text-ig-warning"
+                >
+                  {{ t('dashboard.home.hero.estimatedBadge') }}
+                </span>
+                <app-info-tooltip
+                  data-testid="tooltip-available-estimated"
+                  [text]="t('dashboard.home.tooltips.availableEstimated')"
+                  [label]="tooltipLabel('dashboard.home.hero.estimatedBadge')"
+                />
+              }
             </h2>
             @if (hasManyCurrencies()) {
               <div data-testid="summary-currency" class="w-full sm:w-[240px]">
@@ -275,6 +296,12 @@
             @default { {{ t('dashboard.home.kpis.committedCount', { count: figures.obligations.length }) }} }
           }
         </p>
+        @if (figures.committedEstimated > 0) {
+          <p data-testid="kpi-committed-estimated" class="m-0 inline-flex items-center gap-1 text-[12px] text-ig-muted">
+            {{ t('dashboard.home.kpis.committedEstimated', { amount: heroMoney(figures.committedEstimated) }) }}
+            <app-info-tooltip [text]="t('dashboard.home.tooltips.committedEstimated')" [label]="tooltipLabel('dashboard.home.kpis.committed')" />
+          </p>
+        }
       </div>
     </section>
 
@@ -286,6 +313,9 @@
             <app-info-tooltip [text]="t('dashboard.home.tooltips.' + item.key)" [label]="tooltipLabel('dashboard.home.secondary.' + item.key)" />
           </h3>
           <p class="m-0 break-all text-[20px] font-bold tracking-[-0.02em] tabular-nums">{{ heroMoney(item.value) }}</p>
+          @if (item.key === 'totalDebt' && figures.totalDebtEstimated > 0) {
+            <p data-testid="secondary-total-debt-estimated" class="m-0 text-[12px] text-ig-muted tabular-nums">{{ t('dashboard.home.secondary.totalDebtEstimated', { amount: heroMoney(figures.totalDebtEstimated) }) }}</p>
+          }
           @if (item.key === 'cashFlow') {
             <p class="m-0 text-[12px] text-ig-muted tabular-nums">{{ t('dashboard.home.secondary.cashFlowDetail', { inflow: heroMoney(figures.flow.inflow), outflow: heroMoney(figures.flow.outflow) }) }}</p>
           }
@@ -328,7 +358,7 @@
           <p data-testid="breakdown-estimated" class="m-0 mt-2 text-[13px] text-ig-muted">{{ t('dashboard.home.breakdown.estimated', { amount: heroMoney(figures.breakdown.estimatedInterest) }) }}</p>
         }
         @if (figures.breakdown.interest > 0) {
-          <!-- El interés que ya cuenta lo calcula la app con la tasa registrada: no se lee del extracto del banco. -->
+          <!-- Solo el interés confirmado con el extracto del banco cuenta en el gasto; el estimado va aparte. -->
           <p data-testid="breakdown-calculated" class="m-0 mt-2 text-[13px] text-ig-muted">{{ t('dashboard.home.breakdown.calculatedNote') }}</p>
         }
         <button

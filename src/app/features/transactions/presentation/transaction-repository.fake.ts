@@ -1,8 +1,13 @@
 import { Routes } from '@angular/router';
 import { FakePeriodRepository, provideFakePeriods } from '@features/periods/testing';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, of, switchMap, tap, throwError } from 'rxjs';
 import {
+  BulkCategorizeResult,
+  CategorySuggestion,
   CurrencySummary,
+  LastAccounts,
+  StoredDraft,
+  StoredDraftInput,
   ExchangeRate,
   InstallmentPreview,
   InstallmentPreviewRequest,
@@ -21,10 +26,13 @@ import {
 } from '../domain/transaction';
 import {
   ExchangeRateRepository,
+  StoredDraftRepository,
   TransactionAccountOptionsRepository,
+  TransactionBudgetImpactRepository,
   TransactionCategoryOptionsRepository,
   TransactionRepository,
 } from '../domain/transaction.repository';
+import { BudgetPlanImpactItem, BudgetPlanImpactRequest } from '../domain/budget-plan-impact';
 import { TransactionError, TransactionErrorCode } from '../domain/transaction-error';
 import { transactionsRoutes } from '../transactions.routes';
 
@@ -226,8 +234,21 @@ export class FakeTransactionRepository extends TransactionRepository {
     });
   }
 
-  create(draft: TransactionDraft): Observable<Transaction> {
+  /** Claves de idempotencia recibidas, en orden (undefined si no se envió). */
+  readonly idempotencyKeys: (string | undefined)[] = [];
+  /** Movimiento creado con cada clave: reenviarla devuelve el mismo, como el backend. */
+  private readonly byKey = new Map<string, Transaction>();
+  /** Id del próximo movimiento creado. */
+  nextId = 99;
+
+  create(draft: TransactionDraft, idempotencyKey?: string): Observable<Transaction> {
     this.lastDraft = draft;
+    this.idempotencyKeys.push(idempotencyKey);
+    const replayed = idempotencyKey ? this.byKey.get(idempotencyKey) : undefined;
+
+    if (replayed) {
+      return of(replayed);
+    }
 
     return respond(this, () => {
       const fromAccountId = draft.type === 'income' ? null : draft.fromAccountId;
@@ -235,7 +256,7 @@ export class FakeTransactionRepository extends TransactionRepository {
       const fromCurrency = this.currencyOf(fromAccountId);
       const toCurrency = this.currencyOf(toAccountId);
       const cross = draft.type === 'transfer' && fromCurrency !== toCurrency;
-      const created = transaction(99, draft.type, draft.amount, {
+      const created = transaction(this.nextId++, draft.type, draft.amount, {
         date: draft.date,
         categoryId: draft.categoryId,
         description: draft.description,
@@ -256,9 +277,54 @@ export class FakeTransactionRepository extends TransactionRepository {
         exchangeRate: cross ? this.rate : null,
       });
       this.transactions = [created, ...this.transactions];
+      if (idempotencyKey) {
+        this.byKey.set(idempotencyKey, created);
+      }
 
       return created;
     });
+  }
+
+  /** Pedidos de categorización masiva, en orden. */
+  categorizedMany: { ids: readonly number[]; categoryId: number | null }[] = [];
+  /** Error que devolverá la próxima categorización masiva. */
+  categorizeManyFailWith: unknown = null;
+
+  categorizeMany(ids: readonly number[], categoryId: number | null): Observable<BulkCategorizeResult> {
+    this.categorizedMany.push({ ids, categoryId });
+    const owner = { failWith: this.categorizeManyFailWith };
+    this.categorizeManyFailWith = null;
+
+    return respond(owner, () => {
+      const found = ids.map((id) => this.transactions.find((item) => item.id === id));
+
+      if (found.some((item) => !item)) {
+        throw new TransactionError('Not found', TransactionErrorCode.NotFound);
+      }
+
+      // Atómico, como el backend: o cambian todos o ninguno.
+      const changed = found.filter((item) => item!.categoryId !== categoryId).length;
+      const items = found.map((item) => ({ ...item!, categoryId }));
+      this.transactions = this.transactions.map((item) => items.find((updated) => updated.id === item.id) ?? item);
+
+      return { count: ids.length, changed, items };
+    });
+  }
+
+  /** Sugerencia que devuelve el falso y las descripciones consultadas. */
+  suggestion: CategorySuggestion | null = null;
+  readonly suggestedFor: { type: string; description: string }[] = [];
+
+  suggestCategory(type: 'income' | 'expense', description: string): Observable<CategorySuggestion | null> {
+    this.suggestedFor.push({ type, description });
+
+    return of(this.suggestion);
+  }
+
+  last: LastAccounts = { incomeAccountId: null, expenseAccountId: null, transferFromAccountId: null, transferToAccountId: null };
+
+  lastAccounts(): Observable<LastAccounts> {
+    return of(this.last);
   }
 
   /** Último movimiento editado y sus datos, y los ids eliminados. */
@@ -363,7 +429,18 @@ export class FakeTransactionRepository extends TransactionRepository {
         };
       });
 
-      return { installmentAmount: amount, totalInterest: 0, totalAmount: request.amount, schedule, budgetAdjustments: [] };
+      return {
+        installmentAmount: amount,
+        totalInterest: 0,
+        totalAmount: request.amount,
+        principal: request.amount,
+        estimatedInterest: 0,
+        projectedTotal: request.amount,
+        interestIsEstimated: true,
+        withoutInterest: true,
+        schedule,
+        budgetImpact: [],
+      };
     });
   }
 
@@ -406,12 +483,101 @@ export function transaction(
   };
 }
 
-/** Los cuatro puertos falsos del dominio, enlazados entre sí. */
+/** Borradores en memoria; confirmar uno lo registra en el falso de movimientos una sola vez. */
+export class FakeStoredDraftRepository extends StoredDraftRepository {
+  drafts: StoredDraft[] = [];
+  failWith: unknown = null;
+  /** Movimiento con el que se confirmó cada borrador. */
+  readonly confirmed = new Map<number, Transaction>();
+  private nextId = 500;
+
+  constructor(private readonly transactions: FakeTransactionRepository) {
+    super();
+  }
+
+  list(): Observable<StoredDraft[]> {
+    return respond(this, () => [...this.drafts]);
+  }
+
+  create(input: StoredDraftInput): Observable<StoredDraft> {
+    return respond(this, () => {
+      const draft: StoredDraft = { ...input, id: this.nextId++, createdAt: '2026-11-02T17:00:00Z', updatedAt: null };
+      this.drafts = [draft, ...this.drafts];
+
+      return draft;
+    });
+  }
+
+  update(id: number, input: StoredDraftInput): Observable<StoredDraft> {
+    return respond(this, () => {
+      const current = this.find(id);
+      const updated: StoredDraft = { ...current, ...input, updatedAt: '2026-11-02T18:00:00Z' };
+      this.drafts = this.drafts.map((item) => (item.id === id ? updated : item));
+
+      return updated;
+    });
+  }
+
+  remove(id: number): Observable<void> {
+    return respond(this, () => {
+      this.find(id);
+      this.drafts = this.drafts.filter((item) => item.id !== id);
+    });
+  }
+
+  confirm(id: number, draft: TransactionDraft): Observable<Transaction> {
+    const previous = this.confirmed.get(id);
+
+    if (previous) {
+      return of(previous);
+    }
+
+    const owner = { failWith: this.failWith };
+    this.failWith = null;
+
+    return respond(owner, () => this.find(id)).pipe(
+      switchMap(() => this.transactions.create(draft)),
+      tap((created) => {
+        this.confirmed.set(id, created);
+        this.drafts = this.drafts.filter((item) => item.id !== id);
+      }),
+    );
+  }
+
+  private find(id: number): StoredDraft {
+    const found = this.drafts.find((item) => item.id === id);
+
+    if (!found) {
+      throw new TransactionError('Not found', TransactionErrorCode.DraftNotFound);
+    }
+
+    return found;
+  }
+}
+
+/** Impacto en presupuestos en memoria: devuelve `items` y anota cada consulta. */
+export class FakeTransactionBudgetImpactRepository extends TransactionBudgetImpactRepository {
+  items: BudgetPlanImpactItem[] = [];
+  failWith: unknown = null;
+  requests: BudgetPlanImpactRequest[] = [];
+
+  impact(request: BudgetPlanImpactRequest): Observable<BudgetPlanImpactItem[]> {
+    this.requests.push(request);
+    const error = this.failWith;
+
+    return error ? throwError(() => error) : of([...this.items]);
+  }
+}
+
+/** Los puertos falsos del dominio, enlazados entre sí. */
 export class TransactionFakes {
   readonly accounts = new FakeTransactionAccountOptionsRepository();
   readonly categories = new FakeTransactionCategoryOptionsRepository();
   readonly rates = new FakeExchangeRateRepository();
   readonly transactions = new FakeTransactionRepository(this.accounts);
+  readonly drafts = new FakeStoredDraftRepository(this.transactions);
+  /** Impacto en presupuestos del formulario; sin presupuestos afectados por defecto. */
+  readonly budgetImpact = new FakeTransactionBudgetImpactRepository();
   /** El cierre de períodos que usa la nota de fecha cerrada del formulario. */
   readonly periods = new FakePeriodRepository();
 }
@@ -432,6 +598,8 @@ export function fakeTransactionsRoutes(fakes = new TransactionFakes()): Routes {
             { provide: TransactionAccountOptionsRepository, useValue: fakes.accounts },
             { provide: TransactionCategoryOptionsRepository, useValue: fakes.categories },
             { provide: ExchangeRateRepository, useValue: fakes.rates },
+            { provide: StoredDraftRepository, useValue: fakes.drafts },
+            { provide: TransactionBudgetImpactRepository, useValue: fakes.budgetImpact },
             ...provideFakePeriods(fakes.periods),
           ],
         },

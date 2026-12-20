@@ -1,0 +1,68 @@
+<section
+  *transloco="let t"
+  data-testid="bulk-bar"
+  class="sticky bottom-3 z-20 flex flex-col gap-3 rounded-lg border border-ig-accent/60 bg-ig-surface p-4 shadow-[0_8px_24px_rgb(0_0_0/0.16)]"
+  [attr.aria-label]="t('transactions.bulk.label')"
+>
+  <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1" aria-live="polite">
+    <p class="m-0 text-[15px] font-bold" data-testid="bulk-count">{{ t('transactions.bulk.selected', { count: count() }) }}</p>
+    <p class="m-0 text-[13px] tabular-nums text-ig-muted" data-testid="bulk-totals">
+      {{ t('transactions.bulk.total') }}: <span class="font-bold text-ig-text">{{ totals() }}</span>
+    </p>
+  </div>
+
+  @if (tooMany()) {
+    <p class="m-0 text-[13px]" role="alert" data-testid="bulk-too-many">{{ t('transactions.bulk.tooMany', { max }) }}</p>
+  } @else if (mixedTypes()) {
+    <p class="m-0 text-[13px] text-ig-muted" data-testid="bulk-mixed">{{ t('transactions.bulk.mixedTypes') }}</p>
+  }
+
+  <div class="flex flex-col gap-2 sm:flex-row sm:items-end">
+    @if (!mixedTypes()) {
+      <div class="flex min-w-0 flex-1 flex-col gap-1.5">
+        <label class="text-[13px] font-bold" for="bulk-category">{{ t('transactions.bulk.categoryLabel') }}</label>
+        <app-select
+          data-testid="bulk-category"
+          inputId="bulk-category"
+          [options]="options()"
+          [placeholder]="t('transactions.bulk.categoryPlaceholder')"
+          [ngModel]="categoryId()"
+          (ngModelChange)="categoryId.set($event)"
+        />
+      </div>
+      <button
+        data-testid="bulk-apply"
+        class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-accent bg-ig-accent px-5 text-[14px] font-bold text-ig-on-accent focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+        type="button"
+        [disabled]="categoryId() === null || isApplying() || tooMany()"
+        [attr.aria-busy]="isApplying()"
+        (click)="assign()"
+      >
+        {{ isApplying() ? t('transactions.bulk.applying') : t('transactions.bulk.apply') }}
+      </button>
+    }
+    <button
+      data-testid="bulk-remove"
+      class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-border bg-transparent px-4 text-[14px] text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+      type="button"
+      [disabled]="isApplying() || tooMany()"
+      (click)="removeCategory()"
+    >
+      {{ t('transactions.bulk.remove') }}
+    </button>
+    <button
+      data-testid="bulk-clear"
+      class="inline-flex min-h-11 items-center justify-center rounded-lg border-0 bg-transparent px-3 text-[14px] font-bold text-ig-muted hover:text-ig-text focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+      type="button"
+      [disabled]="isApplying()"
+      (click)="clear()"
+    >
+      {{ t('transactions.bulk.clear') }}
+    </button>
+  </div>
+
+  @if (error()) {
+    <p class="m-0 text-[13px]" role="alert" data-testid="bulk-error">{{ error() }}</p>
+  }
+  <p class="m-0 text-[12px] text-ig-muted">{{ t('transactions.bulk.unchangedNote') }}</p>
+</section>

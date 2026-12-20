@@ -36,6 +36,11 @@ export interface InstallmentScheduleItemDto {
   principal: number;
   interest: number;
   amount: number;
+  /** Fase 06, solo en el detalle del movimiento. */
+  id?: number | null;
+  billedInterest?: number | null;
+  interestStatus?: string | null;
+  paymentDay?: number | null;
 }
 
 /** Cuerpo de `POST /api/v1/transactions/installments/preview`. */
@@ -50,13 +55,21 @@ export interface InstallmentPreviewRequestDto {
   isAdvance?: boolean;
 }
 
-export interface BudgetAdjustmentDto {
+export interface BudgetImpactDto {
   year: number;
   month: number;
+  dueDate: string;
+  installmentNumber: number;
   categoryId: number;
+  currencyId: number;
   currency: string;
-  currentAmount?: number | null;
-  newAmount: number;
+  budgetAmount?: number | null;
+  currentSpent: number;
+  installmentAmount: number;
+  projectedSpent: number;
+  projectedAvailable?: number | null;
+  percentUsed?: number | null;
+  overrun?: number | null;
 }
 
 /** Respuesta de `POST /api/v1/transactions/installments/preview`. */
@@ -64,8 +77,14 @@ export interface InstallmentPreviewDto {
   installmentAmount: number;
   totalInterest: number;
   totalAmount: number;
+  /** Fase 06; opcionales mientras el backend desplegado no los envíe. */
+  principal?: number | null;
+  estimatedInterest?: number | null;
+  projectedTotal?: number | null;
+  interestIsEstimated?: boolean | null;
+  withoutInterest?: boolean | null;
   schedule: InstallmentScheduleItemDto[];
-  budgetAdjustments?: BudgetAdjustmentDto[] | null;
+  budgetImpact?: BudgetImpactDto[] | null;
 }
 
 export interface TransactionPageDto {
@@ -139,4 +158,96 @@ export interface ExchangeRateDto {
   validFrom: string;
   validTo: string;
   source: string;
+}
+
+/** Respuesta de `POST /api/v1/transactions/categorize`. */
+export interface BulkCategorizeDto {
+  count: number;
+  changed: number;
+  categoryId: number | null;
+  items: TransactionDto[];
+}
+
+/** Respuesta de `GET /api/v1/transactions/category-suggestion` (`data` nulo si no hay sugerencia). */
+export interface CategorySuggestionDto {
+  categoryId: number;
+  categoryName: string;
+  uses: number;
+}
+
+/** Respuesta de `GET /api/v1/transactions/last-accounts`. */
+export interface LastAccountsDto {
+  incomeAccountId: number | null;
+  expenseAccountId: number | null;
+  transferFromAccountId: number | null;
+  transferToAccountId: number | null;
+}
+
+/** Borrador de `/api/v1/transactions/drafts` (cuerpo y respuesta). */
+export interface StoredDraftRequestDto {
+  type: string;
+  amount: number | null;
+  date: string | null;
+  fromAccountId: number | null;
+  toAccountId: number | null;
+  categoryId: number | null;
+  description: string | null;
+  installments: number | null;
+  annualInterestRate: number | null;
+  advanceFee: number | null;
+}
+
+export interface StoredDraftDto extends StoredDraftRequestDto {
+  id: number;
+  createdAt: string;
+  updatedAt: string | null;
+  confirmedTransactionId: number | null;
+}
+
+/** Cuerpo de `POST /api/v1/budget-plans/impact`. */
+export interface BudgetImpactRequestDto {
+  /** 2 gasto, 3 transferencia (avance si sale de una tarjeta hacia una cuenta normal). */
+  transactionTypeId: number;
+  fromAccountId: number | null;
+  toAccountId: number | null;
+  categoryId: number | null;
+  amount: number;
+  date: string | null;
+  installments: number | null;
+  annualInterestRate: number | null;
+  /** Comisión del avance; el backend la suma al consumo de los presupuestos que la cuentan. */
+  advanceFee: number | null;
+  excludeTransactionId: number | null;
+}
+
+export interface BudgetImpactItemDto {
+  planId: number;
+  name: string;
+  scope?: string | null;
+  metric: string;
+  currency: string;
+  year: number;
+  month: number;
+  dueDate?: string | null;
+  limit: number;
+  currentConsumption: number;
+  added: number;
+  projectedConsumption: number;
+  remaining: number;
+  usagePercentage: number | null;
+  overrun?: number | null;
+  exceedsBy?: number | null;
+  alertLevelBefore?: string | null;
+  alertLevelAfter?: string | null;
+  isEstimated?: boolean | null;
+  /** Fase 06. */
+  addedRecognized?: number | null;
+  addedEstimated?: number | null;
+  recognizedAlertLevelBefore?: string | null;
+  recognizedAlertLevelAfter?: string | null;
+}
+
+/** Respuesta de `POST /api/v1/budget-plans/impact`. */
+export interface BudgetImpactDto {
+  items?: BudgetImpactItemDto[] | null;
 }

@@ -150,7 +150,12 @@
     "ACCOUNT_CREDIT_LIMIT_INVALID": "The credit limit must be greater than 0. Leave it empty if you don't know it.",
     "CREDIT_CARD_INITIAL_BALANCE_POSITIVE": "A card's debt can't start as a credit balance. Enter it as a positive number.",
     "ACCOUNT_NOT_CREDIT_CARD": "This account is not a credit card.",
-    "ACCOUNT_CUSHION_CREDIT_CARD": "A credit card can't be part of the cushion."
+    "ACCOUNT_CUSHION_CREDIT_CARD": "A credit card can't be part of the cushion.",
+    "CARD_INSTALLMENT_NOT_FOUND": "We couldn't find that installment on the card.",
+    "CARD_INTEREST_AMOUNT_INVALID": "The billed interest must be 0 or more, with at most 3 decimals.",
+    "CARD_INTEREST_NOT_BILLED_YET": "That statement hasn't closed yet: billed interest is confirmed after the statement date.",
+    "CARD_STATEMENT_INTEREST_BELOW_CONFIRMED": "The statement's total interest can't be less than the interest already confirmed per purchase.",
+    "PERIOD_CLOSED": "The statement or due month of this statement is closed. Reopen it to confirm or correct interest."
   },
   "statement": {
     "breadcrumb": "Breadcrumb",
@@ -186,7 +191,13 @@
       "installment": "Installment",
       "principal": "Principal",
       "interest": "Interest",
-      "amount": "Amount"
+      "amount": "Amount",
+      "projectedInterest": "Projected interest",
+      "billedInterest": "Billed interest",
+      "difference": "Difference",
+      "currentTotal": "Current total",
+      "interestStatus": "Interest status",
+      "actions": "Actions"
     },
     "installmentOf": "{{number}} of {{total}}",
     "noDescription": "No description",
@@ -200,6 +211,59 @@
     "kinds": {
       "advance": "Advance",
       "fee": "Fee"
+    },
+    "interest": {
+      "title": "Statement interest",
+      "status": {
+        "projected": "Projected",
+        "pendingConfirmation": "Pending confirmation",
+        "confirmed": "Confirmed"
+      },
+      "statusHelp": {
+        "projected": "The statement hasn't closed yet: this interest is an IncomeGuardian estimate, not a bank charge.",
+        "pendingConfirmation": "The statement has closed: confirm the interest with your bank statement. Until then the estimate is used.",
+        "confirmed": "Amount reported by the bank on your statement. It's the one that counts in your expenses and budgets."
+      },
+      "helpLabel": "What {{name}} means",
+      "projectedNote": "The interest on this statement is estimated by IncomeGuardian. You can confirm it once the statement closes.",
+      "pendingNote": "This statement has closed. Confirm the interest with your bank statement, per purchase or as a total.",
+      "lockedNote": "The interest on this statement is still unconfirmed, but its month is closed. Reopen it to confirm it.",
+      "principal": "Principal",
+      "fees": "Fees",
+      "confirmed": "Confirmed interest",
+      "estimated": "Estimated interest (unconfirmed)",
+      "unallocated": "Not allocated to purchases",
+      "unallocatedHelp": "Part of the statement's total interest the bank didn't break down by purchase. It counts as a financial cost of the statement.",
+      "difference": "Difference billed − projected",
+      "projectedTotal": "Projected total",
+      "projectedTotalHelp": "The total with the interest IncomeGuardian calculated, before anything was confirmed. Useful for comparison.",
+      "totalEstimated": "Total (estimated)",
+      "totalConfirmed": "Confirmed total",
+      "payments": "Payments",
+      "pending": "Pending",
+      "pendingEstimated": "Pending (estimated)",
+      "estimatedTag": "Estimated: includes unconfirmed interest",
+      "estimatedTotalHelp": "This total uses interest calculated by IncomeGuardian where you haven't confirmed the bank's amount yet. It may change once you confirm it.",
+      "dueOn": "due {{date}}",
+      "noInterestCharged": "The bank charged no interest",
+      "coveredByStatement": "Covered by the statement total",
+      "confirmItem": "Confirm interest",
+      "correctItem": "Correct interest",
+      "clearItem": "Remove confirmation",
+      "confirmItemLabel": "Confirm interest of {{name}}, installment {{number}}",
+      "correctItemLabel": "Correct interest of {{name}}, installment {{number}}",
+      "clearItemLabel": "Remove the interest confirmation of {{name}}, installment {{number}}",
+      "itemInputLabel": "Billed interest of {{name}}, installment {{number}}",
+      "confirmStatement": "Confirm statement total interest",
+      "correctStatement": "Correct statement total interest",
+      "clearStatement": "Remove statement total interest",
+      "statementInputLabel": "Total interest billed on the statement",
+      "statementHint": "Use the total when your bank doesn't break interest down by purchase. Interest confirmed per purchase is included in the total.",
+      "zeroHint": "Enter 0 if the bank charged no interest.",
+      "invalid": "Enter an amount of 0 or more, with at most 3 decimals.",
+      "save": "Save",
+      "saving": "Saving…",
+      "cancel": "Cancel"
     }
   }
 }

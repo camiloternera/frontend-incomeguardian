@@ -2,9 +2,16 @@
   <div class="mx-auto flex w-full max-w-[1200px] flex-col gap-4 px-4 pb-10 pt-4 sm:gap-8 sm:px-8 sm:pt-8">
     <header class="flex items-center justify-between gap-x-6 gap-y-4 sm:flex-wrap sm:items-end">
       <div class="flex max-w-[600px] flex-col gap-2">
-        <h1 class="m-0 text-[24px] font-bold leading-[1.05] tracking-[-0.03em] sm:text-[34px]">
-          {{ t('budgets.list.title') }}
-        </h1>
+        <div class="flex items-center gap-2">
+          <h1 class="m-0 text-[24px] font-bold leading-[1.05] tracking-[-0.03em] sm:text-[34px]">
+            {{ t('budgets.list.title') }}
+          </h1>
+          <app-info-tooltip
+            data-testid="tooltip-budget"
+            [text]="t('budgets.tooltips.budget')"
+            [label]="tooltipLabel('budgets.list.title')"
+          />
+        </div>
         <p class="m-0 hidden text-[15px] leading-normal text-ig-muted sm:block">{{ t('budgets.list.subtitle') }}</p>
       </div>
       @if (editable()) {
@@ -70,6 +77,13 @@
             <svg lucideLock [size]="12" aria-hidden="true"></svg>
             {{ t('budgets.list.month.closed') }}
           </span>
+        } @else if (isFutureMonth()) {
+          <span
+            data-testid="future-badge"
+            class="hidden items-center gap-1 rounded-full border border-dashed border-ig-border px-2 py-0.5 text-[12px] font-medium text-ig-muted sm:ml-2 sm:inline-flex"
+          >
+            {{ t('budgets.list.month.futureBadge') }}
+          </span>
         }
       </div>
       @if (timeNote(); as note) {
@@ -111,6 +125,14 @@
 
     <div class="flex flex-col gap-8 lg:grid lg:items-start" [class.lg:grid-cols-[minmax(0,1fr)_minmax(340px,400px)]]="panelOpen()">
       <div class="min-w-0 flex-col gap-8 sm:gap-10" [class]="panelOpen() ? 'hidden lg:flex' : 'flex'" data-testid="budget-browser">
+        <!-- Presupuestos multidimensionales (fase 05.1): global, categorías, cuentas, tarjetas y obligaciones -->
+        <app-budget-plans-section [monthQuery]="monthQuery()" />
+
+        <!-- Modelo mensual por categoría (fase 05): tope recurrente o propio del mes -->
+        <div class="flex max-w-[640px] flex-col gap-1 border-t border-ig-border pt-6">
+          <h2 data-testid="legacy-title" class="m-0 text-[20px] font-bold tracking-[-0.02em]">{{ t('budgets.list.legacyTitle') }}</h2>
+          <p class="m-0 text-[13px] text-ig-muted">{{ t('budgets.list.legacyBody') }}</p>
+        </div>
         @if (summary(); as current) {
           @if (blocks().length) {
             @if (activeBlock(); as block) {
@@ -150,15 +172,32 @@
                 <div class="flex flex-col gap-4 border-b border-ig-border pb-6 max-sm:hidden">
                   <dl class="m-0 grid grid-cols-3 gap-4 tabular-nums">
                     <div class="flex min-w-0 flex-col gap-0.5">
-                      <dt class="text-[13px] text-ig-muted">{{ t('budgets.list.block.budget') }}</dt>
+                      <dt class="flex items-center gap-1 text-[13px] text-ig-muted">
+                        {{ t('budgets.list.block.budget') }}
+                        <app-info-tooltip [text]="t('budgets.tooltips.budget')" [label]="tooltipLabel('budgets.list.block.budget')" />
+                      </dt>
                       <dd data-testid="block-budget" class="m-0 text-[22px] font-bold tracking-[-0.02em]">{{ block.budget }}</dd>
                     </div>
                     <div class="flex min-w-0 flex-col gap-0.5">
-                      <dt class="text-[13px] text-ig-muted">{{ t('budgets.list.block.spent') }}</dt>
+                      <dt class="flex items-center gap-1 text-[13px] text-ig-muted">
+                        {{ t('budgets.list.block.spent') }}
+                        <app-info-tooltip
+                          data-testid="tooltip-installments"
+                          [text]="t('budgets.tooltips.installments')"
+                          [label]="tooltipLabel('budgets.list.block.spent')"
+                        />
+                      </dt>
                       <dd data-testid="block-spent" class="m-0 text-[22px] font-bold tracking-[-0.02em]">{{ block.spent }}</dd>
                     </div>
                     <div class="flex min-w-0 flex-col gap-0.5">
-                      <dt class="text-[13px] text-ig-muted">{{ t('budgets.list.block.available') }}</dt>
+                      <dt class="flex items-center gap-1 text-[13px] text-ig-muted">
+                        {{ t('budgets.list.block.available') }}
+                        <app-info-tooltip
+                          data-testid="tooltip-remaining"
+                          [text]="t('budgets.tooltips.remaining')"
+                          [label]="tooltipLabel('budgets.list.block.available')"
+                        />
+                      </dt>
                       <dd
                         data-testid="block-available"
                         class="m-0 text-[22px] font-bold tracking-[-0.02em]"
@@ -171,15 +210,14 @@
                   <div class="h-2 overflow-hidden rounded-full bg-ig-border" aria-hidden="true">
                     <div class="h-full rounded-full bg-ig-accent" [style.width.%]="block.bar"></div>
                   </div>
-                  @if (block.installmentsSpent) {
-                    <p data-testid="block-installments" class="m-0 text-[13px] text-ig-muted">
-                      {{ t('budgets.list.block.installmentsSpent', { amount: block.installmentsSpent }) }}
-                    </p>
-                  }
+                  <ng-container *ngTemplateOutlet="blockNotes; context: { $implicit: block }" />
                 </div>
 
                 <div class="flex flex-col gap-2 sm:hidden">
-                  <p class="m-0 text-[13px] text-ig-muted">{{ t('budgets.list.mobile.availableOf', { budget: block.budget }) }}</p>
+                  <p class="m-0 flex items-center gap-1 text-[13px] text-ig-muted">
+                    {{ t('budgets.list.mobile.availableOf', { budget: block.budget }) }}
+                    <app-info-tooltip [text]="t('budgets.tooltips.remaining')" [label]="tooltipLabel('budgets.list.block.available')" />
+                  </p>
                   <p
                     class="m-0 text-[32px] font-bold leading-[1.1] tracking-[-0.04em] tabular-nums"
                     [class]="block.tone === 'accent' ? 'text-ig-accent-text' : block.tone === 'muted' ? 'text-ig-muted' : 'text-ig-text'"
@@ -196,12 +234,13 @@
                       {{ t('budgets.list.mobile.spentOnly', { spent: block.spent }) }}
                     }
                   </p>
+                  <ng-container *ngTemplateOutlet="blockNotes; context: { $implicit: block }" />
                 </div>
 
                 <!-- Categorías: tabla en desktop, lista con barras finas en mobile -->
                 <div class="sm:overflow-hidden sm:rounded-lg sm:border sm:border-ig-border sm:bg-ig-surface">
                   <div
-                    class="hidden gap-4 border-b border-ig-border px-5 py-3 text-[12px] font-medium text-ig-muted sm:grid sm:grid-cols-[minmax(0,2.2fr)_repeat(3,minmax(0,1fr))_minmax(0,1.3fr)]"
+                    class="hidden gap-4 border-b border-ig-border px-5 py-3 text-[12px] font-medium text-ig-muted sm:grid sm:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_minmax(0,1.2fr)_minmax(0,0.9fr)]"
                     aria-hidden="true"
                   >
                     <span>{{ t('budgets.list.table.category') }}</span>
@@ -209,6 +248,7 @@
                     <span class="text-right">{{ t('budgets.list.table.spent') }}</span>
                     <span class="text-right">{{ t('budgets.list.table.available') }}</span>
                     <span>{{ t('budgets.list.table.usage') }}</span>
+                    <span class="text-right">{{ t('budgets.list.table.overrun') }}</span>
                   </div>
                   <ul class="m-0 list-none border-t border-ig-border p-0 sm:border-t-0">
                     @for (view of block.rows; track view.key) {
@@ -219,7 +259,7 @@
                       >
                         <!-- Desktop -->
                         <div
-                          class="hidden items-center gap-4 px-5 py-3.5 sm:grid sm:grid-cols-[minmax(0,2.2fr)_repeat(3,minmax(0,1fr))_minmax(0,1.3fr)]"
+                          class="hidden items-center gap-4 px-5 py-3.5 sm:grid sm:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_minmax(0,1.2fr)_minmax(0,0.9fr)]"
                         >
                           <div class="flex min-w-0 flex-col gap-1">
                             @if (view.editable) {
@@ -260,8 +300,23 @@
                           <span class="text-right">
                             <span class="sr-only">{{ t('budgets.list.table.budget') }}: </span>{{ view.budget }}
                           </span>
-                          <span class="text-right">
-                            <span class="sr-only">{{ t('budgets.list.table.spent') }}: </span>{{ view.spent }}
+                          <span data-testid="row-spent" class="flex flex-col items-end gap-0.5 text-right">
+                            <span><span class="sr-only">{{ t('budgets.list.table.spent') }}: </span>{{ view.spent }}</span>
+                            @if (view.installmentsSpent) {
+                              <span data-testid="row-installments-spent" class="text-[11px] text-ig-muted">
+                                {{ t('budgets.list.table.installmentsIncluded', { amount: view.installmentsSpent }) }}
+                              </span>
+                            }
+                            @if (view.scheduled) {
+                              <span data-testid="row-scheduled" class="text-[11px] text-ig-muted">
+                                {{ t('budgets.list.table.scheduled', { amount: view.scheduled }) }}
+                              </span>
+                            }
+                            @if (view.projected) {
+                              <span data-testid="row-projected" class="text-[11px] text-ig-muted">
+                                {{ t('budgets.list.table.projected', { amount: view.projected }) }}
+                              </span>
+                            }
                           </span>
                           <span
                             data-testid="row-available"
@@ -286,6 +341,9 @@
                               {{ t(view.note.key, view.note.params) }}
                             </span>
                           </div>
+                          <span data-testid="row-overrun" class="text-right" [class]="view.overrun ? 'font-bold text-ig-text' : 'text-ig-muted'">
+                            <span class="sr-only">{{ t('budgets.list.table.overrun') }}: </span>{{ view.overrun ?? '—' }}
+                          </span>
                         </div>
 
                         <!-- Mobile -->
@@ -310,7 +368,111 @@
               </section>
             }
 
-            <p data-testid="budget-footnote" class="m-0 -mt-4 text-[13px] text-ig-muted">{{ t('budgets.list.footnote') }}</p>
+            <div class="-mt-4 flex flex-col gap-1">
+              <p data-testid="budget-footnote" class="m-0 text-[13px] text-ig-muted">{{ t('budgets.list.footnote') }}</p>
+              <p class="m-0 flex items-center gap-1 text-[13px] text-ig-muted">
+                {{ t('budgets.list.remainingVsAvailable') }}
+                <app-info-tooltip
+                  data-testid="tooltip-remaining-vs-available"
+                  [text]="t('budgets.tooltips.remainingVsAvailable')"
+                  [label]="tooltipLabel('budgets.list.remainingVsAvailable')"
+                />
+              </p>
+            </div>
+
+            <!-- Proyección: consumo proyectado frente al límite de los próximos meses -->
+            <section data-testid="budget-projection" class="flex flex-col gap-4" aria-labelledby="budget-projection-title">
+              <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+                <div class="flex max-w-[640px] flex-col gap-1">
+                  <h3 id="budget-projection-title" class="m-0 text-[17px] font-bold">
+                    {{ t('budgets.projection.title', { count: projectionMonths }) }}
+                  </h3>
+                  <p class="m-0 text-[13px] text-ig-muted">{{ t('budgets.projection.body') }}</p>
+                </div>
+                <button
+                  data-testid="projection-toggle"
+                  type="button"
+                  class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-border bg-transparent px-4 text-[14px] font-bold text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                  [attr.aria-expanded]="projection().status !== 'closed'"
+                  aria-controls="budget-projection-content"
+                  (click)="toggleProjection()"
+                >
+                  {{ t(projection().status === 'closed' ? 'budgets.projection.show' : 'budgets.projection.hide') }}
+                </button>
+              </div>
+              <div id="budget-projection-content">
+                @switch (projection().status) {
+                  @case ('loading') {
+                    <p data-testid="projection-loading" class="m-0 text-[14px] text-ig-muted" role="status">{{ t('budgets.projection.loading') }}</p>
+                  }
+                  @case ('error') {
+                    @if (projection(); as state) {
+                      @if (state.status === 'error') {
+                        <div class="flex flex-wrap items-center gap-4">
+                          <p data-testid="projection-error" class="m-0 text-[14px]" role="alert">{{ state.message }}</p>
+                          <button
+                            type="button"
+                            class="inline-flex min-h-11 items-center rounded-lg border border-ig-border bg-transparent px-4 text-[14px] font-bold text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                            (click)="retryProjection()"
+                          >
+                            {{ t('budgets.list.retry') }}
+                          </button>
+                        </div>
+                      }
+                    }
+                  }
+                  @case ('ready') {
+                    <ol class="m-0 grid list-none grid-cols-1 gap-4 p-0 md:grid-cols-2 xl:grid-cols-3">
+                      @for (projected of projectionView(); track projected.key) {
+                        <li
+                          [attr.data-testid]="'projection-month-' + projected.key"
+                          class="flex flex-col gap-3 rounded-lg border border-ig-border bg-ig-surface p-4"
+                        >
+                          <h4 class="m-0 flex items-center justify-between gap-2 text-[15px] font-bold">
+                            {{ projected.label }}
+                            @if (projected.isFuture) {
+                              <span class="rounded-full border border-dashed border-ig-border px-2 py-0.5 text-[11px] font-medium text-ig-muted">
+                                {{ t('budgets.projection.projectedTag') }}
+                              </span>
+                            }
+                          </h4>
+                          @if (projected.rows.length) {
+                            <ul class="m-0 flex list-none flex-col gap-3 p-0 tabular-nums">
+                              @for (item of projected.rows; track item.key) {
+                                <li [attr.data-testid]="'projection-row-' + item.key" class="flex flex-col gap-1 text-[13px]">
+                                  <span class="font-bold">{{ item.name }}</span>
+                                  <dl class="m-0 grid grid-cols-[1fr_auto] gap-x-4 gap-y-0.5">
+                                    <dt class="text-ig-muted">{{ t('budgets.projection.limit') }}</dt>
+                                    <dd data-testid="projection-limit" class="m-0 text-right">{{ item.limit ?? t('budgets.projection.noLimit') }}</dd>
+                                    <dt class="text-ig-muted">{{ t('budgets.projection.projectedSpent') }}</dt>
+                                    <dd data-testid="projection-spent" class="m-0 text-right">{{ item.projectedSpent }}</dd>
+                                    @if (item.projectedAvailable) {
+                                      <dt class="text-ig-muted">{{ t('budgets.projection.projectedAvailable') }}</dt>
+                                      <dd
+                                        data-testid="projection-available"
+                                        class="m-0 text-right font-bold"
+                                        [class]="item.negative ? 'text-ig-text' : 'text-ig-accent-text'"
+                                      >
+                                        {{ item.projectedAvailable }}
+                                      </dd>
+                                    }
+                                  </dl>
+                                  @if (item.scheduled) {
+                                    <span class="text-[11px] text-ig-muted">{{ t('budgets.projection.scheduled', { amount: item.scheduled }) }}</span>
+                                  }
+                                </li>
+                              }
+                            </ul>
+                          } @else {
+                            <p class="m-0 text-[13px] text-ig-muted">{{ t('budgets.projection.empty') }}</p>
+                          }
+                        </li>
+                      }
+                    </ol>
+                  }
+                }
+              </div>
+            </section>
           } @else {
             <div
               data-testid="budget-empty"
@@ -362,6 +524,27 @@
       </div>
     </div>
   </div>
+
+  <ng-template #blockNotes let-block>
+    @if (block.installmentsSpent || block.overrun || block.projected || block.uncategorized) {
+      <ul class="m-0 flex list-none flex-col gap-1 p-0 text-[13px] text-ig-muted tabular-nums">
+        @if (block.installmentsSpent) {
+          <li data-testid="block-installments">{{ t('budgets.list.block.installmentsSpent', { amount: block.installmentsSpent }) }}</li>
+        }
+        @if (block.overrun) {
+          <li data-testid="block-overrun" class="font-bold text-ig-text">{{ t('budgets.list.block.overrun', { amount: block.overrun }) }}</li>
+        }
+        @if (block.projected; as projected) {
+          <li data-testid="block-projected">
+            {{ t('budgets.list.block.projected', { spent: projected.spent, available: projected.available }) }}
+          </li>
+        }
+        @if (block.uncategorized) {
+          <li data-testid="block-uncategorized">{{ t('budgets.list.block.uncategorized', { amount: block.uncategorized }) }}</li>
+        }
+      </ul>
+    }
+  </ng-template>
 
   <ng-template #mobileRow let-view>
     <span class="flex items-baseline justify-between gap-3">

@@ -103,7 +103,7 @@
                           @if (item.isEstimated) {
                             <span data-testid="monthly-expense-estimated" class="rounded-full border border-ig-border px-2 text-[12px] text-ig-muted">{{ t('dashboard.home.expenseSheet.estimated') }}</span>
                           } @else if (item.component === 'interest') {
-                            <!-- Ya cuenta en el gasto, pero es un cálculo de la app, no el valor del extracto. -->
+                            <!-- Interés confirmado con el extracto del banco: ya cuenta en el gasto. -->
                             <span data-testid="monthly-expense-calculated" class="rounded-full border border-ig-border px-2 text-[12px] text-ig-muted">{{ t('dashboard.home.expenseSheet.calculated') }}</span>
                           }
                         </div>

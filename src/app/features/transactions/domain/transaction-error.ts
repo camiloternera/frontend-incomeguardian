@@ -51,6 +51,18 @@ export const TransactionErrorCode = {
   CategoryNameMaxLength: 'CATEGORY_NAME_MAX_LENGTH',
   /** Al crear una categoría desde el formulario: otra categoría del usuario ya usa el nombre. */
   CategoryNameAlreadyExists: 'CATEGORY_NAME_ALREADY_EXISTS',
+  /** La clave de idempotencia ya registró un movimiento con otros datos. */
+  IdempotencyConflict: 'TRANSACTION_IDEMPOTENCY_CONFLICT',
+  IdempotencyKeyInvalid: 'TRANSACTION_IDEMPOTENCY_KEY_INVALID',
+  /** Categorización masiva sin movimientos. */
+  BulkEmpty: 'TRANSACTIONS_BULK_EMPTY',
+  /** Categorización masiva con más movimientos de los permitidos. */
+  BulkTooMany: 'TRANSACTIONS_BULK_TOO_MANY',
+  DraftNotFound: 'TRANSACTION_DRAFT_NOT_FOUND',
+  /** El borrador ya se confirmó: su movimiento está en el historial. */
+  DraftAlreadyConfirmed: 'TRANSACTION_DRAFT_ALREADY_CONFIRMED',
+  /** El movimiento tiene intereses conciliados con el extracto: hay que quitarlos antes de editarlo o eliminarlo. */
+  InterestConfirmed: 'TRANSACTION_INTEREST_CONFIRMED',
 } as const;
 
 export type TransactionErrorCode = (typeof TransactionErrorCode)[keyof typeof TransactionErrorCode];

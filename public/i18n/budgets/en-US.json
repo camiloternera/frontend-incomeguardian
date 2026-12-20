@@ -1,13 +1,13 @@
 {
   "list": {
     "title": "Budget",
-    "subtitle": "How much you want to spend in each category and how much you have spent this month.",
+    "subtitle": "The limit you set for each category and how much of it this month's spending uses.",
     "create": "Add limit",
     "loading": "Loading your budget…",
     "retry": "Try again",
     "edit": "Edit the limit for {{name}}",
     "inactive": "deactivated category",
-    "footnote": "Income has no limit. Transfers to categories such as savings count what leaves the source account.",
+    "footnote": "Income and transfers between your accounts have no budget. Spending without a category counts in the month's spending but uses no budget.",
     "month": {
       "previous": "Previous month",
       "next": "Next month",
@@ -17,7 +17,8 @@
       "ended": "This month is over",
       "closed": "Month closed",
       "closedNotice": "This month is closed: its limits stay as a reference and cannot be changed.",
-      "future": "Future month: view only"
+      "future": "Future month: scheduled and projected spending",
+      "futureBadge": "Future month"
     },
     "currency": {
       "label": "Currency",
@@ -27,24 +28,31 @@
       }
     },
     "block": {
-      "budget": "Monthly limit",
-      "spent": "Spent",
-      "available": "Available",
+      "budget": "Budget limit",
+      "spent": "Spending",
+      "available": "Remaining budget",
       "usedBefore": "You used",
       "usedAfter": "of your plan",
-      "installmentsSpent": "Of that, on installment purchases: {{amount}}"
+      "installmentsSpent": "Installments included in spending: {{amount}}",
+      "overrun": "Budget exceeded by: {{amount}}",
+      "projected": "With estimated (unconfirmed) interest, projected spending is {{spent}} and projected remaining is {{available}}.",
+      "uncategorized": "Uncategorized spending (uses no budget): {{amount}}"
     },
     "mobile": {
-      "availableOf": "Available of {{budget}}",
-      "spentLine": "Spent {{spent}} · {{percent}} used",
-      "spentOnly": "Spent {{spent}}"
+      "availableOf": "Remaining of {{budget}}",
+      "spentLine": "Spending {{spent}} · {{percent}} used",
+      "spentOnly": "Spending {{spent}}"
     },
     "table": {
       "category": "Category",
-      "budget": "Limit",
-      "spent": "Spent",
-      "available": "Available",
-      "usage": "Usage"
+      "budget": "Budget limit",
+      "spent": "Spending",
+      "available": "Remaining budget",
+      "usage": "Percentage used",
+      "overrun": "Budget exceeded",
+      "installmentsIncluded": "incl. installments {{amount}}",
+      "scheduled": "{{amount}} scheduled",
+      "projected": "{{amount}} projected"
     },
     "type": {
       "expense": "Expense",
@@ -55,21 +63,18 @@
       "recurring": "Every month",
       "month": "This month only",
       "none": "No limit",
-      "paused": "Paused this month only",
-      "raisedByInstallments": "This month's budget · raised by installments"
+      "paused": "Paused this month only"
     },
     "usage": {
       "paused": "Paused this month",
       "unbudgeted": "No limit: you spent {{spent}}",
-      "over": "Over by {{amount}}",
-      "full": "Limit reached",
-      "partial": "{{percent}} used"
+      "consumed": "{{percent}} used"
     },
     "shortUsage": {
       "paused": "Paused",
       "unbudgeted": "No limit",
-      "over": "Over",
-      "full": "Reached",
+      "over": "{{percent}} · exceeded",
+      "full": "{{percent}}",
       "partial": "{{percent}}"
     },
     "mobileMeta": {
@@ -81,17 +86,22 @@
       "body": "Set how much you want to spend in each category. The limit repeats every month and you can adjust it for a single month.",
       "action": "Add your first limit",
       "closedTitle": "There were no limits in {{month}}",
-      "futureTitle": "No limits or installments in {{month}} yet",
-      "futureBody": "Future months are view only. Here you will see the card installments that fall in this month."
+      "futureTitle": "No budget or installments in {{month}} yet",
+      "futureBody": "Here you will see the scheduled installments of your card purchases whose payment due date falls in this month. Future months are view only."
     },
     "notice": {
       "saved": "You saved the limit for {{name}}.",
       "removed": "You removed the limit for {{name}}.",
       "reset": "{{name}} is back on its recurring limit.",
-      "dismiss": "Dismiss"
+      "dismiss": "Dismiss",
+      "planSaved": "You saved the “{{name}}” budget.",
+      "planRemoved": "You deleted the “{{name}}” budget. Your transactions and balances did not change."
     },
     "installmentsChip": "{{count}} in installments",
-    "view": "View the {{name}} limit"
+    "view": "View the {{name}} limit",
+    "remainingVsAvailable": "Remaining budget is not the same as available to spend",
+    "legacyTitle": "Category budgets (monthly model)",
+    "legacyBody": "The limit of each category that repeats every month or that you set for a single month. It works just like before."
   },
   "form": {
     "newTitle": "New limit",
@@ -104,15 +114,15 @@
     "readOnly": {
       "closed": "This month is closed: its limits cannot be changed. Reopen it to edit them.",
       "inactive": "This category is deactivated. Reactivate it in Categories to change its limit.",
-      "future": "This month hasn't started yet: you can see its limit and the installments already falling in it, but not change it."
+      "future": "This month hasn't started yet: you can see its limit and scheduled spending, but not change it."
     },
     "currency": "Currency",
     "currencyHelp": "Only spending from accounts in this currency counts.",
     "category": "Category",
     "categoryPlaceholder": "Pick a category",
-    "categoryHelp": "Only expense and transfer categories without a limit in this currency show up.",
+    "categoryHelp": "Only expense categories without a limit in this currency show up.",
     "categoryRequired": "Pick a category.",
-    "noCategories": "You have no expense or transfer categories without a limit in this currency.",
+    "noCategories": "You have no expense categories without a limit in this currency.",
     "createCategory": "Create a category",
     "amount": "Monthly limit",
     "amountRequired": "Enter the limit.",
@@ -140,23 +150,224 @@
   "errors": {
     "BUDGET_AMOUNT_INVALID": "The limit must be a number greater than or equal to zero with up to 2 decimals.",
     "BUDGET_CURRENCY_UNSUPPORTED": "That currency does not allow limits. Pick one from the list.",
-    "BUDGET_CATEGORY_TYPE_INVALID": "Only expense and transfer categories can have a limit.",
+    "BUDGET_CATEGORY_TYPE_INVALID": "You can only set budgets for expense categories.",
     "BUDGET_CATEGORY_NOT_FOUND": "That category is no longer available. Pick another one.",
     "BUDGET_NOT_FOUND": "That limit no longer exists. We refreshed the budget.",
     "BUDGET_CATEGORY_REQUIRED": "Pick a category.",
     "PERIOD_INVALID": "That month is not valid.",
-    "PERIOD_CLOSED": "This month is closed: its limits cannot be changed."
+    "PERIOD_CLOSED": "This month is closed: its limits cannot be changed.",
+    "BUDGET_PROJECTION_MONTHS_INVALID": "The projection must cover 1 to 12 months.",
+    "BUDGET_PLAN_NOT_FOUND": "That budget no longer exists. We refreshed the list.",
+    "BUDGET_PLAN_NAME_REQUIRED": "Enter a name for the budget.",
+    "BUDGET_PLAN_NAME_MAX_LENGTH": "The name can have up to 80 characters.",
+    "BUDGET_PLAN_SCOPE_INVALID": "That budget scope is not valid.",
+    "BUDGET_PLAN_METRIC_INVALID": "That budget type is not valid.",
+    "BUDGET_PLAN_SCOPE_METRIC_INVALID": "That combination of type and scope is not valid. Pick another kind.",
+    "BUDGET_PLAN_CATEGORIES_REQUIRED": "Pick at least one expense category.",
+    "BUDGET_PLAN_ACCOUNTS_REQUIRED": "Pick at least one account.",
+    "BUDGET_PLAN_ACCOUNT_NOT_FOUND": "One of the selected accounts is no longer available. Check your selection.",
+    "BUDGET_PLAN_ACCOUNT_CURRENCY_MISMATCH": "Every account must be in the budget currency.",
+    "BUDGET_PLAN_ACCOUNT_NOT_CREDIT_CARD": "This budget type only accepts credit cards.",
+    "BUDGET_PLAN_PERIOD_INVALID": "The end month cannot be before the start month.",
+    "BUDGET_PLAN_ALERT_THRESHOLDS_INVALID": "The warning must be between 1 % and 99 %, and the critical level between the warning and 99 %.",
+    "BUDGET_PLAN_LOCKED": "This budget covers closed months: you can only change its name, its alerts and its end month."
   },
   "detail": {
-    "capTitle": "{{month}} budget",
-    "capRecurring": "Recurring budget",
-    "capInstallment": "Installment {{number}}/{{total}} of {{description}}",
-    "capTotal": "This month's budget",
-    "spentTitle": "What counts this month",
+    "spentTitle": "What uses this month's budget",
     "loading": "Loading this month's spending…",
-    "installmentMeta": "Installment {{number}} of {{total}} · {{account}}",
-    "singleMeta": "1 installment · {{account}}",
+    "installmentMeta": "Installment {{number}} of {{total}} · {{account}} · due {{due}}",
+    "singleMeta": "1 installment · {{account}} · due {{due}}",
     "noDescription": "No description",
-    "nothingSpent": "No spending in this category this month yet."
+    "nothingSpent": "No spending in this category this month yet.",
+    "breakdownTitle": "How {{month}} is going",
+    "breakdownTitleShort": "this month's spending",
+    "limit": "Budget limit",
+    "noLimit": "No budget",
+    "recognized": "Recognized spending",
+    "scheduled": "Scheduled installments (estimated)",
+    "spent": "Spending",
+    "installmentsIncluded": "Installments included",
+    "remaining": "Remaining budget",
+    "overrun": "Budget exceeded",
+    "estimatedInterest": "Estimated interest (unconfirmed)",
+    "projectedSpent": "Projected spending",
+    "projectedRemaining": "Projected remaining",
+    "limitNote": "The limit is the one you set: purchases and installments use it, but never change it.",
+    "scheduledTag": "Scheduled"
+  },
+  "tooltips": {
+    "open": "What {{name}} means",
+    "budget": "A budget is the limit you set for a category in a month. Your purchases, expenses and installments use it, but never change it or create new budgets.",
+    "installments": "Each card installment uses its category budget in the month of its payment due date, not the purchase month. Installments whose statement has not closed yet show as scheduled. No installment raises the limit.",
+    "remaining": "Remaining budget = budget limit − spending. If you spend more than the limit it goes negative, and the difference is the exceeded budget.",
+    "remainingVsAvailable": "Remaining budget is what is left of each category's plan. Available to spend, on the Overview, is real money: your operating balance minus your commitments. You can have remaining budget without available money, or the other way around."
+  },
+  "projection": {
+    "title": "Projection for the next {{count}} months",
+    "body": "Projected spending of each category with scheduled installments, against its limit. It is an estimate: it never creates or changes budgets.",
+    "show": "Show projection",
+    "hide": "Hide projection",
+    "loading": "Calculating the projection…",
+    "limit": "Limit",
+    "noLimit": "No budget",
+    "projectedSpent": "Projected spending",
+    "projectedAvailable": "Projected remaining",
+    "scheduled": "Includes {{amount}} in scheduled installments",
+    "projectedTag": "Projected",
+    "empty": "No limits or projected spending in this currency."
+  },
+  "plans": {
+    "title": "My budgets",
+    "subtitle": "Control how much you spend, on what, from which accounts, how much new debt you take on with your cards and how much goes to financial obligations.",
+    "create": "New budget",
+    "loading": "Loading your budgets…",
+    "edit": "Edit budget {{name}}",
+    "lockedBadge": "Covers closed months",
+    "limit": "Limit",
+    "consumption": "Used",
+    "remaining": "Remaining",
+    "used": "{{percent}} used",
+    "overrun": "Exceeded by {{amount}}",
+    "scheduled": "Includes {{amount}} in scheduled installments (their statement has not closed yet)",
+    "estimatedTag": "Estimated",
+    "projected": "With estimated interest ({{estimated}}): projected use {{consumption}}, projected remaining {{remaining}}",
+    "pendingPayment": "Pending payment: {{amount}}",
+    "pendingPaymentNote": "— balance of statements due this month; it is not additional use.",
+    "breakdownTitle": "Breakdown",
+    "overlapNote": "One transaction can use several budgets: their amounts do not add up.",
+    "empty": {
+      "title": "You have no budgets for this month yet",
+      "body": "Create a global budget, or one by categories, by accounts, for new card purchases or for financial obligations."
+    },
+    "kind": {
+      "global": "Global",
+      "category": "By category",
+      "categoryGroup": "Category group",
+      "account": "By account",
+      "cardPurchases": "New card purchases",
+      "newDebt": "New card purchases + cash advances",
+      "debtObligations": "Financial obligations"
+    },
+    "kindHint": {
+      "global": "All your spending this month, with or without category.",
+      "category": "One expense category.",
+      "categoryGroup": "Several categories sharing one limit.",
+      "account": "Spending that leaves some accounts.",
+      "cardPurchases": "New debt you take on with your cards.",
+      "debtObligations": "Installments and financial costs of the month."
+    },
+    "help": {
+      "global": "Adds up all recognized monthly spending, including uncategorized expenses. Installment purchases count by each month’s installment.",
+      "category": "Adds up the monthly spending of the selected categories; installment purchases count by the installment due that month.",
+      "categoryGroup": "Adds up the monthly spending of the selected categories; installment purchases count by the installment due that month.",
+      "account": "Adds up the monthly spending that leaves the selected accounts. Transfers between your accounts and card payments do not count.",
+      "cardPurchases": "Tracks the full value of the purchases made during the month, regardless of the number of installments.",
+      "newDebt": "Tracks the full value of the purchases made during the month, regardless of the number of installments, plus cash advances, which are new debt even though they are not consumer spending.",
+      "debtObligations": "Tracks the installments and financial costs of the month, including commitments taken on earlier. Paying an installment does not free up this budget.",
+      "estimatedInterest": "Interest IncomeGuardian calculates for statements that haven't closed yet or that closed and you haven't confirmed with your bank. It's a projection: it doesn't use the budget until you confirm it.",
+      "overlap": "One transaction can use several budgets; their amounts do not add up."
+    },
+    "level": {
+      "none": "On track",
+      "warning": "Warning",
+      "critical": "Critical",
+      "exceeded": "Limit reached"
+    },
+    "scope": {
+      "allCards": "All your cards in {{currency}}",
+      "allSpending": "All spending this month"
+    },
+    "recurrence": {
+      "every": "Every month",
+      "until": "Every month until {{month}}",
+      "once": "Only {{month}}"
+    },
+    "breakdown": {
+      "directExpenses": "Direct expenses",
+      "installments": "Card purchase installments",
+      "interest": "Confirmed interest",
+      "fees": "Fees",
+      "estimatedInterest": "Estimated interest (unconfirmed)",
+      "purchases": "Purchases",
+      "cashAdvances": "Cash advances",
+      "previousInstallments": "Later installments of financed purchases",
+      "newInstallments": "First installment of new purchases",
+      "advanceInstallments": "Principal of cash advances and debt transfers",
+      "other": "Other"
+    },
+    "alerts": {
+      "label": "Budget alerts",
+      "reached": "“{{name}}” reached {{threshold}} % of its limit: {{consumption}} of {{limit}} used ({{percent}}).",
+      "exceeded": "“{{name}}” went over its limit by {{overrun}}: {{consumption}} of {{limit}} used ({{percent}}).",
+      "dismiss": "Dismiss the {{name}} alert"
+    },
+    "projection": {
+      "title": "Projection for the next {{count}} months",
+      "body": "Monthly spending and financial obligations with the installments already scheduled. It does not include purchases you have not made yet.",
+      "month": "Month",
+      "projected": "Projected",
+      "includesEstimates": "Includes estimated interest",
+      "empty": "No monthly spending or obligation budgets in these months."
+    },
+    "form": {
+      "newTitle": "New budget",
+      "newSubtitle": "Choose what you want to control and the monthly limit.",
+      "editSubtitle": "Change the limit, what it controls or its alerts.",
+      "notFoundTitle": "Budget not found",
+      "notFound": "That budget no longer exists or is not yours.",
+      "lockedNote": "This budget covers closed months. To keep what was closed unchanged, you can only edit its name, its alerts and its end month.",
+      "name": "Name",
+      "namePlaceholder": "For example, Household budget",
+      "nameRequired": "Enter a name for the budget.",
+      "nameTooLong": "The name can have up to {{max}} characters.",
+      "kind": "Budget type",
+      "kindHelpLabel": "How this budget type is calculated",
+      "includeAdvances": "Include cash advances",
+      "includeAdvancesHelp": "Cash advances are new debt even though they are not consumer spending.",
+      "amount": "Monthly limit",
+      "amountRequired": "Enter the limit.",
+      "amountPositive": "The limit must be greater than zero.",
+      "category": "Category",
+      "categories": "Categories",
+      "categoryHelp": "Pick one expense category.",
+      "categoriesHelp": "Pick two or more expense categories that will share the same limit.",
+      "categoryRequired": "Pick a category.",
+      "categoryGroupRequired": "Pick at least two categories. For just one, use “By category”.",
+      "accounts": "Accounts",
+      "cards": "Credit cards",
+      "accountsHelp": "Counts what leaves these accounts; transfers between your accounts do not count.",
+      "allCards": "All my cards in {{currency}}",
+      "someCards": "Only some cards",
+      "noAccounts": "You have no active accounts in {{currency}}.",
+      "noCards": "You have no active credit cards in {{currency}}.",
+      "accountsRequired": "Pick at least one account.",
+      "cardsRequired": "Pick at least one card, or choose all your cards.",
+      "period": "Period",
+      "recurring": "Repeat every month",
+      "recurringHelp": "Without repeating, the budget only applies to the chosen month.",
+      "start": "From",
+      "month": "Month",
+      "end": "Until (optional)",
+      "startRequired": "Pick the start month.",
+      "endBeforeStart": "The end month cannot be before the start month.",
+      "alerts": "Alerts",
+      "alertsEnabled": "Notify me when I get close to the limit",
+      "warning": "Warning (%)",
+      "critical": "Critical (%)",
+      "alertsHelp": "We also let you know at 100 %. Defaults: 70 % and 90 %.",
+      "thresholdsInvalid": "The warning must be between 1 and 99, and the critical level greater than the warning and below 100.",
+      "removeTitle": "Delete “{{name}}”?",
+      "removeBody": "Only the budget is deleted. Your transactions, installments and balances do not change.",
+      "removeConfirm": "Yes, delete",
+      "removing": "Deleting…",
+      "remove": "Delete budget",
+      "submit": "Save budget"
+    },
+    "estimateWarning": {
+      "tag": "Estimate warning",
+      "overrun": "If the estimated interest is confirmed, it would exceed by {{amount}}.",
+      "level": "If the estimated interest is confirmed, it would move to “{{level}}”.",
+      "help": "This warning uses estimated interest you haven't confirmed with your bank statement yet. It isn't a recognized overrun: confirm the interest on the card statement to know the real amount."
+    }
   }
 }

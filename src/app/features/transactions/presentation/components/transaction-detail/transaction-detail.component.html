@@ -220,7 +220,18 @@
                         </span>
                       </td>
                       <td class="px-3 py-2 text-right">{{ money(row.item.principal) }}</td>
-                      <td class="px-3 py-2 text-right text-ig-muted">{{ row.item.interest > 0 ? money(row.item.interest) : '—' }}</td>
+                      <td class="px-3 py-2 text-right text-ig-muted">
+                        {{ row.item.interest > 0 ? money(row.item.interest) : '—' }}
+                        @if (row.item.billedInterest !== null && row.item.billedInterest !== undefined) {
+                          <span data-testid="detail-billed-interest" class="block text-[12px] text-ig-text">
+                            {{ t('transactions.detail.billedInterest', { amount: money(row.item.billedInterest) }) }}
+                          </span>
+                        } @else if (row.item.interestStatus === 'pendingConfirmation' && row.item.interest > 0) {
+                          <span data-testid="detail-interest-pending" class="block text-[12px]">
+                            {{ t('transactions.detail.interestPending') }}
+                          </span>
+                        }
+                      </td>
                       <td class="px-3 py-2 text-right font-bold">{{ money(row.item.amount) }}</td>
                     </tr>
                   }

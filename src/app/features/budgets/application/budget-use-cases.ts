@@ -7,7 +7,9 @@ import {
   BudgetKey,
   BudgetMonth,
   BudgetMovement,
+  BudgetProjection,
   BudgetSummary,
+  BUDGET_PROJECTION_MONTHS_DEFAULT,
 } from '../domain/budget';
 import {
   BudgetCategoryOptionsRepository,
@@ -21,6 +23,16 @@ export class GetBudgetSummaryUseCase {
 
   execute(month: BudgetMonth): Observable<BudgetSummary> {
     return this.repository.summary(month);
+  }
+}
+
+@Injectable()
+export class GetBudgetProjectionUseCase {
+  private readonly repository = inject(BudgetRepository);
+
+  /** Consumo proyectado frente al límite de los próximos meses, desde `from` (o el mes en curso). */
+  execute(from: BudgetMonth | null, months: number = BUDGET_PROJECTION_MONTHS_DEFAULT): Observable<BudgetProjection> {
+    return this.repository.projection(from, months);
   }
 }
 

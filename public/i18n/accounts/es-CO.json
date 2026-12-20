@@ -150,7 +150,12 @@
     "ACCOUNT_CREDIT_LIMIT_INVALID": "El cupo debe ser mayor que 0. Déjalo vacío si no lo conoces.",
     "CREDIT_CARD_INITIAL_BALANCE_POSITIVE": "La deuda de una tarjeta no puede quedar como saldo a favor. Escríbela en positivo.",
     "ACCOUNT_NOT_CREDIT_CARD": "Esta cuenta no es una tarjeta de crédito.",
-    "ACCOUNT_CUSHION_CREDIT_CARD": "Una tarjeta de crédito no puede ser parte del colchón."
+    "ACCOUNT_CUSHION_CREDIT_CARD": "Una tarjeta de crédito no puede ser parte del colchón.",
+    "CARD_INSTALLMENT_NOT_FOUND": "No encontramos esa cuota en la tarjeta.",
+    "CARD_INTEREST_AMOUNT_INVALID": "El interés facturado debe ser 0 o mayor, con máximo 3 decimales.",
+    "CARD_INTEREST_NOT_BILLED_YET": "Ese extracto todavía no corta: el interés facturado se confirma después de la fecha de corte.",
+    "CARD_STATEMENT_INTEREST_BELOW_CONFIRMED": "El interés total del extracto no puede ser menor que la suma de los intereses ya confirmados por compra.",
+    "PERIOD_CLOSED": "El mes de corte o de vencimiento de este extracto está cerrado. Reábrelo para confirmar o corregir intereses."
   },
   "statement": {
     "breadcrumb": "Ruta",
@@ -186,7 +191,13 @@
       "installment": "Cuota",
       "principal": "Capital",
       "interest": "Interés",
-      "amount": "Valor"
+      "amount": "Valor",
+      "projectedInterest": "Interés proyectado",
+      "billedInterest": "Interés facturado",
+      "difference": "Diferencia",
+      "currentTotal": "Total vigente",
+      "interestStatus": "Estado del interés",
+      "actions": "Acciones"
     },
     "installmentOf": "{{number}} de {{total}}",
     "noDescription": "Sin descripción",
@@ -200,6 +211,59 @@
     "kinds": {
       "advance": "Avance",
       "fee": "Comisión"
+    },
+    "interest": {
+      "title": "Intereses del extracto",
+      "status": {
+        "projected": "Proyectado",
+        "pendingConfirmation": "Pendiente de confirmación",
+        "confirmed": "Confirmado"
+      },
+      "statusHelp": {
+        "projected": "El extracto aún no corta: este interés es un cálculo de IncomeGuardian, no un cobro del banco.",
+        "pendingConfirmation": "El extracto ya cortó: confirma el interés con tu extracto del banco. Mientras tanto se usa el estimado.",
+        "confirmed": "Valor informado por el banco en tu extracto. Es el que cuenta en tus gastos y presupuestos."
+      },
+      "helpLabel": "Qué significa {{name}}",
+      "projectedNote": "Los intereses de este extracto son estimaciones de IncomeGuardian. Podrás confirmarlos cuando corte.",
+      "pendingNote": "Este extracto ya cortó. Confirma los intereses con el extracto de tu banco, por compra o con el total.",
+      "lockedNote": "Los intereses de este extracto siguen sin confirmar, pero su mes está cerrado. Reábrelo para confirmarlos.",
+      "principal": "Capital",
+      "fees": "Comisiones",
+      "confirmed": "Intereses confirmados",
+      "estimated": "Intereses estimados (sin confirmar)",
+      "unallocated": "No distribuido entre compras",
+      "unallocatedHelp": "Parte del interés total del extracto que el banco no desglosó por compra. Cuenta como costo financiero del extracto.",
+      "difference": "Diferencia facturado − proyectado",
+      "projectedTotal": "Total proyectado",
+      "projectedTotalHelp": "El total con los intereses que calculó IncomeGuardian, antes de confirmar nada. Sirve para comparar.",
+      "totalEstimated": "Total (estimado)",
+      "totalConfirmed": "Total confirmado",
+      "payments": "Pagos",
+      "pending": "Pendiente",
+      "pendingEstimated": "Pendiente (estimado)",
+      "estimatedTag": "Estimado: incluye intereses sin confirmar",
+      "estimatedTotalHelp": "Este total usa intereses calculados por IncomeGuardian donde aún no confirmas el valor del banco. Puede cambiar al confirmarlos.",
+      "dueOn": "vence el {{date}}",
+      "noInterestCharged": "El banco no cobró interés",
+      "coveredByStatement": "Cubierto por el total del extracto",
+      "confirmItem": "Confirmar interés",
+      "correctItem": "Corregir interés",
+      "clearItem": "Quitar confirmación",
+      "confirmItemLabel": "Confirmar interés de {{name}}, cuota {{number}}",
+      "correctItemLabel": "Corregir interés de {{name}}, cuota {{number}}",
+      "clearItemLabel": "Quitar confirmación del interés de {{name}}, cuota {{number}}",
+      "itemInputLabel": "Interés facturado de {{name}}, cuota {{number}}",
+      "confirmStatement": "Confirmar interés total del extracto",
+      "correctStatement": "Corregir interés total del extracto",
+      "clearStatement": "Quitar interés total del extracto",
+      "statementInputLabel": "Interés total facturado en el extracto",
+      "statementHint": "Usa el total cuando tu banco no desglosa los intereses por compra. Lo confirmado por compra queda incluido en el total.",
+      "zeroHint": "Escribe 0 si el banco no cobró interés.",
+      "invalid": "Escribe un valor de 0 o mayor, con máximo 3 decimales.",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "cancel": "Cancelar"
     }
   }
 }

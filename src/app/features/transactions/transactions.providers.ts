@@ -1,6 +1,13 @@
 import { Provider } from '@angular/core';
 import {
   CategorizeTransactionUseCase,
+  CategorizeTransactionsUseCase,
+  ConfirmStoredDraftUseCase,
+  DeleteStoredDraftUseCase,
+  GetLastAccountsUseCase,
+  ListStoredDraftsUseCase,
+  SaveStoredDraftUseCase,
+  SuggestCategoryUseCase,
   CreateTransactionCategoryUseCase,
   CreateTransactionUseCase,
   DeleteTransactionUseCase,
@@ -12,15 +19,20 @@ import {
   ListTransactionAccountOptionsUseCase,
   ListTransactionCategoryOptionsUseCase,
   ListTransactionsUseCase,
+  GetBudgetPlanImpactUseCase,
 } from './application/transaction-use-cases';
 import {
   ExchangeRateRepository,
+  StoredDraftRepository,
   TransactionAccountOptionsRepository,
+  TransactionBudgetImpactRepository,
   TransactionCategoryOptionsRepository,
   TransactionRepository,
 } from './domain/transaction.repository';
+import { TransactionBudgetImpactHttpRepository } from './infrastructure/transaction-budget-impact-http.repository';
 import {
   ExchangeRateHttpRepository,
+  StoredDraftHttpRepository,
   TransactionAccountOptionsHttpRepository,
   TransactionCategoryOptionsHttpRepository,
   TransactionHttpRepository,
@@ -40,6 +52,14 @@ export const TRANSACTION_USE_CASES: Provider[] = [
   ListTransactionCategoryOptionsUseCase,
   CategorizeTransactionUseCase,
   CreateTransactionCategoryUseCase,
+  CategorizeTransactionsUseCase,
+  SuggestCategoryUseCase,
+  GetLastAccountsUseCase,
+  ListStoredDraftsUseCase,
+  SaveStoredDraftUseCase,
+  DeleteStoredDraftUseCase,
+  ConfirmStoredDraftUseCase,
+  GetBudgetPlanImpactUseCase,
 ];
 
 /**
@@ -52,6 +72,8 @@ export function provideTransactions(): Provider[] {
     { provide: TransactionAccountOptionsRepository, useClass: TransactionAccountOptionsHttpRepository },
     { provide: TransactionCategoryOptionsRepository, useClass: TransactionCategoryOptionsHttpRepository },
     { provide: ExchangeRateRepository, useClass: ExchangeRateHttpRepository },
+    { provide: StoredDraftRepository, useClass: StoredDraftHttpRepository },
+    { provide: TransactionBudgetImpactRepository, useClass: TransactionBudgetImpactHttpRepository },
     ...TRANSACTION_USE_CASES,
   ];
 }
