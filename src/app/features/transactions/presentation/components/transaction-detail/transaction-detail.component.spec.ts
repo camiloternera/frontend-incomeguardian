@@ -98,6 +98,67 @@ describe('TransactionDetailComponent', () => {
     expect(query(element, 'transaction-detail')?.textContent).toContain('24.5% EA');
   });
 
+  describe('financing (phase 07)', () => {
+    const FINANCING = {
+      rateKind: 'known' as const,
+      rateSource: 'cardReference' as const,
+      rateType: null,
+      amortizationMethod: 'constantPrincipal' as const,
+      promotion: 'interestFreeInstallments' as const,
+      promotionInstallments: 2,
+      promotionAnnualRate: null,
+      projectionIncomplete: false,
+      scheduleStatus: 'pendingBankConfirmation' as const,
+    };
+
+    it('shows the rate, its source, the method, the promotion and a schedule waiting for the bank', async () => {
+      fakes.transactions.transactions[fakes.transactions.transactions.length - 1].financing = FINANCING;
+      const { element } = await open('/transactions/41');
+
+      expect(text(element, 'detail-financing-rate')).toContain('24.5% EA');
+      expect(text(element, 'detail-financing-rate')).toContain('Card rate');
+      expect(text(element, 'detail-financing-method')).toContain('Constant principal');
+      expect(text(element, 'detail-financing-promotion')).toContain('First 2 installments interest-free');
+      expect(query(element, 'detail-financing-pending')).toBeTruthy();
+      expect(query(element, 'detail-financing-incomplete')).toBeNull();
+      expect(query(element, 'detail-financing-link')?.getAttribute('href')).toBe('/accounts/20/financing');
+    });
+
+    it('marks an unknown rate as incomplete instead of showing 0%', async () => {
+      const purchase = fakes.transactions.transactions[fakes.transactions.transactions.length - 1];
+      purchase.annualInterestRate = null;
+      purchase.financing = { ...FINANCING, rateKind: 'unknown', rateSource: null, promotion: null, projectionIncomplete: true, scheduleStatus: 'confirmed' };
+      purchase.schedule = SCHEDULE.map((row) => ({ ...row, interest: 0, annualRate: null, rateUnknown: true }));
+      const { element } = await open('/transactions/41');
+
+      expect(text(element, 'detail-financing-rate')).toContain('Unknown');
+      expect(text(element, 'detail-financing-rate')).not.toContain('0%');
+      expect(query(element, 'detail-financing-incomplete')).toBeTruthy();
+      expect(element.querySelectorAll('[data-testid="detail-rate-unknown"]')).toHaveLength(4);
+    });
+
+    it('sends an existing debt to the card financing instead of editing it', async () => {
+      fakes.transactions.transactions[fakes.transactions.transactions.length - 1].isPreexistingDebt = true;
+      const { element } = await open('/transactions/41');
+
+      expect(query(element, 'detail-preexisting-debt')?.textContent).toContain('a debt the card already had');
+      expect(query(element, 'detail-edit')).toBeNull();
+    });
+
+    it('sends a purchase with prepayments to the card financing instead of calling it a closed month', async () => {
+      const last = fakes.transactions.transactions[fakes.transactions.transactions.length - 1];
+      last.canModify = false;
+      last.hasPrepayments = true;
+      const { element } = await open('/transactions/41');
+
+      expect(query(element, 'detail-has-prepayments')?.textContent).toContain('recorded prepayments');
+      expect(query(element, 'detail-prepayments-financing')?.getAttribute('href')).toBe(`/accounts/${last.fromAccountId}/financing`);
+      expect(query(element, 'detail-edit')).toBeNull();
+      expect(query(element, 'detail-delete')).toBeNull();
+      expect(query(element, 'detail-locked')).toBeNull();
+    });
+  });
+
   it('marks each installment as billed, current or pending', async () => {
     const { element } = await open('/transactions/41');
 
@@ -286,6 +347,15 @@ describe('TransactionDetailComponent', () => {
       expect(text(element, 'detail-edit')).toBe('Edit');
       expect(text(element, 'detail-delete')).toBe('Delete');
       expect(query(element, 'detail-locked')).toBeNull();
+    });
+
+    it('offers to make the movement recurring, passing its id and type', async () => {
+      const { element } = await open('/transactions/41');
+
+      expect(query(element, 'detail-make-recurring')?.getAttribute('href')).toMatch(
+        /^\/recurrences\/new\?fromTransaction=41&type=(income|expense|transfer)$/,
+      );
+      expect(text(element, 'detail-make-recurring')).toBe('Make recurring');
     });
 
     it('explains why a locked transaction cannot change', async () => {

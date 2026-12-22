@@ -28,6 +28,8 @@
     </button>
   </div>
 
+  <app-unconfirmed-submission [exceptKey]="idempotencyKey()" />
+
   @if (saved(); as done) {
     @let message = savedMessage(done);
     <div
@@ -161,7 +163,7 @@
           <select
             id="quick-installments"
             data-testid="quick-installments"
-            class="min-h-11 rounded-lg border border-ig-border bg-ig-surface px-3 text-[14px] text-ig-text focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+            class="min-h-11 rounded-lg border border-ig-border bg-ig-surface px-3 text-[16px] text-ig-text focus-visible:outline-2 lg:text-[14px] focus-visible:outline-ig-accent focus-visible:outline-offset-2"
             formControlName="installments"
           >
             @for (count of installmentChoices; track count) {
@@ -181,7 +183,7 @@
         <input
           id="quick-description"
           data-testid="quick-description"
-          class="min-h-11 rounded-lg border border-ig-border bg-ig-surface px-3 text-[14px] text-ig-text placeholder:text-ig-muted focus-visible:border-ig-accent focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+          class="min-h-11 rounded-lg border border-ig-border bg-ig-surface px-3 text-[16px] text-ig-text lg:text-[14px] placeholder:text-ig-muted focus-visible:border-ig-accent focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
           formControlName="description"
           type="text"
           autocomplete="off"
@@ -199,7 +201,7 @@
               <span class="ml-auto flex gap-1">
                 <button
                   data-testid="quick-suggestion-use"
-                  class="min-h-9 rounded-md border border-ig-border bg-transparent px-3 text-[13px] font-bold text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                  class="min-h-11 rounded-md border border-ig-border bg-transparent px-3 text-[13px] font-bold text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
                   type="button"
                   (click)="useSuggestion()"
                 >
@@ -207,7 +209,7 @@
                 </button>
                 <button
                   data-testid="quick-suggestion-dismiss"
-                  class="min-h-9 rounded-md border-0 bg-transparent px-3 text-[13px] text-ig-muted hover:text-ig-text focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                  class="min-h-11 rounded-md border-0 bg-transparent px-3 text-[13px] text-ig-muted hover:text-ig-text focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
                   type="button"
                   [attr.aria-label]="t('transactions.quick.dismissSuggestionLabel', { name: suggestion.categoryName })"
                   (click)="dismissSuggestion()"
@@ -236,6 +238,12 @@
       </div>
 
       <p class="m-0 text-[13px] text-ig-muted" data-testid="quick-date">{{ t('transactions.quick.today') }}</p>
+
+      <!-- Impacto en depósitos de bajo monto: informativo, nunca bloquea guardar -->
+      <app-low-amount-impact [request]="lowAmountImpactRequest()" />
+
+      <!-- GMF (4×1000) estimado (fase 09): informativo; permite confirmar el cobro real al guardar -->
+      <app-gmf-preview idPrefix="quick-gmf" [request]="gmfPreviewRequest()" [(choice)]="gmfChoice" [(invalid)]="gmfInvalid" />
 
       @if (showNoInterestPrompt()) {
         <div

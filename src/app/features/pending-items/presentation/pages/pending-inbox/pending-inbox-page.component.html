@@ -1,0 +1,198 @@
+@let field =
+  'min-h-11 w-full rounded-lg border border-ig-border bg-ig-canvas px-3 text-[16px] text-ig-text outline-none focus-visible:border-ig-accent focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 lg:text-[14px]';
+@let btn =
+  'inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-border bg-transparent px-4 text-[14px] font-bold text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2';
+
+<div *transloco="let t" data-testid="pending-inbox-page" [attr.data-theme]="theme()">
+  <div class="mx-auto flex w-full max-w-[960px] flex-col gap-6 px-4 pb-10 pt-6 sm:px-8 sm:pt-8">
+    <header class="flex flex-col gap-2">
+      <h1 class="m-0 text-[28px] font-bold leading-[1.05] tracking-[-0.03em] sm:text-[34px]">
+        {{ t('pending.title') }}
+      </h1>
+      <p class="m-0 max-w-[640px] text-[15px] text-ig-muted">{{ t('pending.subtitle') }}</p>
+    </header>
+
+    <section class="flex flex-col gap-4" [attr.aria-label]="t('pending.filters.label')">
+      <div class="flex flex-wrap gap-2" role="group" [attr.aria-label]="t('pending.filters.types')">
+        <button
+          data-testid="pending-filter-all"
+          type="button"
+          class="inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-[13px] focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+          [class]="
+            query().types.length === 0
+              ? 'border-ig-accent bg-ig-surface-raised font-bold text-ig-text'
+              : 'border-ig-border bg-transparent text-ig-text hover:bg-ig-surface-raised'
+          "
+          [attr.aria-pressed]="query().types.length === 0"
+          (click)="clearTypes()"
+        >
+          {{ t('pending.filters.all') }}
+        </button>
+        @for (item of counts(); track item.kind) {
+          <button
+            [attr.data-testid]="'pending-filter-' + item.kind"
+            type="button"
+            class="inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-[13px] focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+            [class]="
+              isSelected(item.kind)
+                ? 'border-ig-accent bg-ig-surface-raised font-bold text-ig-text'
+                : 'border-ig-border bg-transparent text-ig-text hover:bg-ig-surface-raised'
+            "
+            [attr.aria-pressed]="isSelected(item.kind)"
+            (click)="toggle(item.kind)"
+          >
+            {{ t('pending.kinds.' + item.kind) }}
+            <span class="tabular-nums text-ig-muted">{{ item.count }}</span>
+          </button>
+        }
+      </div>
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:max-w-[560px]">
+        <div class="flex flex-col gap-1">
+          <label for="pending-account" class="text-[13px] font-bold">{{
+            t('pending.filters.account')
+          }}</label>
+          <select
+            id="pending-account"
+            data-testid="pending-account"
+            [class]="field"
+            [formControl]="accountControl"
+          >
+            <option [ngValue]="null">{{ t('pending.filters.allAccounts') }}</option>
+            @for (account of accounts(); track account.id) {
+              <option [ngValue]="account.id">{{ account.name }}</option>
+            }
+          </select>
+        </div>
+        <div class="flex flex-col gap-1">
+          <label for="pending-sort" class="text-[13px] font-bold">{{
+            t('pending.filters.sort')
+          }}</label>
+          <select
+            id="pending-sort"
+            data-testid="pending-sort"
+            [class]="field"
+            [formControl]="sortControl"
+          >
+            @for (sort of sorts; track sort) {
+              <option [ngValue]="sort">{{ t('pending.sorts.' + sort) }}</option>
+            }
+          </select>
+        </div>
+      </div>
+    </section>
+
+    @switch (status()) {
+      @case ('loading') {
+        <p class="m-0 text-[14px] text-ig-muted" role="status">{{ t('pending.loading') }}</p>
+      }
+      @case ('error') {
+        <div
+          class="flex flex-col items-start gap-4 rounded-lg border border-ig-border bg-ig-surface px-6 py-8"
+        >
+          <p data-testid="pending-error" class="m-0 text-[14px]" role="alert">{{ loadError() }}</p>
+          <button [class]="btn" type="button" (click)="load()">{{ t('pending.retry') }}</button>
+        </div>
+      }
+      @default {
+        @if (inbox(); as data) {
+          <p data-testid="pending-total" class="m-0 text-[14px] text-ig-muted" role="status">
+            {{ t(required() === 1 ? 'pending.totalOne' : 'pending.total', { count: required() }) }}
+          </p>
+          @if (data.items.length) {
+            <ul class="m-0 flex list-none flex-col gap-2 p-0">
+              @for (item of data.items; track item.key) {
+                @let target = link(item);
+                <li data-testid="pending-item" [attr.data-kind]="item.kind">
+                  <a
+                    class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 rounded-lg border bg-ig-surface px-4 py-3 text-ig-text no-underline hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                    [class]="item.priority === 'high' ? 'border-ig-warning' : 'border-ig-border'"
+                    [routerLink]="target.commands"
+                    [queryParams]="target.queryParams"
+                  >
+                    <span class="flex min-w-0 flex-col gap-1">
+                      <span class="inline-flex flex-wrap items-center gap-2 text-[12px]">
+                        <span class="font-bold">{{ t('pending.kinds.' + item.kind) }}</span>
+                        <span
+                          data-testid="pending-priority"
+                          class="rounded-full border border-ig-border px-2 py-0.5 text-ig-muted"
+                          >{{ t('pending.priorities.' + item.priority) }}</span
+                        >
+                        @if (item.optional) {
+                          <span
+                            data-testid="pending-optional"
+                            class="rounded-full border border-ig-border px-2 py-0.5 text-ig-muted"
+                            >{{ t('pending.optional') }}</span
+                          >
+                        }
+                      </span>
+                      <strong class="break-words text-[15px]">{{ title(item) }}</strong>
+                      <span class="text-[13px] text-ig-muted">
+                        {{ t('pending.actions.' + item.kind) }}
+                        @if (item.accountName) {
+                          · {{ item.accountName }}
+                        }
+                        @if (item.secondaryAccountName) {
+                          → {{ item.secondaryAccountName }}
+                        }
+                      </span>
+                      @if (item.date) {
+                        <span
+                          data-testid="pending-when"
+                          class="text-[13px]"
+                          [class.font-bold]="(item.daysUntil ?? 0) < 0"
+                        >
+                          {{ day(item.date) }}
+                          @if (when(item); as relative) {
+                            · {{ relative }}
+                          }
+                        </span>
+                      }
+                    </span>
+                    @if (money(item); as amount) {
+                      <span class="flex flex-col items-end text-right">
+                        <span class="text-[12px] text-ig-muted">{{
+                          t('pending.amountLabels.' + item.kind)
+                        }}</span>
+                        <strong
+                          data-testid="pending-amount"
+                          class="whitespace-nowrap text-[15px] tabular-nums"
+                          >{{ amount }}</strong
+                        >
+                      </span>
+                    }
+                  </a>
+                </li>
+              }
+            </ul>
+          } @else {
+            <div
+              data-testid="pending-empty"
+              class="flex flex-col items-start gap-2 rounded-lg border border-ig-border bg-ig-surface px-6 py-8"
+            >
+              <p class="m-0 text-[15px] font-bold">{{ t('pending.empty') }}</p>
+              <p class="m-0 text-[14px] text-ig-muted">{{ t('pending.emptyHint') }}</p>
+            </div>
+          }
+          @if (
+            data.uncategorizedTotal > 0 &&
+            (query().types.length === 0 || isSelected('uncategorized'))
+          ) {
+            <p data-testid="pending-uncategorized-total" class="m-0 text-[13px] text-ig-muted">
+              {{
+                data.uncategorizedTotal === 1
+                  ? t('pending.uncategorizedTotalOne')
+                  : t('pending.uncategorizedTotal', { count: data.uncategorizedTotal })
+              }}
+              <a
+                class="text-ig-text underline underline-offset-2"
+                routerLink="/transactions"
+                [queryParams]="{ category: 'uncategorized', from: uncategorizedFrom }"
+                >{{ t('pending.uncategorizedLink') }}</a
+              >
+            </p>
+          }
+        }
+      }
+    }
+  </div>
+</div>

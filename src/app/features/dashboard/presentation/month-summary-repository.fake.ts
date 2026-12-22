@@ -37,6 +37,10 @@ export function sampleHorizon(request: HorizonRequest | null = null, today = tod
     isFallback: type === 'NextIncome',
     expectedIncomeDay: null,
     nextIncomeDate: null,
+    nextIncomeSource: null,
+    awaitedIncomeDate: null,
+    lookAheadEndDate: null,
+    pendingIncomes: [],
   };
 }
 
@@ -59,6 +63,8 @@ export function sampleCop(month: SummaryMonth): CurrencyMonth {
     voluntaryReserves: 0,
     availableToSpend: 3_800_000,
     availableIsEstimated: false,
+    incompleteProjections: 0,
+    dueAfterHorizon: null,
     breakdown: {
       direct: 1_500_000,
       installmentPrincipal: 200_000,
@@ -87,6 +93,8 @@ export function sampleCop(month: SummaryMonth): CurrencyMonth {
       toCushion: 0,
       fromCushion: 0,
       cardAdvances: 0,
+      taxes: 0,
+      taxRefunds: 0,
       inflow: 4_500_000,
       outflow: 1_500_000,
       net: 3_000_000,
@@ -101,6 +109,7 @@ export function sampleCop(month: SummaryMonth): CurrencyMonth {
       { categoryId: 2, name: 'Comida y mercado', type: 'expense', spent: 350_000 },
       { categoryId: null, name: 'Sin categorizar', type: 'expense', spent: 200_000 },
     ],
+    recurring: null,
   };
 }
 
@@ -122,7 +131,7 @@ export function sampleUsd(month: SummaryMonth): CurrencyMonth {
     availableToSpend: 900,
     breakdown: { direct: 300, installmentPrincipal: 0, interest: 0, fees: 0, taxes: 0, total: 300, estimatedInterest: 0 },
     obligations: [],
-    flow: { income: 1_200, expenses: 300, cardPayments: 0, toCushion: 0, fromCushion: 0, cardAdvances: 0, inflow: 1_200, outflow: 300, net: 900 },
+    flow: { income: 1_200, expenses: 300, cardPayments: 0, toCushion: 0, fromCushion: 0, cardAdvances: 0, taxes: 0, taxRefunds: 0, inflow: 1_200, outflow: 300, net: 900 },
     history: historyEndingIn(month, [[1_200, 300, 1_200, 300]]),
     categories: [{ categoryId: 7, name: 'Software', type: 'expense', spent: 300 }],
   };

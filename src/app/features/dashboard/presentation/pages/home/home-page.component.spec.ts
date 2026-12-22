@@ -24,6 +24,8 @@ import {
 import { MonthSummaryRepository } from '../../../domain/month-summary.repository';
 import { RECENT_MOVEMENTS_LIMIT, RecentMovement } from '../../../domain/recent-movement';
 import { RecentMovementsRepository } from '../../../domain/recent-movements.repository';
+import { PendingSummaryRepository } from '../../../domain/pending-summary.repository';
+import { FakePendingSummaryRepository, pendingSummaryItem } from '../../pending-summary-repository.fake';
 import { FakeCushionRepository, sampleCushion } from '../../cushion-repository.fake';
 import { FakeMonthSummaryRepository, sampleCop, sampleHorizon, sampleMonthlyExpenses, sampleUsd } from '../../month-summary-repository.fake';
 import { FakeRecentMovementsRepository, daysBefore, recentMovement } from '../../recent-movements-repository.fake';
@@ -83,9 +85,10 @@ interface Setup {
   periods?: FakePeriodRepository;
   summaries?: MonthSummaryRepository;
   recent?: RecentMovementsRepository;
+  pending?: PendingSummaryRepository;
 }
 
-async function setup({ cushion = new FakeCushionRepository(), periods = new FakePeriodRepository(), summaries, recent }: Setup = {}) {
+async function setup({ cushion = new FakeCushionRepository(), periods = new FakePeriodRepository(), summaries, recent, pending }: Setup = {}) {
   const fake = new FakeMonthSummaryRepository();
 
   await TestBed.configureTestingModule({
@@ -97,6 +100,7 @@ async function setup({ cushion = new FakeCushionRepository(), periods = new Fake
       { provide: CushionRepository, useValue: cushion },
       { provide: MonthSummaryRepository, useValue: summaries ?? fake },
       { provide: RecentMovementsRepository, useValue: recent ?? new FakeRecentMovementsRepository(TODAY) },
+      { provide: PendingSummaryRepository, useValue: pending ?? new FakePendingSummaryRepository() },
     ],
   }).compileComponents();
 
@@ -592,6 +596,77 @@ describe('HomePageComponent', () => {
     });
   });
 
+  describe('phase 10: recurring and pending', () => {
+    it('shows the recurring projection labeled as a projection, with the figures of the API', async () => {
+      await setupWith({
+        ...summaryWith({
+          ...cop(),
+          recurring: {
+            expectedIncome: 4_500_000,
+            expectedIncomeCount: 1,
+            overdueIncome: 4_500_000,
+            overdueIncomeCount: 1,
+            knownObligations: 1_500_000,
+            knownObligationCount: 1,
+            expectedExpenses: 0,
+            expectedExpenseCount: 0,
+            unknownAmountCount: 1,
+            excludedCount: 0,
+            availableAfterObligations: 1_000_000,
+            availableAfterExpected: null,
+          },
+        }),
+      });
+      const { element } = render();
+
+      expect(text(element, 'recurring-projection')).toContain('Projection');
+      expect(text(element, 'recurring-overdue-income')).toContain('4,500,000');
+      expect(text(element, 'recurring-after-obligations')).toContain('1,000,000');
+      expect(element.querySelector('[data-testid="recurring-after-expected"]')).toBeNull();
+      expect(text(element, 'recurring-unknown')).toContain('1 variable recurring movement');
+    });
+
+    it('hides the projection when the API sends none', async () => {
+      await setupWith(summaryWith(cop()));
+      const { element } = render();
+
+      expect(element.querySelector('[data-testid="recurring-projection"]')).toBeNull();
+    });
+
+    it('lists the pending incomes of the horizon as expected, not received', async () => {
+      await setupWith({
+        ...summaryWith(cop()),
+        horizon: {
+          ...sampleHorizon(),
+          nextIncomeDate: MONTH_END,
+          nextIncomeSource: 'recurring',
+          pendingIncomes: [
+            { occurrenceId: 5, name: 'Salario', expectedDate: MONTH_END, amount: 4_500_000, currency: 'COP', isOverdue: true },
+            { occurrenceId: 6, name: 'Freelance', expectedDate: MONTH_END, amount: null, currency: 'COP', isOverdue: false },
+          ],
+        },
+      });
+      const { element } = render();
+
+      expect(text(element, 'horizon-next-income-recurring')).toContain('based on your recurring income');
+      const incomes = element.querySelectorAll('[data-testid="horizon-pending-income"]');
+      expect(incomes).toHaveLength(2);
+      expect(incomes[0].textContent).toContain('Expected income overdue: Salario');
+      expect(incomes[1].textContent).toContain('Expected income pending: Freelance, amount to confirm');
+      expect(incomes[0].querySelector('a')?.getAttribute('href')).toBe('/recurrences/upcoming?occurrence=5');
+    });
+
+    it('shows the pending summary card', async () => {
+      const pending = new FakePendingSummaryRepository();
+      pending.current = { total: 3, high: 1, top: [pendingSummaryItem()] };
+      await setup({ pending });
+      const { element } = render();
+
+      expect(text(element, 'pending-summary-total')).toContain('3 pending items need action');
+      expect(element.querySelectorAll('[data-testid="pending-summary-item"]')).toHaveLength(1);
+    });
+  });
+
   describe('with a known next income', () => {
     it('shows the next income date', async () => {
       await setupWith({
@@ -604,6 +679,26 @@ describe('HomePageComponent', () => {
         `Your next income arrives on ${formatDate(`${MONTH_END}T00:00:00`, 'MMMM d', 'en-US')}.`,
       );
       expect(element.querySelector('[data-testid="horizon-fallback"]')).toBeNull();
+    });
+
+    it('explains that an unconfirmed income holds the period at today and what is due after', async () => {
+      const today = sampleHorizon().startDate;
+      await setupWith({
+        ...summaryWith(cop({ dueAfterHorizon: 281_390 })),
+        horizon: {
+          ...sampleHorizon(),
+          type: 'NextIncome',
+          requestedType: 'NextIncome',
+          isFallback: false,
+          endDate: today,
+          awaitedIncomeDate: today,
+          lookAheadEndDate: MONTH_END,
+        },
+      });
+      const { element } = render();
+
+      expect(text(element, 'horizon-awaited-income')).toContain("hasn't been confirmed yet");
+      expect(text(element, 'horizon-due-after')).toContain('$281,390');
     });
   });
 
@@ -654,6 +749,23 @@ describe('HomePageComponent', () => {
         "interest IncomeGuardian calculated that you haven't confirmed",
       );
       expect(text(element, 'secondary-total-debt-estimated')).toBe('Includes $9,000 of unconfirmed estimated interest');
+    });
+
+    it('flags an incomplete projection when some purchase has an unknown rate (phase 07)', async () => {
+      await setupWith(summaryWith(cop({ incompleteProjections: 2 })));
+      const { element } = render();
+
+      expect(text(element, 'hero-incomplete-projections')).toBe('Incomplete projection');
+      expect(element.querySelector('[data-testid="tooltip-incomplete-projections"] [data-testid="info-tooltip-panel"]')?.textContent).toContain(
+        '2 financed purchases',
+      );
+    });
+
+    it('does not flag an incomplete projection when every rate is known (phase 07)', async () => {
+      await setupWith(summaryWith(cop()));
+      const { element } = render();
+
+      expect(element.querySelector('[data-testid="hero-incomplete-projections"]')).toBeNull();
     });
 
     it('does not mark the available as estimated when everything is confirmed (phase 06)', async () => {
@@ -1267,6 +1379,20 @@ describe('HomePageComponent', () => {
 
       expect(rows(element)[0]).toMatch(/^Avance viaje \|/);
       expect(rows(element)[1]).toMatch(/^Comisión Visa \|/);
+    });
+
+    it('names the GMF charge and refund instead of an advance fee', async () => {
+      const recent = new FakeRecentMovementsRepository(TODAY);
+      recent.movements = [
+        recentMovement(TODAY, { id: 1, categoryName: 'Impuestos', taxNature: 'gmfCharge' }),
+        recentMovement(TODAY, { id: 2, kind: 'income', categoryName: 'Reintegros de impuestos', taxNature: 'gmfRefund' }),
+      ];
+      await setup({ recent });
+      TestBed.inject(LanguageService).setLanguage('es-CO');
+      const { element } = render();
+
+      expect(rows(element)[0]).toMatch(/^Impuesto GMF \(4×1000\) \|/);
+      expect(rows(element)[1]).toMatch(/^Reintegro del GMF \|/);
     });
 
     it('names an advance and its fee in Spanish', async () => {

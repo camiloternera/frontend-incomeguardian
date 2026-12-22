@@ -32,6 +32,7 @@ import {
   TransactionAccountOption,
   TransactionCategoryOption,
   TransactionDraft,
+  TransactionGmfChoice,
   TransactionPrefill,
   categoryAppliesTo,
   isUsableAccount,
@@ -41,7 +42,13 @@ import { TransactionError, TransactionErrorCode } from '../../../domain/transact
 import { PREFILL_STATE_KEY, newIdempotencyKey } from '../../idempotency-key';
 import { currencySymbol, formatMoney } from '../../money-format';
 import { TransactionWorkspace } from '../../transaction-workspace';
+import { UnconfirmedSubmissions } from '../../unconfirmed-submissions';
 import { amountValidator, parseAmount } from '../../validators/amount.validator';
+import { LowAmountImpactRequest } from '../../../domain/low-amount-impact';
+import { LowAmountImpactComponent } from '../low-amount-impact/low-amount-impact.component';
+import { GmfPreviewComponent } from '../gmf-preview/gmf-preview.component';
+import { UnconfirmedSubmissionComponent } from '../unconfirmed-submission/unconfirmed-submission.component';
+import { GmfPreviewRequest } from '../../../domain/gmf-preview';
 
 /** Tipos que admite el registro rápido; una transferencia se registra con «Más opciones». */
 export type QuickType = 'expense' | 'income';
@@ -61,7 +68,7 @@ export const SUGGESTION_DEBOUNCE_MS = 400;
  */
 @Component({
   selector: 'app-quick-entry',
-  imports: [ReactiveFormsModule, TranslocoDirective, SelectComponent, MoneyInputDirective, LucideX, LucideSparkles],
+  imports: [ReactiveFormsModule, TranslocoDirective, SelectComponent, MoneyInputDirective, LucideX, LucideSparkles, LowAmountImpactComponent, GmfPreviewComponent, UnconfirmedSubmissionComponent],
   templateUrl: './quick-entry.component.html',
   host: { class: 'block' },
 })
@@ -73,6 +80,7 @@ export class QuickEntryComponent {
   private readonly getLastAccounts = inject(GetLastAccountsUseCase);
   private readonly suggestCategory = inject(SuggestCategoryUseCase);
   private readonly workspace = inject(TransactionWorkspace, { optional: true });
+  private readonly submissions = inject(UnconfirmedSubmissions);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly transloco = inject(TranslocoService);
@@ -111,7 +119,11 @@ export class QuickEntryComponent {
    * Clave de idempotencia del movimiento que se está registrando: se repite en los reintentos y se
    * cambia al guardarlo, así dos compras iguales y legítimas no se confunden con un reintento.
    */
-  private idempotencyKey = newIdempotencyKey();
+  protected readonly idempotencyKey = signal(newIdempotencyKey());
+  /**
+   * Fecha del envío que quedó sin respuesta: su reintento la conserva aunque pase la medianoche. null si no hay ninguno.
+   */
+  private unansweredDate: string | null = null;
 
   protected readonly form = this.formBuilder.group({
     amount: ['', amountValidator],
@@ -155,8 +167,44 @@ export class QuickEntryComponent {
   );
   protected readonly currency = computed(() => this.selectedAccount()?.currency ?? 'COP');
   protected readonly symbol = computed(() => currencySymbol(this.currency(), this.locale()));
-  /** Un gasto con tarjeta puede diferirse a cuotas, como en el formulario completo. */
+  /**
+   * Movimiento para el aviso de impacto en los depósitos de bajo monto (fase 08): la fecha es hoy, así que se envía sin
+   * fecha y el backend usa la de ahora. null mientras falte un monto válido o la cuenta. Nunca bloquea el guardado.
+   */
+  protected readonly lowAmountImpactRequest = computed<LowAmountImpactRequest | null>(() => {
+    const value = this.value();
+    const amount = parseAmount(value.amount);
+    const account = this.selectedAccount();
+
+    if (amount === null || !(amount > 0) || !account) {
+      return null;
+    }
+
+    const income = this.type() === 'income';
+
+    return {
+      type: this.type(),
+      fromAccountId: income ? null : account.id,
+      toAccountId: income ? account.id : null,
+      amount,
+      date: null,
+      excludeTransactionId: null,
+    };
+  });
+
   protected readonly isCardExpense = computed(() => this.type() === 'expense' && this.selectedAccount()?.isCreditCard === true);
+
+  /**
+   * Fase 09: movimiento para la estimación del GMF. Solo un gasto puede causarlo en el registro rápido (un ingreso no
+   * es disposición); el backend decide si aplica según la cuenta. Nunca bloquea el guardado.
+   */
+  protected readonly gmfPreviewRequest = computed<GmfPreviewRequest | null>(() =>
+    this.type() === 'expense' ? this.lowAmountImpactRequest() : null,
+  );
+  /** Fase 09: GMF que se confirma al guardar; null = queda estimado y pendiente de confirmar. */
+  protected readonly gmfChoice = signal<TransactionGmfChoice | null>(null);
+  /** Se eligió «ya lo cobró» con un importe que no es válido: no se guarda como si no se hubiera elegido. */
+  protected readonly gmfInvalid = signal(false);
 
   /**
    * Compra con tarjeta a 2 cuotas o más: el registro rápido no tiene tasa, así que no se asume en silencio que no
@@ -305,7 +353,7 @@ export class QuickEntryComponent {
     this.form.markAllAsTouched();
     const draft = this.draft();
 
-    if (draft === null) {
+    if (draft === null || this.gmfInvalid()) {
       return;
     }
 
@@ -317,12 +365,16 @@ export class QuickEntryComponent {
     const account = this.selectedAccount();
     this.askingNoInterest.set(false);
     this.isSubmitting.set(true);
+    this.formError.set('');
+    const key = this.idempotencyKey();
+    this.submissions.start(key, draft, account?.currency ?? 'COP');
     this.createTransaction
-      .execute(draft, this.idempotencyKey)
+      .execute(draft, key)
       .pipe(finalize(() => this.isSubmitting.set(false)))
       .subscribe({
         next: (transaction) => {
-          this.idempotencyKey = newIdempotencyKey();
+          this.submissions.finish(key);
+          this.renewKey();
           this.saved.set({
             kind: 'transaction',
             transaction,
@@ -334,7 +386,7 @@ export class QuickEntryComponent {
           this.loadAccounts();
           this.lastAccounts.update((last) => last && this.remember(last, transaction));
         },
-        error: (error: unknown) => this.handleError(error),
+        error: (error: unknown) => this.handleError(error, draft.date),
       });
   }
 
@@ -384,8 +436,9 @@ export class QuickEntryComponent {
       description: value.description.trim() || null,
       installments: this.isCardExpense() ? value.installments : null,
       annualInterestRate: null,
-      day: null,
+      day: this.unansweredDate?.slice(0, 10) ?? null,
       draftId: null,
+      idempotencyKey: this.unansweredDate === null ? null : this.idempotencyKey(),
       ...(askInterestRate && this.isCardExpense() && value.installments > 1 ? { askInterestRate: true } : {}),
     };
 
@@ -403,7 +456,7 @@ export class QuickEntryComponent {
     this.form.reset({ amount: '', accountId, description: '', categoryId: null, installments: 1 });
     this.noInterestConfirmed.set(false);
     this.askingNoInterest.set(false);
-    this.idempotencyKey = newIdempotencyKey();
+    this.renewKey();
     setTimeout(() => this.amountInput()?.nativeElement.focus());
   }
 
@@ -467,7 +520,7 @@ export class QuickEntryComponent {
 
     const base = {
       amount,
-      date: todayUtcIso(),
+      date: this.unansweredDate ?? todayUtcIso(),
       categoryId: value.categoryId,
       description: value.description,
     };
@@ -480,6 +533,7 @@ export class QuickEntryComponent {
           fromAccountId: value.accountId,
           installments: this.isCardExpense() ? value.installments : 1,
           annualInterestRate: null,
+          ...(this.gmfChoice() ? { gmf: this.gmfChoice() } : {}),
         };
   }
 
@@ -524,10 +578,25 @@ export class QuickEntryComponent {
       .subscribe((categories) => this.categoryOptions.set(categories));
   }
 
-  private handleError(error: unknown): void {
+  private renewKey(): void {
+    this.idempotencyKey.set(newIdempotencyKey());
+    this.unansweredDate = null;
+  }
+
+  private handleError(error: unknown, date: string): void {
+    // Sin respuesta no se sabe si quedó guardado: se conserva el envío para repetirlo con la misma clave.
+    if (error instanceof TransactionError && error.outcomeUnknown) {
+      this.unansweredDate = date;
+      this.formError.set(this.transloco.translate('transactions.unconfirmed.retryHere'));
+      return;
+    }
+
+    this.submissions.finish(this.idempotencyKey());
+    this.unansweredDate = null;
+
     // La clave ya registró otro movimiento con otros datos: el próximo envío cuenta como nuevo.
     if (error instanceof TransactionError && error.code === TransactionErrorCode.IdempotencyConflict) {
-      this.idempotencyKey = newIdempotencyKey();
+      this.renewKey();
     }
 
     // La cuenta pudo cambiar (desactivada, sin saldo en otro dispositivo): se recargan las opciones.

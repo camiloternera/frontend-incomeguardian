@@ -1,0 +1,119 @@
+@let btn =
+  'inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-border bg-transparent px-4 text-[14px] font-bold text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2';
+
+<div *transloco="let t" data-testid="recurrence-list-page" [attr.data-theme]="theme()">
+  <div class="mx-auto flex w-full max-w-[960px] flex-col gap-6 px-4 pb-10 pt-6 sm:px-8 sm:pt-8">
+    <app-recurrence-tabs />
+
+    @switch (status()) {
+      @case ('loading') {
+        <p class="m-0 text-[14px] text-ig-muted" role="status">{{ t('recurrences.loading') }}</p>
+      }
+      @case ('error') {
+        <div
+          class="flex flex-col items-start gap-4 rounded-lg border border-ig-border bg-ig-surface px-6 py-8"
+        >
+          <p data-testid="recurrence-list-error" class="m-0 text-[14px]" role="alert">
+            {{ loadError() }}
+          </p>
+          <button [class]="btn" type="button" (click)="load()">{{ t('recurrences.retry') }}</button>
+        </div>
+      }
+      @default {
+        @if (items().length) {
+          <ul class="m-0 flex list-none flex-col gap-3 p-0">
+            @for (rule of items(); track rule.id) {
+              <li data-testid="recurrence-row">
+                <a
+                  class="flex flex-col gap-2 rounded-lg border border-ig-border bg-ig-surface px-4 py-4 text-ig-text no-underline hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
+                  [routerLink]="['/recurrences', rule.id]"
+                >
+                  <span class="flex min-w-0 flex-col gap-1">
+                    <span class="inline-flex flex-wrap items-center gap-2">
+                      <strong class="break-words text-[15px]">{{ rule.name }}</strong>
+                      @if (rule.status === 'paused') {
+                        <span
+                          data-testid="recurrence-paused"
+                          class="rounded-full border border-ig-border px-2 py-0.5 text-[12px] text-ig-muted"
+                          >{{ t('recurrences.status.paused') }}</span
+                        >
+                      }
+                      @if (rule.isObligation) {
+                        <span
+                          class="rounded-full border border-ig-border px-2 py-0.5 text-[12px] text-ig-muted"
+                          >{{ t('recurrences.form.isObligation') }}</span
+                        >
+                      }
+                      @if (rule.drivesIncomeHorizon) {
+                        <span
+                          class="rounded-full border border-ig-border px-2 py-0.5 text-[12px] text-ig-muted"
+                          >{{ t('recurrences.list.drivesHorizon') }}</span
+                        >
+                      }
+                    </span>
+                    <span class="text-[13px] text-ig-muted">
+                      {{ t('recurrences.types.' + rule.type) }} · {{ schedule(rule) }}
+                      @if (rule.fromAccountName) {
+                        · {{ rule.fromAccountName }}
+                      }
+                      @if (rule.toAccountName) {
+                        → {{ rule.toAccountName }}
+                      }
+                    </span>
+                    <span data-testid="recurrence-next" class="text-[13px]">
+                      @if (rule.nextDate) {
+                        {{ t('recurrences.list.next', { date: day(rule.nextDate) }) }}
+                      } @else {
+                        {{ t('recurrences.list.noNext') }}
+                      }
+                      @if (rule.pendingCount > 0) {
+                        ·
+                        {{
+                          t(
+                            rule.pendingCount === 1
+                              ? 'recurrences.list.pendingOne'
+                              : 'recurrences.list.pending',
+                            { count: rule.pendingCount }
+                          )
+                        }}
+                      }
+                      @if (rule.overdueCount > 0) {
+                        ·
+                        <strong data-testid="recurrence-overdue">{{
+                          t(
+                            rule.overdueCount === 1
+                              ? 'recurrences.list.overdueOne'
+                              : 'recurrences.list.overdue',
+                            { count: rule.overdueCount }
+                          )
+                        }}</strong>
+                      }
+                    </span>
+                  </span>
+                  <span class="flex flex-col items-start sm:items-end">
+                    <strong
+                      data-testid="recurrence-amount"
+                      class="whitespace-nowrap text-[15px] tabular-nums"
+                      >{{ money(rule) }}</strong
+                    >
+                    <span class="text-[12px] text-ig-muted">{{
+                      t('recurrences.amountModes.' + rule.amountMode)
+                    }}</span>
+                  </span>
+                </a>
+              </li>
+            }
+          </ul>
+        } @else {
+          <div
+            data-testid="recurrence-list-empty"
+            class="flex flex-col items-start gap-3 rounded-lg border border-ig-border bg-ig-surface px-6 py-8"
+          >
+            <p class="m-0 text-[15px] font-bold">{{ t('recurrences.list.empty') }}</p>
+            <p class="m-0 text-[14px] text-ig-muted">{{ t('recurrences.list.emptyHint') }}</p>
+          </div>
+        }
+      }
+    }
+  </div>
+</div>

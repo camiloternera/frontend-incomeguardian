@@ -1,0 +1,191 @@
+@let btn =
+  'inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-border bg-transparent px-4 text-[14px] font-bold text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60';
+@let field =
+  'min-h-11 rounded-lg border border-ig-border bg-ig-canvas px-3 text-[16px] text-ig-text outline-none focus-visible:border-ig-accent focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 lg:text-[14px]';
+
+<section
+  *transloco="let t"
+  data-testid="tax-treatment"
+  class="flex flex-col gap-3 rounded-lg border border-ig-border p-4 text-[13px]"
+  aria-labelledby="tax-treatment-title"
+>
+  <div class="flex flex-col gap-1">
+    <h3 id="tax-treatment-title" class="m-0 inline-flex items-center gap-1 text-[14px] font-bold">
+      {{ t('accounts.gmf.treatment.title') }}
+      <app-info-tooltip [text]="t('accounts.gmf.help.treatment')" [label]="t('accounts.gmf.help.treatmentLabel')" />
+    </h3>
+    <p class="m-0 text-[12px] leading-snug text-ig-muted">{{ t('accounts.gmf.treatment.nameNeverDecides') }}</p>
+  </div>
+  <p class="sr-only" role="status" aria-live="polite">{{ notice() }}</p>
+
+  @switch (status()) {
+    @case ('loading') {
+      <p class="m-0 text-ig-muted" role="status">{{ t('accounts.gmf.loading') }}</p>
+    }
+    @case ('error') {
+      <div class="flex flex-wrap items-center gap-2">
+        <p data-testid="tax-treatment-load-error" class="m-0" role="alert">{{ t('accounts.gmf.treatment.loadError') }}</p>
+        <button [class]="btn" type="button" (click)="load()">{{ t('accounts.list.retry') }}</button>
+      </div>
+    }
+    @default {
+      @if (treatments(); as tr) {
+        @if (tr.current; as current) {
+          <dl data-testid="tax-treatment-current" class="m-0 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1">
+            <dt class="text-ig-muted">{{ t('accounts.gmf.treatment.label') }}</dt>
+            <dd class="m-0 text-right font-bold" data-testid="tax-treatment-value">{{ t('accounts.gmf.treatments.' + current.treatment) }}</dd>
+            <dt class="text-ig-muted">{{ t('accounts.gmf.treatment.holder') }}</dt>
+            <dd class="m-0 text-right">{{ current.holderName ?? t('accounts.gmf.buckets.unknownHolder') }}</dd>
+            @if (current.treatment === 'generalExemption' || current.treatment === 'lowAmountSpecialAndGeneral') {
+              <dt class="text-ig-muted">{{ t('accounts.gmf.treatment.marking') }}</dt>
+              <dd class="m-0 text-right">{{ t('accounts.gmf.markings.' + current.markingStatus) }}</dd>
+              <dt class="text-ig-muted">{{ t('accounts.gmf.treatment.mode') }}</dt>
+              <dd class="m-0 text-right">{{ t('accounts.gmf.modes.' + current.operatingMode) }}</dd>
+            }
+            <dt class="text-ig-muted">{{ t('accounts.gmf.treatment.since') }}</dt>
+            <dd class="m-0 text-right">{{ current.effectiveFrom | date: 'mediumDate' : 'UTC' : locale() }}</dd>
+          </dl>
+        } @else {
+          <p data-testid="tax-treatment-unknown" class="m-0 border-l-2 border-ig-warning pl-3 font-bold">{{ t('accounts.gmf.treatment.unknownCurrent') }}</p>
+        }
+
+        @for (warning of tr.warnings; track warning) {
+          <p data-testid="tax-treatment-warning" class="m-0 border-l-2 border-ig-warning pl-3">{{ warningText(warning) }}</p>
+        }
+
+        @if (editing()) {
+          <form class="flex flex-col gap-3 border-t border-ig-border pt-3" [formGroup]="form" (ngSubmit)="submit()">
+            <div class="flex flex-col gap-1">
+              <label for="tax-treatment-select" class="text-[13px] font-bold">{{ t('accounts.gmf.treatment.label') }}</label>
+              <select id="tax-treatment-select" data-testid="tax-treatment-select" [class]="field" formControlName="treatment">
+                @for (option of treatmentOptions(); track option) {
+                  <option [ngValue]="option">{{ t('accounts.gmf.treatments.' + option) }}</option>
+                }
+              </select>
+              <p class="m-0 text-[12px] text-ig-muted">{{ t('accounts.gmf.treatmentHints.' + form.controls.treatment.value) }}</p>
+            </div>
+
+            <div class="flex flex-col gap-1">
+              <label for="tax-treatment-holder" class="text-[13px] font-bold">{{ t('accounts.gmf.treatment.holder') }}</label>
+              <select id="tax-treatment-holder" data-testid="tax-treatment-holder" [class]="field" formControlName="holderId">
+                <option [ngValue]="null">{{ t('accounts.gmf.buckets.unknownHolder') }}</option>
+                @for (holder of holders(); track holder.id) {
+                  <option [ngValue]="holder.id">{{ holder.name }}</option>
+                }
+              </select>
+              @if (creatingHolder()) {
+                <div class="flex flex-wrap items-end gap-2">
+                  <div class="flex min-w-0 flex-1 flex-col gap-1">
+                    <label for="tax-treatment-new-holder" class="text-[13px]">{{ t('accounts.gmf.holders.name') }}</label>
+                    <input id="tax-treatment-new-holder" data-testid="tax-treatment-new-holder" [class]="field" formControlName="newHolderName" type="text" autocomplete="off" [maxlength]="holderNameMax" />
+                  </div>
+                  <button data-testid="tax-treatment-create-holder" [class]="btn" type="button" [disabled]="isSaving()" (click)="createHolder()">{{ t('accounts.gmf.holders.add') }}</button>
+                </div>
+                <p class="m-0 text-[12px] text-ig-muted">{{ t('accounts.gmf.holders.privacy') }}</p>
+              } @else {
+                <button data-testid="tax-treatment-new-holder-open" class="self-start border-0 bg-transparent p-0 text-[13px] text-ig-text underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-ig-accent" type="button" (click)="creatingHolder.set(true)">
+                  {{ t('accounts.gmf.holders.addInline') }}
+                </button>
+              }
+            </div>
+
+            <label class="inline-flex min-h-11 items-center gap-2">
+              <input type="checkbox" class="accent-ig-accent" formControlName="soleHolder" data-testid="tax-treatment-sole" />
+              {{ t('accounts.gmf.treatment.soleHolder') }}
+            </label>
+
+            @if (claimsGeneral()) {
+              <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div class="flex flex-col gap-1">
+                  <label for="tax-treatment-mode" class="text-[13px] font-bold">{{ t('accounts.gmf.treatment.mode') }}</label>
+                  <select id="tax-treatment-mode" data-testid="tax-treatment-mode" [class]="field" formControlName="operatingMode">
+                    @for (option of modes; track option) {
+                      <option [ngValue]="option">{{ t('accounts.gmf.modes.' + option) }}</option>
+                    }
+                  </select>
+                </div>
+                <div class="flex flex-col gap-1">
+                  <label for="tax-treatment-marking" class="text-[13px] font-bold">{{ t('accounts.gmf.treatment.marking') }}</label>
+                  <select id="tax-treatment-marking" data-testid="tax-treatment-marking" [class]="field" formControlName="markingStatus">
+                    @for (option of markings; track option) {
+                      <option [ngValue]="option">{{ t('accounts.gmf.markings.' + option) }}</option>
+                    }
+                  </select>
+                </div>
+              </div>
+            }
+
+            <div class="flex flex-col gap-1">
+              <label for="tax-treatment-threshold" class="text-[13px] font-bold">{{ t('accounts.gmf.treatment.threshold') }}</label>
+              <select id="tax-treatment-threshold" data-testid="tax-treatment-threshold" [class]="field" formControlName="thresholdMode">
+                @for (option of thresholds; track option) {
+                  <option [ngValue]="option">{{ t('accounts.gmf.thresholds.' + option) }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="flex flex-col gap-1">
+              <label for="tax-treatment-effective" class="text-[13px] font-bold">{{ t('accounts.gmf.treatment.effectiveFrom') }}</label>
+              <app-date-picker data-testid="tax-treatment-effective" inputId="tax-treatment-effective" formControlName="effectiveFrom" [today]="today" [max]="today" describedBy="tax-treatment-effective-hint" />
+              <p id="tax-treatment-effective-hint" class="m-0 text-[12px] text-ig-muted">{{ t('accounts.gmf.treatment.effectiveHint') }}</p>
+            </div>
+
+            <div class="flex flex-col gap-1">
+              <label for="tax-treatment-note" class="text-[13px]">{{ t('accounts.gmf.note') }}</label>
+              <input id="tax-treatment-note" [class]="field" formControlName="note" type="text" autocomplete="off" maxlength="200" />
+            </div>
+
+            @if (error(); as message) {
+              <p data-testid="tax-treatment-error" class="m-0" role="alert">{{ message }}</p>
+            }
+            @if (canRecordInconsistency()) {
+              <label data-testid="tax-treatment-inconsistency" class="inline-flex min-h-11 items-start gap-2 rounded-lg border border-ig-warning p-3">
+                <input type="checkbox" class="mt-1 accent-ig-accent" formControlName="bankInconsistency" data-testid="tax-treatment-inconsistency-check" />
+                <span>{{ t('accounts.gmf.treatment.bankInconsistency') }}</span>
+              </label>
+            }
+
+            <div class="flex flex-wrap gap-2">
+              <button
+                data-testid="tax-treatment-save"
+                class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-accent bg-ig-accent px-5 text-[14px] font-bold text-ig-on-accent focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                type="submit"
+                [disabled]="isSaving()"
+              >
+                {{ isSaving() ? t('accounts.form.saving') : t('accounts.gmf.save') }}
+              </button>
+              <button [class]="btn" type="button" (click)="cancel()">{{ t('accounts.gmf.cancel') }}</button>
+            </div>
+          </form>
+        } @else if (!readonly()) {
+          <div class="flex flex-wrap gap-2">
+            <button data-testid="tax-treatment-edit" [class]="btn" type="button" (click)="open()">
+              {{ tr.current ? t('accounts.gmf.treatment.change') : t('accounts.gmf.treatment.set') }}
+            </button>
+            <a class="inline-flex min-h-11 items-center px-2 text-[13px] text-ig-text underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-ig-accent" routerLink="/accounts/gmf">
+              {{ t('accounts.gmf.openLink') }}
+            </a>
+          </div>
+        }
+
+        @if (tr.history.length > 1) {
+          <details data-testid="tax-treatment-history" class="text-[12px]">
+            <summary class="cursor-pointer text-ig-muted focus-visible:outline-2 focus-visible:outline-ig-accent">{{ t('accounts.gmf.treatment.history') }}</summary>
+            <ul class="m-0 mt-2 flex list-none flex-col gap-1 p-0">
+              @for (period of tr.history; track period.id) {
+                <li>
+                  {{ period.effectiveFrom | date: 'mediumDate' : 'UTC' : locale() }} –
+                  {{ period.effectiveTo ? (period.effectiveTo | date: 'mediumDate' : 'UTC' : locale()) : t('accounts.gmf.treatment.ongoing') }} ·
+                  {{ t('accounts.gmf.treatments.' + period.treatment) }}
+                  @if (period.bankInconsistency) {
+                    · {{ t('accounts.gmf.treatment.inconsistencyBadge') }}
+                  }
+                </li>
+              }
+            </ul>
+          </details>
+        }
+      }
+    }
+  }
+</section>

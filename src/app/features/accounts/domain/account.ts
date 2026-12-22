@@ -1,4 +1,5 @@
 import { matchesSearch } from '@shared/text/search-text';
+import { FinancialProduct, LowAmountSummary } from './financial-product';
 
 /** Límites que aplica el backend a una cuenta; el formulario los replica. */
 export const ACCOUNT_NAME_MAX_LENGTH = 50;
@@ -78,6 +79,15 @@ export interface Account {
   nextPaymentDueDate: string | null;
   /** Si su saldo cuenta como ahorro en «Tu colchón»; nunca en una tarjeta. */
   isCushion: boolean;
+  /** Fase 08: la entidad financiera (id y nombre); null si no se indicó, como en el efectivo. */
+  financialInstitutionId: number | null;
+  financialInstitution: string | null;
+  /** Fase 08: el producto vigente hoy; null si la cuenta está sin clasificar. Nunca se deduce del nombre. */
+  financialProduct: FinancialProduct | null;
+  /** Fase 08: estado del mes en curso si es depósito de bajo monto; null si no lo es. */
+  lowAmount: LowAmountSummary | null;
+  /** Fase 08: códigos de advertencia tras guardar (p. ej. `LOW_AMOUNT_DUPLICATE_INSTITUTION`); nunca impiden guardar. */
+  warnings: string[];
   /** Auditoría del servidor, distinta de la fecha de apertura. */
   createdAt: string;
   updatedAt: string | null;
@@ -133,6 +143,15 @@ export interface AccountDraft {
   paymentDay: number | null;
   /** Si su saldo cuenta como ahorro en «Tu colchón»; siempre `false` en una tarjeta. */
   isCushion: boolean;
+  /** Fase 08: la entidad; null la deja sin entidad. */
+  financialInstitutionId?: number | null;
+  /** Fase 08: el producto; null conserva la clasificación actual (al crear, el backend decide según el tipo). */
+  financialProduct?: FinancialProduct | null;
+  /**
+   * Fase 08, solo al editar: desde cuándo aplica un producto distinto (`YYYY-MM-DD`). Sin fecha, el producto corrige
+   * la clasificación vigente.
+   */
+  productEffectiveFrom?: string | null;
 }
 
 /** Suma de los saldos de las cuentas activas en una misma moneda. */

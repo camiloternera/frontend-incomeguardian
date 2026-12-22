@@ -11,6 +11,14 @@
           {{ t('accounts.list.subtitle') }}
         </p>
       </div>
+      <div class="flex flex-wrap items-center gap-2">
+      <a
+        data-testid="open-gmf"
+        class="inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg border border-ig-border px-5 text-[14px] font-bold text-ig-text no-underline hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+        routerLink="gmf"
+      >
+        {{ t('accounts.gmf.openLink') }}
+      </a>
       <a
         data-testid="new-account"
         class="min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg border border-ig-accent bg-ig-accent px-5 text-[14px] font-bold text-ig-on-accent no-underline focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
@@ -20,6 +28,7 @@
         <svg lucidePlus [size]="18" aria-hidden="true"></svg>
         {{ t('accounts.list.create') }}
       </a>
+      </div>
     </header>
 
     <div
@@ -49,6 +58,21 @@
               {{ t('accounts.list.notice.dismiss') }}
             </button>
           </div>
+          @if (current.warnings?.length) {
+            <ul
+              data-testid="account-warnings"
+              class="m-0 flex list-none flex-col gap-2 rounded-lg border border-ig-warning bg-ig-surface px-4 py-3 text-[14px]"
+              role="note"
+              [attr.aria-label]="t('accounts.list.warningsLabel')"
+            >
+              @for (code of current.warnings; track code) {
+                <li class="flex items-start gap-2" [attr.data-testid]="'account-warning-' + code">
+                  <svg lucideTriangleAlert [size]="16" class="mt-0.5 shrink-0 text-ig-warning" aria-hidden="true"></svg>
+                  <span>{{ t('accounts.errors.' + code) }}</span>
+                </li>
+              }
+            </ul>
+          }
         }
 
         @if (accounts(); as all) {
@@ -379,6 +403,24 @@
                           <svg lucideFileText [size]="16" aria-hidden="true"></svg>
                           {{ t('accounts.list.card.viewStatement') }}
                         </a>
+                        <a
+                          [attr.data-testid]="'financing-' + account.id"
+                          class="flex min-h-11 items-center gap-3 rounded-md px-3 text-[14px] text-ig-text no-underline hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:-outline-offset-2"
+                          [routerLink]="[account.id, 'financing']"
+                        >
+                          <svg lucidePercent [size]="16" aria-hidden="true"></svg>
+                          {{ t('accounts.list.card.viewFinancing') }}
+                        </a>
+                      }
+                      @if (account.lowAmount || account.financialProduct === 'lowAmountDeposit') {
+                        <a
+                          [attr.data-testid]="'low-amount-' + account.id"
+                          class="flex min-h-11 items-center gap-3 rounded-md px-3 text-[14px] text-ig-text no-underline hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:-outline-offset-2"
+                          [routerLink]="[account.id, 'low-amount']"
+                        >
+                          <svg lucideGauge [size]="16" aria-hidden="true"></svg>
+                          {{ t('accounts.list.viewLowAmount') }}
+                        </a>
                       }
                       <button
                         [attr.data-testid]="'deactivate-' + account.id"
@@ -392,10 +434,44 @@
                     </div>
                   }
 
+                  @if (account.lowAmount; as low) {
+                    <a
+                      [attr.data-testid]="'row-low-amount-' + account.id"
+                      class="-mt-2 mb-1 flex basis-full flex-wrap items-center gap-x-3 gap-y-1 rounded text-[12px] text-ig-text no-underline hover:underline focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 sm:pl-14"
+                      [routerLink]="[account.id, 'low-amount']"
+                      [attr.aria-label]="lowAmountLabel(account.name, low)"
+                    >
+                      <span class="inline-flex items-center gap-1 font-bold">
+                        <svg lucideGauge [size]="14" aria-hidden="true"></svg>
+                        {{ t('accounts.lowAmount.badge') }}
+                      </span>
+                      @for (limit of lowAmountLimits(low); track limit.key) {
+                        <span [attr.data-testid]="'row-low-amount-' + limit.key" [class]="limitClass(limit.usage?.level)">
+                          @if (limit.usage; as usage) {
+                            {{
+                              t('accounts.lowAmount.rowUsage.' + limit.key, {
+                                percent: (usage.usedPercent | number: '1.0-2' : locale()),
+                                level: t('accounts.lowAmount.level.' + usage.level)
+                              })
+                            }}
+                          } @else {
+                            {{ t('accounts.lowAmount.rowUsage.' + limit.key + 'Unavailable') }}
+                          }
+                        </span>
+                      }
+                      @if (low.isEstimated) {
+                        <span class="rounded-full border border-dashed border-ig-border px-1.5 text-[11px] text-ig-muted">{{ t('accounts.lowAmount.estimatedTag') }}</span>
+                      }
+                      @if (low.informationStatus === 'incomplete') {
+                        <span class="text-[11px] text-ig-warning">{{ t('accounts.lowAmount.information.incompleteShort') }}</span>
+                      }
+                    </a>
+                  }
+
                   @if (account.isActive && isCreditCard(account)) {
                     <a
                       [attr.data-testid]="'row-statement-' + account.id"
-                      class="-mt-3 mb-1 inline-flex min-h-8 basis-full items-center text-[13px] font-medium text-ig-accent-text focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 sm:pl-14"
+                      class="-mt-3 mb-1 inline-flex min-h-11 basis-full items-center text-[13px] font-medium text-ig-accent-text focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 sm:pl-14"
                       [routerLink]="[account.id, 'statement']"
                     >
                       {{ t('accounts.list.card.viewStatement') }}

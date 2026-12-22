@@ -112,7 +112,52 @@
           </div>
         }
 
-        @if (item.canModify) {
+        @if (item.taxNature) {
+          <div data-testid="detail-tax-managed" class="flex flex-col items-start gap-2">
+            <p class="m-0 flex gap-3 text-[13px] leading-normal text-ig-muted">
+              <svg lucideLock [size]="16" class="mt-0.5 shrink-0" aria-hidden="true"></svg>
+              {{ t('transactions.detail.taxManaged.' + item.taxNature) }}
+            </p>
+            <a
+              data-testid="detail-open-gmf"
+              class="inline-flex min-h-11 items-center rounded-lg border border-ig-border px-4 text-[14px] font-bold text-ig-text no-underline hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+              [routerLink]="['/accounts', 'gmf']"
+            >
+              {{ t('transactions.detail.taxManaged.manage') }}
+            </a>
+          </div>
+        } @else if (item.isPreexistingDebt) {
+          <div data-testid="detail-preexisting-debt" class="flex flex-col items-start gap-2">
+            <p class="m-0 flex gap-3 text-[13px] leading-normal text-ig-muted">
+              <svg lucideLock [size]="16" class="mt-0.5 shrink-0" aria-hidden="true"></svg>
+              {{ t('transactions.detail.financing.preexistingDebt') }}
+            </p>
+            @if (account(); as card) {
+              <a
+                class="inline-flex min-h-11 items-center rounded-lg border border-ig-border px-4 text-[14px] font-bold text-ig-text no-underline hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                [routerLink]="['/accounts', card.id, 'financing']"
+              >
+                {{ t('transactions.detail.financing.manage') }}
+              </a>
+            }
+          </div>
+        } @else if (item.hasPrepayments) {
+          <div data-testid="detail-has-prepayments" class="flex flex-col items-start gap-2">
+            <p class="m-0 flex gap-3 text-[13px] leading-normal text-ig-muted">
+              <svg lucideLock [size]="16" class="mt-0.5 shrink-0" aria-hidden="true"></svg>
+              {{ t('transactions.detail.financing.hasPrepayments') }}
+            </p>
+            @if (financingCardId(item); as cardId) {
+              <a
+                data-testid="detail-prepayments-financing"
+                class="inline-flex min-h-11 items-center rounded-lg border border-ig-border px-4 text-[14px] font-bold text-ig-text no-underline hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                [routerLink]="['/accounts', cardId, 'financing']"
+              >
+                {{ t('transactions.detail.financing.manage') }}
+              </a>
+            }
+          </div>
+        } @else if (item.canModify) {
           @if (askingDelete()) {
             <app-transaction-delete-confirmation
               [transaction]="item"
@@ -130,6 +175,15 @@
               >
                 <svg lucidePencil [size]="16" aria-hidden="true"></svg>
                 {{ t('transactions.list.edit') }}
+              </a>
+              <a
+                data-testid="detail-make-recurring"
+                class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-ig-border px-4 text-[14px] font-bold text-ig-text no-underline hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                [routerLink]="['/recurrences', 'new']"
+                [queryParams]="{ fromTransaction: item.id, type: item.type }"
+              >
+                <svg lucideRepeat [size]="16" aria-hidden="true"></svg>
+                {{ t('transactions.detail.makeRecurring') }}
               </a>
               <button
                 data-testid="detail-delete"
@@ -182,6 +236,72 @@
             </div>
           </dl>
 
+          @if (item.financing; as terms) {
+            <section data-testid="detail-financing" class="flex flex-col gap-2" aria-labelledby="detail-financing-title">
+              <h3 id="detail-financing-title" class="m-0 flex flex-wrap items-center gap-2 text-[15px] font-bold">
+                {{ t('transactions.detail.financing.title') }}
+                @if (terms.projectionIncomplete) {
+                  <span data-testid="detail-financing-incomplete" class="rounded-full border border-dashed border-ig-warning px-2 py-0.5 text-[11px] font-bold text-ig-warning">{{
+                    t('transactions.detail.financing.incomplete')
+                  }}</span>
+                }
+                @if (terms.scheduleStatus === 'pendingBankConfirmation') {
+                  <span data-testid="detail-financing-pending" class="rounded-full border border-ig-warning px-2 py-0.5 text-[11px] font-bold text-ig-warning">{{
+                    t('transactions.detail.financing.pendingSchedule')
+                  }}</span>
+                }
+              </h3>
+              <dl class="m-0 grid grid-cols-1 gap-x-6 gap-y-2 text-[13px] sm:grid-cols-2">
+                @if (terms.rateKind) {
+                  <div class="flex justify-between gap-3" data-testid="detail-financing-rate">
+                    <dt class="text-ig-muted">{{ t('transactions.detail.financing.rate') }}</dt>
+                    <dd class="m-0 text-right font-bold">
+                      @if ((terms.rateKind === 'known' || terms.rateKind === 'estimated') && item.annualInterestRate !== null) {
+                        {{ t('transactions.detail.financing.rateValue', { rate: (item.annualInterestRate | number: '1.0-2' : locale()) }) }}
+                        @if (terms.rateSource) {
+                          <span class="block text-[12px] font-normal text-ig-muted">{{ t('transactions.detail.financing.sources.' + terms.rateSource) }}</span>
+                        }
+                      } @else {
+                        {{ t('transactions.detail.financing.kinds.' + terms.rateKind) }}
+                      }
+                    </dd>
+                  </div>
+                }
+                @if (terms.amortizationMethod) {
+                  <div class="flex justify-between gap-3" data-testid="detail-financing-method">
+                    <dt class="text-ig-muted">{{ t('transactions.detail.financing.method') }}</dt>
+                    <dd class="m-0 text-right font-bold">{{ t('transactions.form.financing.methods.' + terms.amortizationMethod) }}</dd>
+                  </div>
+                }
+                @if (terms.promotion) {
+                  <div class="flex justify-between gap-3 sm:col-span-2" data-testid="detail-financing-promotion">
+                    <dt class="text-ig-muted">{{ t('transactions.detail.financing.promotion') }}</dt>
+                    <dd class="m-0 text-right font-bold">
+                      {{
+                        t('transactions.detail.financing.promotions.' + terms.promotion, {
+                          count: terms.promotionInstallments ?? 0,
+                          rate: (terms.promotionAnnualRate ?? 0 | number: '1.0-2' : locale())
+                        })
+                      }}
+                    </dd>
+                  </div>
+                }
+              </dl>
+              @if (terms.projectionIncomplete) {
+                <p class="m-0 text-[12px] text-ig-muted">{{ t('transactions.detail.financing.incompleteNote') }}</p>
+              }
+              @if (account()?.isCreditCard && account(); as card) {
+                <a
+                  data-testid="detail-financing-link"
+                  class="self-start text-[13px] font-medium text-ig-accent-text focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                  [routerLink]="['/accounts', card.id, 'financing']"
+                >
+                  {{ t('transactions.detail.financing.manage') }}
+                </a>
+              }
+            </section>
+          }
+
           <section class="flex flex-col gap-3" aria-labelledby="detail-plan-title">
             <h3 id="detail-plan-title" class="m-0 text-[15px] font-bold">{{ t('transactions.detail.plan') }}</h3>
             @if (firstAfterCut(); as first) {
@@ -221,7 +341,11 @@
                       </td>
                       <td class="px-3 py-2 text-right">{{ money(row.item.principal) }}</td>
                       <td class="px-3 py-2 text-right text-ig-muted">
-                        {{ row.item.interest > 0 ? money(row.item.interest) : '—' }}
+                        @if (row.item.rateUnknown && (row.item.billedInterest === null || row.item.billedInterest === undefined)) {
+                          <span data-testid="detail-rate-unknown" class="text-[12px] text-ig-warning">{{ t('transactions.detail.financing.rateUnknownRow') }}</span>
+                        } @else {
+                          {{ row.item.interest > 0 ? money(row.item.interest) : '—' }}
+                        }
                         @if (row.item.billedInterest !== null && row.item.billedInterest !== undefined) {
                           <span data-testid="detail-billed-interest" class="block text-[12px] text-ig-text">
                             {{ t('transactions.detail.billedInterest', { amount: money(row.item.billedInterest) }) }}

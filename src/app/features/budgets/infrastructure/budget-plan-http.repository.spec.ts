@@ -162,6 +162,8 @@ describe('BudgetPlanHttpRepository', () => {
           // Sin los campos de la fase 06, el nivel proyectado es el reconocido y no hay exceso proyectado.
           projectedAlertLevel: 'exceeded',
           projectedOverrun: 0,
+          // Sin el campo de la fase 07 no se avisa de una proyección incompleta.
+          projectionIncomplete: false,
           pendingPayment: 450000,
           breakdown: [
             { component: 'previousInstallments', amount: 600000, isEstimated: false },
@@ -191,6 +193,17 @@ describe('BudgetPlanHttpRepository', () => {
     );
 
     expect(result!.plans[0]).toMatchObject({ alertLevel: 'critical', projectedAlertLevel: 'exceeded', projectedOverrun: 130000 });
+  });
+
+  it('maps whether the projection is incomplete because of an unknown rate (phase 07)', () => {
+    let result: BudgetPlanMonth | undefined;
+    repository.month(NOVEMBER).subscribe((value) => (result = value));
+
+    http.expectOne((req) => req.url === URL).flush(
+      ok({ year: 2026, month: 11, plans: [{ ...STATUS_DTO, projectionIncomplete: true }] }),
+    );
+
+    expect(result!.plans[0].projectionIncomplete).toBe(true);
   });
 
   it('fills defaults when optional fields are missing and maps an unknown alert level to none', () => {

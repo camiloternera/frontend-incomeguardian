@@ -1,0 +1,311 @@
+@let btn =
+  'inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-border bg-transparent px-4 text-[14px] font-bold text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60';
+@let primary =
+  'inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-accent bg-ig-accent px-5 text-[14px] font-bold text-ig-on-accent focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60';
+@let field =
+  'min-h-11 w-full rounded-lg border bg-ig-canvas px-3 text-[16px] text-ig-text outline-none focus-visible:border-ig-accent focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 lg:text-[14px]';
+
+<section
+  *transloco="let t"
+  data-testid="reconciliation"
+  class="flex flex-col gap-3 rounded-lg border border-ig-border p-4 text-[13px]"
+  aria-labelledby="reconciliation-title"
+>
+  <div class="flex flex-col gap-1">
+    <h3 id="reconciliation-title" class="m-0 inline-flex items-center gap-1 text-[14px] font-bold">
+      {{ t('accounts.reconciliation.title') }}
+      <app-info-tooltip
+        [text]="t('accounts.reconciliation.help')"
+        [label]="t('accounts.reconciliation.helpLabel')"
+      />
+    </h3>
+    <p class="m-0 text-[12px] leading-snug text-ig-muted">
+      {{ t('accounts.reconciliation.intro') }}
+    </p>
+  </div>
+  <p class="sr-only" role="status" aria-live="polite">{{ notice() }}</p>
+
+  @switch (status()) {
+    @case ('loading') {
+      <p class="m-0 text-ig-muted" role="status">{{ t('accounts.reconciliation.loading') }}</p>
+    }
+    @case ('error') {
+      <div class="flex flex-wrap items-center gap-2">
+        <p data-testid="reconciliation-load-error" class="m-0" role="alert">
+          {{ t('accounts.reconciliation.loadError') }}
+        </p>
+        <button [class]="btn" type="button" (click)="load()">{{ t('accounts.list.retry') }}</button>
+      </div>
+    }
+    @default {
+      @for (r of open(); track r.id) {
+        <div
+          data-testid="reconciliation-active"
+          class="flex flex-col gap-3 rounded-lg border border-ig-border bg-ig-surface p-3"
+        >
+          <p class="m-0 font-bold">
+            {{ t('accounts.reconciliation.openOn', { date: day(r.referenceDate) }) }}
+            @if (r.isHistorical) {
+              <span class="font-normal text-ig-muted"
+                >· {{ t('accounts.reconciliation.historical') }}</span
+              >
+            }
+          </p>
+          <dl class="m-0 grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1">
+            <dt class="text-ig-muted">{{ t('accounts.reconciliation.observed') }}</dt>
+            <dd data-testid="reconciliation-observed" class="m-0 text-right font-bold tabular-nums">
+              {{ money(r.observedBalance) }}
+            </dd>
+            <dt class="text-ig-muted">{{ t('accounts.reconciliation.calculated') }}</dt>
+            <dd data-testid="reconciliation-calculated" class="m-0 text-right tabular-nums">
+              {{ money(r.currentCalculatedBalance) }}
+            </dd>
+            <dt class="text-ig-muted">{{ t('accounts.reconciliation.difference') }}</dt>
+            <dd
+              data-testid="reconciliation-difference"
+              class="m-0 text-right font-bold tabular-nums"
+            >
+              {{ money(r.currentDifference) }}
+            </dd>
+            @if (r.currentCalculatedBalance !== r.calculatedBalance) {
+              <dt class="text-ig-muted">{{ t('accounts.reconciliation.initialCalculated') }}</dt>
+              <dd data-testid="reconciliation-initial" class="m-0 text-right tabular-nums">
+                {{ money(r.calculatedBalance) }} ·
+                {{
+                  t('accounts.reconciliation.initialDifference', { amount: money(r.difference) })
+                }}
+              </dd>
+            }
+            <dt class="text-ig-muted">{{ t('accounts.reconciliation.interval') }}</dt>
+            <dd data-testid="reconciliation-interval" class="m-0 text-right">
+              {{ day(r.intervalStart) }} – {{ day(r.intervalEnd) }}
+            </dd>
+            <dt class="text-ig-muted">{{ t('accounts.reconciliation.accountBalance') }}</dt>
+            <dd class="m-0 text-right tabular-nums">{{ money(r.accountBalance) }}</dd>
+          </dl>
+          <p
+            data-testid="reconciliation-reading"
+            class="m-0"
+            [class.font-bold]="r.currentDifference !== 0"
+          >
+            {{ t(differenceKey(r.currentDifference), { amount: money(abs(r.currentDifference)) }) }}
+          </p>
+          @if (r.currentDifference !== 0) {
+            <p class="m-0 text-ig-muted">{{ t('accounts.reconciliation.howToResolve') }}</p>
+          }
+          @if (!readonly()) {
+            <div class="flex flex-col gap-1">
+              <label [for]="'reconciliation-resolution-' + r.id" class="text-[13px]">{{
+                t('accounts.reconciliation.resolutionNote')
+              }}</label>
+              <input
+                [id]="'reconciliation-resolution-' + r.id"
+                data-testid="reconciliation-resolution"
+                [class]="field"
+                class="border-ig-border"
+                [value]="resolutionOf(r)"
+                (input)="setResolution(r, $any($event.target).value)"
+                type="text"
+                autocomplete="off"
+                [attr.maxlength]="noteMax"
+              />
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button
+                data-testid="reconciliation-recalculate"
+                [class]="btn"
+                type="button"
+                [disabled]="busy()"
+                (click)="recalculate(r)"
+              >
+                {{ t('accounts.reconciliation.recalculate') }}
+              </button>
+              <button
+                data-testid="reconciliation-complete"
+                [class]="primary"
+                type="button"
+                [disabled]="busy()"
+                [attr.aria-describedby]="
+                  r.canComplete ? null : 'reconciliation-complete-hint-' + r.id
+                "
+                (click)="complete(r)"
+              >
+                {{ t('accounts.reconciliation.complete') }}
+              </button>
+              <button
+                data-testid="reconciliation-discard"
+                [class]="btn"
+                type="button"
+                [disabled]="busy()"
+                (click)="discard(r)"
+              >
+                {{ t('accounts.reconciliation.discard') }}
+              </button>
+            </div>
+            @if (!r.canComplete) {
+              <p
+                [id]="'reconciliation-complete-hint-' + r.id"
+                class="m-0 text-[12px] text-ig-muted"
+              >
+                {{ t('accounts.reconciliation.completeHint') }}
+              </p>
+            }
+          }
+        </div>
+      }
+
+      @if (creating()) {
+        <form
+          data-testid="reconciliation-form"
+          class="flex flex-col gap-3 rounded-lg border border-ig-border bg-ig-surface p-3"
+          [formGroup]="form"
+          (ngSubmit)="submit()"
+          novalidate
+        >
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div class="flex flex-col gap-1">
+              <label for="reconciliation-balance" class="font-bold">{{
+                t('accounts.reconciliation.observedLabel', { currency: currency() })
+              }}</label>
+              <input
+                id="reconciliation-balance"
+                data-testid="reconciliation-balance"
+                appMoneyInput
+                [maxDecimals]="3"
+                [allowNegative]="true"
+                [class]="field"
+                [class.border-ig-danger]="amountMissing()"
+                [class.border-ig-border]="!amountMissing()"
+                formControlName="observedBalance"
+                inputmode="decimal"
+                autocomplete="off"
+                [attr.aria-invalid]="amountMissing()"
+              />
+              @if (amountMissing()) {
+                <p data-testid="reconciliation-balance-error" class="m-0 text-[12px]" role="alert">
+                  {{ t('accounts.reconciliation.observedRequired') }}
+                </p>
+              }
+            </div>
+            <div class="flex flex-col gap-1">
+              <label for="reconciliation-date" class="font-bold">{{
+                t('accounts.reconciliation.date')
+              }}</label>
+              <app-date-picker
+                data-testid="reconciliation-date"
+                inputId="reconciliation-date"
+                formControlName="referenceDate"
+                [today]="today"
+                [max]="today"
+                describedBy="reconciliation-date-hint"
+              />
+              <p id="reconciliation-date-hint" class="m-0 text-[12px] text-ig-muted">
+                {{ t('accounts.reconciliation.dateHint') }}
+              </p>
+            </div>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label for="reconciliation-note" class="text-[13px]">{{
+              t('accounts.gmf.note')
+            }}</label>
+            <input
+              id="reconciliation-note"
+              [class]="field"
+              class="border-ig-border"
+              formControlName="note"
+              type="text"
+              autocomplete="off"
+              [maxlength]="noteMax"
+            />
+          </div>
+          <p class="m-0 text-[12px] text-ig-muted">
+            {{ t('accounts.reconciliation.neverAdjusts') }}
+          </p>
+          <div class="flex flex-wrap gap-2">
+            <button
+              data-testid="reconciliation-submit"
+              [class]="primary"
+              type="submit"
+              [disabled]="busy()"
+            >
+              {{ busy() ? t('accounts.form.saving') : t('accounts.reconciliation.submit') }}
+            </button>
+            <button [class]="btn" type="button" (click)="creating.set(false)">
+              {{ t('accounts.gmf.cancel') }}
+            </button>
+          </div>
+        </form>
+      } @else if (!readonly()) {
+        <button
+          data-testid="reconciliation-start"
+          class="self-start"
+          [class]="btn"
+          type="button"
+          (click)="openForm()"
+        >
+          {{ t('accounts.reconciliation.start') }}
+        </button>
+      }
+
+      @if (error(); as message) {
+        <p
+          data-testid="reconciliation-error"
+          class="m-0 border-l-2 border-ig-danger pl-3"
+          role="alert"
+        >
+          {{ message }}
+        </p>
+      }
+
+      @if (history().length) {
+        <details data-testid="reconciliation-history" class="text-[12px]" open>
+          <summary
+            class="cursor-pointer text-ig-muted focus-visible:outline-2 focus-visible:outline-ig-accent"
+          >
+            {{ t('accounts.reconciliation.history') }}
+          </summary>
+          <ul class="m-0 mt-2 flex list-none flex-col gap-2 p-0">
+            @for (item of history(); track item.id) {
+              <li
+                data-testid="reconciliation-history-item"
+                class="flex flex-col gap-0.5 border-b border-ig-border pb-2"
+              >
+                <span class="inline-flex flex-wrap items-center gap-2">
+                  <strong>{{ day(item.referenceDate) }}</strong>
+                  <span class="rounded-full border border-ig-border px-2 py-0.5">{{
+                    t('accounts.reconciliation.statuses.' + item.status)
+                  }}</span>
+                </span>
+                <span class="tabular-nums">
+                  {{
+                    t('accounts.reconciliation.historyLine', {
+                      observed: money(item.observedBalance),
+                      calculated: money(item.calculatedBalance),
+                      difference: money(item.difference),
+                    })
+                  }}
+                </span>
+                @if (item.noLongerMatches) {
+                  <span
+                    data-testid="reconciliation-no-longer-matches"
+                    class="border-l-2 border-ig-warning pl-2"
+                  >
+                    {{
+                      t('accounts.reconciliation.noLongerMatches', {
+                        calculated: money(item.currentCalculatedBalance),
+                        difference: money(item.currentDifference),
+                      })
+                    }}
+                  </span>
+                }
+                @if (item.resolutionNote) {
+                  <span class="text-ig-muted">{{ item.resolutionNote }}</span>
+                }
+              </li>
+            }
+          </ul>
+        </details>
+      }
+    }
+  }
+</section>

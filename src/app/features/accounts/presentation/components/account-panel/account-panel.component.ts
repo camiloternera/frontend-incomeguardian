@@ -1,4 +1,4 @@
-import { DatePipe, getCurrencySymbol } from '@angular/common';
+import { DatePipe, DecimalPipe, getCurrencySymbol } from '@angular/common';
 import {
   Component,
   DestroyRef,
@@ -13,7 +13,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
-import { LucideBan, LucideShield, LucideX } from '@lucide/angular';
+import { LucideBan, LucidePlus, LucideShield, LucideX } from '@lucide/angular';
 import { Observable, Subscription, finalize, forkJoin } from 'rxjs';
 import { CatalogCurrency, CurrencyCatalog } from '@core/currencies/currency-catalog';
 import { GENERIC_ERROR_KEY } from '@core/http/api-error';
@@ -47,8 +47,10 @@ import {
   CURRENCY_ERROR_CODES,
   KIND_ERROR_CODES,
   NAME_ERROR_CODES,
+  INSTITUTION_ERROR_CODES,
   OPENING_DATE_ERROR_CODES,
   PAYMENT_DAY_ERROR_CODES,
+  PRODUCT_ERROR_CODES,
   STATEMENT_DAY_ERROR_CODES,
 } from '../../../domain/account-error';
 import {
@@ -69,6 +71,31 @@ import {
 } from '../../validators/opening-date';
 import { MoneyPipe } from '@shared/money/money.pipe';
 import { MoneyInputDirective } from '@shared/money/money-input.directive';
+import { InfoTooltipComponent } from '@shared/ui/info-tooltip/info-tooltip.component';
+import {
+  CreateFinancialInstitutionUseCase,
+  GetLowAmountParametersUseCase,
+  ListFinancialInstitutionsUseCase,
+  ListFinancialProductsUseCase,
+} from '../../../application/financial-product-use-cases';
+import {
+  CREDIT_CARD_PRODUCT,
+  FINANCIAL_PRODUCTS,
+  FinancialInstitution,
+  FinancialParameter,
+  FinancialProduct,
+  FinancialProductOption,
+  INSTITUTION_KINDS,
+  INSTITUTION_NAME_MAX_LENGTH,
+  InstitutionKind,
+  LOW_AMOUNT_CURRENCY,
+  LOW_AMOUNT_PRODUCT,
+  PARAMETER_CODES,
+  productsForKind,
+} from '../../../domain/financial-product';
+import { todayInColombia } from '../../../domain/card-financing';
+import { TaxTreatmentEditorComponent } from '../tax-treatment-editor/tax-treatment-editor.component';
+import { ReconciliationPanelComponent } from '../reconciliation-panel/reconciliation-panel.component';
 
 /** Estado del panel: listo para editar, cargando, sin cuenta o con una cuenta desactivada. */
 type PanelStatus = 'ready' | 'loading' | 'notFound' | 'readOnly';
@@ -78,6 +105,19 @@ interface FieldMessage {
   key: string;
   params?: Record<string, unknown>;
 }
+
+/** Parámetros de un depósito de bajo monto para la sección informativa: cargando, listos o no disponibles. */
+type LimitParameters =
+  | { status: 'loading' }
+  | { status: 'unavailable' }
+  | { status: 'ready'; balance: FinancialParameter; debits: FinancialParameter; uvt: FinancialParameter | null };
+
+/** Si el backend no responde, el catálogo de productos que conoce la app: `creditCard` solo en tarjetas. */
+const FALLBACK_PRODUCTS: FinancialProductOption[] = FINANCIAL_PRODUCTS.map((code) => ({
+  code,
+  forCreditCards: code === CREDIT_CARD_PRODUCT,
+  hasLowAmountLimits: code === LOW_AMOUNT_PRODUCT,
+}));
 
 /** Ruta del listado, a la que vuelve el panel al cerrarse. */
 const LIST_URL = '/accounts';
@@ -92,12 +132,17 @@ const LIST_URL = '/accounts';
     MoneyInputDirective,
     MoneyPipe,
     DatePipe,
+    DecimalPipe,
     DatePickerComponent,
     ReactiveFormsModule,
     RouterLink,
     TranslocoDirective,
     SelectComponent,
+    InfoTooltipComponent,
+    TaxTreatmentEditorComponent,
+    ReconciliationPanelComponent,
     LucideBan,
+    LucidePlus,
     LucideShield,
     LucideX,
   ],
@@ -113,6 +158,10 @@ export class AccountPanelComponent {
   private readonly transloco = inject(TranslocoService);
   private readonly currencyCatalog = inject(CurrencyCatalog);
   private readonly listKinds = inject(ListAccountKindsUseCase);
+  private readonly listInstitutions = inject(ListFinancialInstitutionsUseCase);
+  private readonly createInstitution = inject(CreateFinancialInstitutionUseCase);
+  private readonly listProducts = inject(ListFinancialProductsUseCase);
+  private readonly getLimitParameters = inject(GetLowAmountParametersUseCase);
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
 
   protected readonly listUrl = LIST_URL;
@@ -166,6 +215,25 @@ export class AccountPanelComponent {
   protected readonly creditLimitServerError = signal<AccountErrorCode | null>(null);
   protected readonly statementDayServerError = signal<AccountErrorCode | null>(null);
   protected readonly paymentDayServerError = signal<AccountErrorCode | null>(null);
+  protected readonly institutionServerError = signal<AccountErrorCode | null>(null);
+  protected readonly productServerError = signal<AccountErrorCode | null>(null);
+
+  /** Fase 08: entidades visibles (globales y propias) y catálogo de productos; vacíos mientras llegan. */
+  private readonly institutions = signal<FinancialInstitution[]>([]);
+  private readonly productCatalog = signal<FinancialProductOption[]>([]);
+  /** Parámetros vigentes hoy para la sección de límites; null hasta que se elige depósito de bajo monto. */
+  protected readonly limitParameters = signal<LimitParameters | null>(null);
+  protected readonly institutionKinds = INSTITUTION_KINDS;
+  protected readonly institutionNameMax = INSTITUTION_NAME_MAX_LENGTH;
+  protected readonly lowAmountProduct = LOW_AMOUNT_PRODUCT;
+  /** Formulario en línea para registrar una entidad que no está en la lista. */
+  protected readonly addingInstitution = signal(false);
+  protected readonly savingInstitution = signal(false);
+  protected readonly institutionFormError = signal('');
+  protected readonly institutionForm = this.formBuilder.group({
+    name: ['', [notBlank, Validators.maxLength(INSTITUTION_NAME_MAX_LENGTH)]],
+    kind: this.formBuilder.control<InstitutionKind>('bank'),
+  });
 
   /** Carga en curso; se cancela al pasar a otra cuenta para que una respuesta vieja no pise la actual. */
   private loading: Subscription | null = null;
@@ -188,6 +256,12 @@ export class AccountPanelComponent {
       openingTime: ['', Validators.required],
       /** Si la cuenta va al colchón; se ignora (y se envía `false`) en una tarjeta. */
       isCushion: this.formBuilder.control(false),
+      /** Fase 08: la entidad (null: sin entidad, como el efectivo). */
+      financialInstitutionId: this.formBuilder.control<number | null>(null),
+      /** Fase 08: el producto de una cuenta normal; en una tarjeta siempre es `creditCard` y no se elige. */
+      financialProduct: this.formBuilder.control<FinancialProduct | null>(null),
+      /** Fase 08, al editar: desde cuándo aplica un producto distinto; vacío corrige la clasificación. */
+      productEffectiveFrom: [''],
     },
     { validators: [openingNotInFuture, cardFieldsValidator] },
   );
@@ -215,6 +289,52 @@ export class AccountPanelComponent {
     control.setValue(!control.value);
     control.markAsDirty();
   }
+
+  /** Entidades que ofrece el selector: las activas y, al editar, la que ya tiene la cuenta aunque esté inactiva. */
+  protected readonly institutionOptions = computed<SelectOption<number | null>[]>(() => {
+    this.locale();
+    const currentId = this.account()?.financialInstitutionId ?? null;
+    const visible = this.institutions().filter((item) => item.isActive || item.id === currentId);
+
+    return [
+      { value: null, label: this.transloco.translate('accounts.form.institution.none') },
+      ...visible.map((item) => ({
+        value: item.id,
+        label: item.isGlobal ? item.name : this.transloco.translate('accounts.form.institution.ownOption', { name: item.name }),
+      })),
+    ];
+  });
+
+  /** El producto elegido en el selector (solo cuentas normales). */
+  protected readonly selectedProduct = computed(() => (this.isCard() ? CREDIT_CARD_PRODUCT : (this.formValue().financialProduct ?? null)));
+
+  /** Productos del tipo elegido; sin clasificar solo se ofrece si la cuenta aún no tiene producto. */
+  protected readonly productOptions = computed<SelectOption<FinancialProduct | null>[]>(() => {
+    this.locale();
+    const catalog = this.productCatalog().length ? this.productCatalog() : FALLBACK_PRODUCTS;
+    const options = productsForKind(catalog, false).map((item) => ({
+      value: item.code as FinancialProduct | null,
+      label: this.transloco.translate(`accounts.products.${item.code}`),
+    }));
+    const current = this.account()?.financialProduct ?? null;
+
+    return current === null || current === CREDIT_CARD_PRODUCT
+      ? [{ value: null, label: this.transloco.translate('accounts.products.unclassified') }, ...options]
+      : options;
+  });
+
+  /** Al editar una cuenta ya clasificada, un producto distinto puede aplicar desde una fecha (cambio) o corregirla. */
+  protected readonly productChanging = computed(() => {
+    const current = this.account()?.financialProduct ?? null;
+    const selected = this.selectedProduct();
+
+    return this.isEdit() && !this.isCard() && current !== null && current !== CREDIT_CARD_PRODUCT && selected !== null && selected !== current;
+  });
+
+  /** Un depósito de bajo monto en otra moneda: el backend lo rechaza, así que se avisa antes de enviar. */
+  protected readonly lowAmountCurrencyMismatch = computed(
+    () => this.selectedProduct() === LOW_AMOUNT_PRODUCT && this.currency() !== LOW_AMOUNT_CURRENCY,
+  );
 
   /** Días del 1 al 31 para el corte y el pago; la etiqueta del campo ya dice de qué día se trata. */
   protected readonly dayOptions: SelectOption<number>[] = Array.from(
@@ -258,6 +378,26 @@ export class AccountPanelComponent {
     controls.creditLimit.valueChanges.subscribe(() => this.creditLimitServerError.set(null));
     controls.statementDay.valueChanges.subscribe(() => this.statementDayServerError.set(null));
     controls.paymentDay.valueChanges.subscribe(() => this.paymentDayServerError.set(null));
+    controls.financialInstitutionId.valueChanges.subscribe(() => this.institutionServerError.set(null));
+    controls.productEffectiveFrom.valueChanges.subscribe(() => this.productServerError.set(null));
+    controls.currency.valueChanges.subscribe(() => this.productServerError.set(null));
+    controls.financialProduct.valueChanges.subscribe((product) => {
+      this.productServerError.set(null);
+
+      if (product === LOW_AMOUNT_PRODUCT) {
+        this.loadLimitParameters();
+      }
+    });
+
+    // Si fallan, el selector de entidades queda solo con «Sin entidad» y el de productos usa el catálogo conocido.
+    this.listInstitutions
+      .execute()
+      .pipe(takeUntilDestroyed())
+      .subscribe({ next: (items) => this.institutions.set(items), error: () => undefined });
+    this.listProducts
+      .execute()
+      .pipe(takeUntilDestroyed())
+      .subscribe({ next: (items) => this.productCatalog.set(items), error: () => undefined });
 
     // Si falla, el selector queda vacío y el envío vuelve a pedir el catálogo.
     this.listKinds
@@ -391,6 +531,76 @@ export class AccountPanelComponent {
     return code ? this.codeMessage(code) : null;
   }
 
+  protected institutionError(): FieldMessage | null {
+    const code = this.institutionServerError();
+
+    return code ? this.codeMessage(code) : null;
+  }
+
+  /** Error del producto: un depósito de bajo monto fuera de COP o lo que rechazó el backend. */
+  protected productError(): FieldMessage | null {
+    const code =
+      this.productServerError() ?? (this.lowAmountCurrencyMismatch() ? AccountErrorCode.ProductCurrencyInvalid : null);
+
+    return code ? this.codeMessage(code) : null;
+  }
+
+  protected institutionNameError(): FieldMessage | null {
+    const control = this.institutionForm.controls.name;
+
+    if (!this.showsError(control)) {
+      return null;
+    }
+
+    return this.codeMessage(
+      control.hasError('maxlength') ? AccountErrorCode.InstitutionNameMaxLength : AccountErrorCode.InstitutionNameRequired,
+    );
+  }
+
+  protected openInstitutionForm(): void {
+    this.institutionForm.reset({ name: '', kind: 'bank' });
+    this.institutionFormError.set('');
+    this.addingInstitution.set(true);
+    setTimeout(() => document.getElementById('institution-name')?.focus());
+  }
+
+  protected cancelInstitutionForm(): void {
+    this.addingInstitution.set(false);
+    this.institutionFormError.set('');
+  }
+
+  /** Registra la entidad propia y la deja elegida; un nombre repetido pide elegirla de la lista. */
+  protected saveInstitution(): void {
+    this.institutionFormError.set('');
+
+    if (this.institutionForm.invalid) {
+      this.institutionForm.markAllAsTouched();
+      return;
+    }
+
+    if (this.savingInstitution()) {
+      return;
+    }
+
+    this.savingInstitution.set(true);
+    this.createInstitution
+      .execute(this.institutionForm.getRawValue())
+      .pipe(finalize(() => this.savingInstitution.set(false)))
+      .subscribe({
+        next: (created) => {
+          this.institutions.update((items) =>
+            [...items.filter((item) => item.id !== created.id), created].sort((a, b) =>
+              a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
+            ),
+          );
+          this.accountForm.controls.financialInstitutionId.setValue(created.id);
+          this.accountForm.markAsDirty();
+          this.addingInstitution.set(false);
+        },
+        error: (error: unknown) => this.institutionFormError.set(this.messageOf(error)),
+      });
+  }
+
   protected retry(): void {
     const id = this.accountId();
 
@@ -413,7 +623,7 @@ export class AccountPanelComponent {
   protected submit(): void {
     this.formError.set('');
 
-    if (this.accountForm.invalid) {
+    if (this.accountForm.invalid || this.lowAmountCurrencyMismatch()) {
       this.accountForm.markAllAsTouched();
       return;
     }
@@ -447,6 +657,8 @@ export class AccountPanelComponent {
       statementDay: isCard ? value.statementDay : null,
       paymentDay: isCard ? value.paymentDay : null,
       isCushion: !isCard && value.isCushion,
+      financialInstitutionId: value.financialInstitutionId,
+      ...this.productFields(isCard, value.financialProduct, value.productEffectiveFrom),
     };
     const request: Observable<Account> =
       id === null ? this.createAccount.execute(draft) : this.updateAccount.execute(id, draft);
@@ -458,6 +670,51 @@ export class AccountPanelComponent {
         this.close();
       },
       error: (error: unknown) => this.handleSubmitError(error),
+    });
+  }
+
+  /**
+   * Producto a enviar: en una tarjeta, `creditCard` salvo que ya lo tenga; en una cuenta normal, el elegido si cambia.
+   * El mismo producto (o ninguno) se omite y el backend conserva la clasificación. La fecha solo acompaña un cambio.
+   */
+  private productFields(
+    isCard: boolean,
+    selected: FinancialProduct | null,
+    effectiveFrom: string,
+  ): { financialProduct: FinancialProduct | null; productEffectiveFrom: string | null } {
+    const current = this.account()?.financialProduct ?? null;
+    const product = isCard ? CREDIT_CARD_PRODUCT : selected;
+
+    if (product === null || product === current) {
+      return { financialProduct: null, productEffectiveFrom: null };
+    }
+
+    return {
+      financialProduct: product,
+      productEffectiveFrom: !isCard && this.productChanging() && effectiveFrom ? effectiveFrom : null,
+    };
+  }
+
+  /** Pide una vez los parámetros vigentes hoy para la sección de límites; si faltan, quedan como no disponibles. */
+  private loadLimitParameters(): void {
+    const current = this.limitParameters();
+
+    if (current !== null && current.status !== 'unavailable') {
+      return;
+    }
+
+    this.limitParameters.set({ status: 'loading' });
+    this.getLimitParameters.execute(todayInColombia()).subscribe({
+      next: (parameters) => {
+        const find = (code: string) => parameters.find((item) => item.code === code) ?? null;
+        const balance = find(PARAMETER_CODES.balanceLimit);
+        const debits = find(PARAMETER_CODES.monthlyDebitLimit);
+
+        this.limitParameters.set(
+          balance && debits ? { status: 'ready', balance, debits, uvt: find(PARAMETER_CODES.uvt) } : { status: 'unavailable' },
+        );
+      },
+      error: () => this.limitParameters.set({ status: 'unavailable' }),
     });
   }
 
@@ -513,6 +770,9 @@ export class AccountPanelComponent {
     this.creditLimitServerError.set(null);
     this.statementDayServerError.set(null);
     this.paymentDayServerError.set(null);
+    this.institutionServerError.set(null);
+    this.productServerError.set(null);
+    this.addingInstitution.set(false);
 
     // Una cuenta nueva abre por defecto ahora mismo.
     const now = toOpeningParts(new Date());
@@ -528,6 +788,9 @@ export class AccountPanelComponent {
       openingDay: now.day,
       openingTime: now.time,
       isCushion: false,
+      financialInstitutionId: null,
+      financialProduct: null,
+      productEffectiveFrom: '',
     });
     this.accountForm.controls.name.enable({ emitEvent: false });
     this.accountForm.controls.currency.enable({ emitEvent: false });
@@ -564,6 +827,10 @@ export class AccountPanelComponent {
           openingDay: opening.day,
           openingTime: opening.time,
           isCushion: account.isCushion,
+          financialInstitutionId: account.financialInstitutionId,
+          // En una tarjeta el producto no se elige: el selector queda vacío.
+          financialProduct: isCard ? null : account.financialProduct,
+          productEffectiveFrom: '',
         });
         // Con movimientos el backend ya no deja cambiar nombre, moneda ni tipo; se envían igual al guardar.
         if (account.hasTransactions) {
@@ -606,6 +873,10 @@ export class AccountPanelComponent {
       this.statementDayServerError.set(code);
     } else if (code && PAYMENT_DAY_ERROR_CODES.includes(code)) {
       this.paymentDayServerError.set(code);
+    } else if (code && INSTITUTION_ERROR_CODES.includes(code)) {
+      this.institutionServerError.set(code);
+    } else if (code && PRODUCT_ERROR_CODES.includes(code)) {
+      this.productServerError.set(code);
     } else if (code === AccountErrorCode.NotFound) {
       this.status.set('notFound');
     } else {
@@ -636,7 +907,10 @@ export class AccountPanelComponent {
   }
 
   private codeMessage(code: AccountErrorCode): FieldMessage {
-    return { key: `accounts.errors.${code}`, params: { nameMax: ACCOUNT_NAME_MAX_LENGTH } };
+    return {
+      key: `accounts.errors.${code}`,
+      params: { nameMax: ACCOUNT_NAME_MAX_LENGTH, institutionMax: INSTITUTION_NAME_MAX_LENGTH },
+    };
   }
 
   private showsError(control: { touched: boolean; valid: boolean }): boolean {

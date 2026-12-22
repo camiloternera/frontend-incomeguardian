@@ -5,6 +5,7 @@ import { TranslocoService } from '@jsverse/transloco';
 import { environment } from '@env/environment';
 import { translocoTesting } from '@core/i18n/i18n.testing';
 import { DashboardError, DashboardErrorCode } from '../domain/dashboard-error';
+import { MonthSummary } from '../domain/month-summary';
 import { MonthSummaryHttpRepository } from './month-summary-http.repository';
 import { MonthSummaryDto } from './month-summary.dto';
 
@@ -121,6 +122,7 @@ describe('MonthSummaryHttpRepository', () => {
             toCushion: 0,
             fromCushion: 0,
             cardAdvances: 0,
+            taxes: 2_676,
             outflow: 1_500_000,
             net: 3_000_000,
             inflow: 4_500_000,
@@ -144,12 +146,18 @@ describe('MonthSummaryHttpRepository', () => {
         isFallback: true,
         expectedIncomeDay: null,
         nextIncomeDate: null,
+        nextIncomeSource: null,
+        awaitedIncomeDate: null,
+        lookAheadEndDate: null,
+        pendingIncomes: [],
       },
       currencies: [
         {
           currency: 'COP',
           income: 4_500_000,
           incomePayments: 2,
+          incompleteProjections: 0,
+          dueAfterHorizon: null,
           spent: 1_700_000,
           balance: 2_800_000,
           economicExpenses: 3_900_000,
@@ -192,12 +200,15 @@ describe('MonthSummaryHttpRepository', () => {
             toCushion: 0,
             fromCushion: 0,
             cardAdvances: 0,
+            taxes: 2_676,
+            taxRefunds: 0,
             inflow: 4_500_000,
             outflow: 1_500_000,
             net: 3_000_000,
           },
           history: [{ year: 2026, month: 11, income: 4_500_000, spent: 1_700_000, inflow: 4_500_000, outflow: 1_500_000 }],
           categories,
+          recurring: null,
         },
       ],
       uncategorized: 0,
@@ -263,6 +274,25 @@ describe('MonthSummaryHttpRepository', () => {
 
     expect(result!.currencies[0]).toMatchObject({ totalDebtEstimated: 42_500, availableIsEstimated: true, committedEstimated: 42_500 });
     expect(result!.currencies[1]).toMatchObject({ totalDebtEstimated: 0, availableIsEstimated: true });
+  });
+
+  it('maps how many financed purchases have an incomplete projection (phase 07), 0 without the field', () => {
+    let result: { currencies: { incompleteProjections: number }[] } | undefined;
+    repository.summary({ year: 2026, month: 12 }).subscribe((value) => (result = value));
+
+    http.expectOne((req) => req.url === URL).flush(
+      ok({
+        year: 2026,
+        month: 12,
+        currencies: [
+          { currency: 'COP', income: 0, incomePayments: 0, spent: 0, committed: 0, available: 0, cash: 0, incompleteProjections: 2 },
+          { currency: 'USD', income: 0, incomePayments: 0, spent: 0, committed: 0, available: 0, cash: 0 },
+        ],
+      }),
+    );
+
+    expect(result!.currencies[0].incompleteProjections).toBe(2);
+    expect(result!.currencies[1].incompleteProjections).toBe(0);
   });
 
   it('keeps the confirmed statement interest without a purchase (transactionId null)', () => {
@@ -453,6 +483,54 @@ describe('MonthSummaryHttpRepository', () => {
     http.expectOne(`${URL}?year=2026&month=1`).flush(ok({ year: 2026, month: 1, currencies: null }));
 
     expect(result).toEqual({ year: 2026, month: 1, today: null, horizon: null, currencies: [], uncategorized: 0 });
+  });
+
+  it('maps the recurring projection and the pending incomes of the horizon as the API returns them', () => {
+    let result: MonthSummary | undefined;
+    repository.summary({ year: 2026, month: 12 }).subscribe((value) => (result = value));
+
+    const recurring = {
+      expectedIncome: 4_500_000,
+      expectedIncomeCount: 1,
+      overdueIncome: 4_500_000,
+      overdueIncomeCount: 1,
+      knownObligations: 1_500_000,
+      knownObligationCount: 1,
+      expectedExpenses: 200_000,
+      expectedExpenseCount: 2,
+      unknownAmountCount: 1,
+      excludedCount: 1,
+      availableAfterObligations: 300_000,
+      availableAfterExpected: 100_000,
+    };
+    http.expectOne((req) => req.url === URL).flush(
+      ok({
+        year: 2026,
+        month: 12,
+        currencies: [{ currency: 'COP', income: 0, incomePayments: 0, spent: 0, cash: 0, committed: 0, recurring }],
+        horizon: {
+          type: 'NextIncome',
+          requestedType: 'NextIncome',
+          startDate: '2026-12-22',
+          endDate: '2026-12-30',
+          isFallback: false,
+          expectedIncomeDay: null,
+          nextIncomeDate: '2026-12-30',
+          nextIncomeSource: 'recurring',
+          pendingIncomes: [
+            { occurrenceId: 5, name: 'Salario', expectedDate: '2026-12-20T00:00:00', amount: 4_500_000, currencyId: 1, currency: 'COP', isOverdue: true },
+            { occurrenceId: 6, name: 'Freelance', expectedDate: '2026-12-22', amount: null, currencyId: 1, currency: 'COP', isOverdue: false },
+          ],
+        },
+      }),
+    );
+
+    expect(result?.currencies[0].recurring).toEqual(recurring);
+    expect(result?.horizon?.nextIncomeSource).toBe('recurring');
+    expect(result?.horizon?.pendingIncomes).toEqual([
+      { occurrenceId: 5, name: 'Salario', expectedDate: '2026-12-20', amount: 4_500_000, currency: 'COP', isOverdue: true },
+      { occurrenceId: 6, name: 'Freelance', expectedDate: '2026-12-22', amount: null, currency: 'COP', isOverdue: false },
+    ]);
   });
 
   it('maps how many incomes and expenses of the month have no category', () => {

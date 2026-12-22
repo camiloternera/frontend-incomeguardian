@@ -61,7 +61,9 @@
     "select": {
       "row": "Select {{name}}",
       "page": "Select the transactions on this page"
-    }
+    },
+    "gmfCharge": "GMF tax (4×1000)",
+    "gmfRefund": "GMF refund"
   },
   "form": {
     "title": {
@@ -164,6 +166,10 @@
       "rateInvalid": "Enter a rate between {{min}} and {{max}}%, with up to 2 decimals.",
       "calculating": "Calculating the installment plan…",
       "plan": "Installment plan",
+      "planRange": "{{count}} installments from {{min}} to {{max}}",
+      "notProjected": "Not projected",
+      "interestPartial": "Excludes installments with an unknown rate",
+      "totalPartial": "Without the interest of installments with an unknown rate",
       "split": "principal {{principal}} + interest {{interest}}",
       "firstStatement": "First installment on the statement of",
       "totalInterest": "Estimated interest",
@@ -242,6 +248,54 @@
       "saving": "Creating…",
       "cancel": "Cancel",
       "help": "What you already entered in the transaction is kept."
+    },
+    "financing": {
+      "rateOptions": {
+        "reference": "Card rate",
+        "custom": "Other rate",
+        "zero": "No interest",
+        "unknown": "I don't know"
+      },
+      "rateHelp": {
+        "reference": "Uses the card's reference rate on the purchase date. You can change it.",
+        "custom": "Enter the annual effective rate your bank gave you for this purchase.",
+        "zero": "The purchase charges no interest: 0% confirmed.",
+        "unknown": "Interest isn't projected (0% isn't assumed). You can add the rate later."
+      },
+      "referenceLoading": "Looking up the card rate…",
+      "referenceMissing": "The card has no reference rate on this date. Enter the rate or add it in the card's financing.",
+      "referenceValue": "Reference rate: {{rate}}% EA",
+      "method": "Amortization method",
+      "methods": {
+        "fixedPayment": "Fixed payment",
+        "constantPrincipal": "Constant principal"
+      },
+      "methodHelp": {
+        "fixedPayment": "Every installment costs the same.",
+        "constantPrincipal": "The same principal every month; the installment goes down."
+      },
+      "methodDefault": "It's the card's default.",
+      "promotion": "Promotion",
+      "promotions": {
+        "none": "None",
+        "interestFree": "Interest-free",
+        "interestFreeInstallments": "First installments free",
+        "preferentialRate": "Preferential rate"
+      },
+      "promotionHelp": {
+        "interestFree": "The whole financing is interest-free.",
+        "interestFreeInstallments": "The first installments charge no interest; then the purchase rate applies.",
+        "preferentialRate": "The first installments have another rate; then the purchase rate applies."
+      },
+      "promotionInstallments": "Promotion installments",
+      "promotionRate": "Preferential rate",
+      "promotionErrors": {
+        "interestFreeInstallments": "Enter between 1 and {{max}} promotion installments.",
+        "preferentialRate": "Enter between 1 and {{max}} installments and a rate between 0 and 200."
+      },
+      "rateUnknownRow": "unknown rate",
+      "incompleteNote": "Incomplete projection: some installments have an unknown rate and their interest isn't calculated. 0% isn't assumed.",
+      "confirmUnknown": "I don't know the rate"
     }
   },
   "errors": {
@@ -265,6 +319,7 @@
     "TRANSACTION_NOT_FOUND": "We could not find that transaction.",
     "TRANSACTION_ACCOUNT_CURRENCY_UNSUPPORTED": "That account uses a currency that no longer allows transactions. Pick another account.",
     "EXCHANGE_RATE_UNAVAILABLE": "The exchange rate is not available right now.",
+    "TRANSACTION_DATE_FUTURE": "A real movement can't have a future date. Save it as a draft or create a recurring movement.",
     "EXCHANGE_RATE_DATE_INVALID": "There is no TRM for that date. Pick today or an earlier date.",
     "PERIOD_CLOSED": "The month of that date is closed. Reopen it to record or change transactions.",
     "TRANSACTION_INSTALLMENTS_NOT_ALLOWED": "Installments only apply to credit card expenses and cash advances.",
@@ -282,12 +337,31 @@
     "TRANSACTIONS_BULK_TOO_MANY": "You can categorize up to {{bulkMax}} transactions at a time.",
     "TRANSACTION_DRAFT_NOT_FOUND": "We could not find that draft.",
     "TRANSACTION_DRAFT_ALREADY_CONFIRMED": "That draft was already confirmed: its transaction is in the list.",
-    "TRANSACTION_INTEREST_CONFIRMED": "This transaction has interest reconciled with the bank statement. Remove those confirmations before editing or deleting it."
+    "TRANSACTION_INTEREST_CONFIRMED": "This transaction has interest reconciled with the bank statement. Remove those confirmations before editing or deleting it.",
+    "TRANSACTION_RATE_KIND_INVALID": "Choose what you know about the rate: card rate, other rate, no interest or unknown.",
+    "TRANSACTION_INTEREST_RATE_REQUIRED": "Enter the purchase's interest rate.",
+    "TRANSACTION_RATE_KIND_MISMATCH": "The rate you entered doesn't match the option you chose.",
+    "TRANSACTION_RATE_TYPE_INVALID": "The rate type isn't valid.",
+    "TRANSACTION_AMORTIZATION_METHOD_INVALID": "Choose fixed payment or constant principal.",
+    "TRANSACTION_PROMOTION_INVALID": "Check the promotion: promotion installments must be fewer than the total and the preferential rate between 0 and 200.",
+    "CARD_REFERENCE_RATE_NOT_FOUND": "The card has no reference rate on the purchase date. Enter the rate or choose another option.",
+    "TRANSACTION_HAS_PREPAYMENTS": "This purchase has prepayments: it can't be edited or deleted. Manage its prepayments from the card's financing.",
+    "TRANSACTION_STATEMENT_RECONCILED": "This purchase has installments in a statement reconciled with the bank: it can't be changed.",
+    "PREEXISTING_DEBT_MANAGED_BY_CARD": "This is a debt the card already had: it's managed from the card's financing.",
+    "TRANSACTION_GMF_MANAGED": "This is a GMF charge or refund: manage it from the GMF section.",
+    "TRANSACTION_GMF_CHARGE_ACTION_REQUIRED": "This transaction has a confirmed GMF: choose what happens to the charge.",
+    "GMF_STATUS_INVALID": "The GMF status is not valid.",
+    "GMF_AMOUNT_INVALID": "GMF must be greater than zero, with at most two decimals and not above the operation.",
+    "GMF_NOT_APPLICABLE": "GMF does not apply to this transaction: only to debits from deposit accounts.",
+    "GMF_CHARGE_HAS_REFUNDS": "This GMF charge has refunds: delete them before changing it.",
+    "GMF_CHARGE_ACCOUNT_MISMATCH": "The confirmed GMF was charged on another account: remove the charge or confirm it again."
   },
   "systemCategories": {
     "CARD_PAYMENT": "Card payment",
     "BANK_FEES": "Bank fees",
-    "CARD_ADVANCE": "Card advance"
+    "CARD_ADVANCE": "Card advance",
+    "TAXES": "Taxes",
+    "TAX_REFUNDS": "Tax refunds"
   },
   "detail": {
     "title": "Transaction",
@@ -327,9 +401,58 @@
     },
     "uncategorizedBudget": "Without a category, the installments count in the month's spending but use no budget. Once categorized, they use that category's budget without changing its limit.",
     "billedInterest": "Billed: {{amount}}",
-    "interestPending": "Pending confirmation with the statement"
+    "interestPending": "Pending confirmation with the statement",
+    "financing": {
+      "title": "Financing",
+      "incomplete": "Incomplete projection",
+      "pendingSchedule": "Schedule to confirm",
+      "rate": "Rate",
+      "rateValue": "{{rate}}% EA",
+      "sources": {
+        "manual": "Entered manually",
+        "cardReference": "Card rate",
+        "promotion": "From a promotion",
+        "bank": "Reported by the bank"
+      },
+      "kinds": {
+        "known": "Known",
+        "unknown": "Unknown",
+        "zero": "No interest (0%)",
+        "estimated": "Estimated with the card",
+        "unspecified": "Not specified"
+      },
+      "method": "Method",
+      "promotion": "Promotion",
+      "promotions": {
+        "interestFree": "Interest-free",
+        "interestFreeInstallments": "First {{count}} installments interest-free",
+        "preferentialRate": "First {{count}} installments at {{rate}}% EA"
+      },
+      "incompleteNote": "Some installments have an unknown rate: their interest isn't projected.",
+      "rateUnknownRow": "Unknown rate",
+      "manage": "View the card's financing",
+      "preexistingDebt": "This is a debt the card already had: edit or delete it from the card's financing.",
+      "hasPrepayments": "It has recorded prepayments: it can't be edited or deleted from movements. Manage its prepayments from the card's financing."
+    },
+    "taxManaged": {
+      "gmfCharge": "This is the GMF your bank charged. It is recorded as a tax and managed from the GMF section.",
+      "gmfRefund": "This is a GMF refund: it returns money and lowers the tax cost, but it is not income.",
+      "manage": "Open GMF"
+    },
+    "makeRecurring": "Make recurring"
+  },
+  "unconfirmed": {
+    "title": "{{type}} of {{amount}}: we don't know if it was saved",
+    "hint": "You sent it and we got no response. Finishing it won't duplicate it: if it was already saved, we use that one.",
+    "finish": "Finish recording",
+    "finishing": "Recording…",
+    "dismiss": "Dismiss notice",
+    "stillUnknown": "Still no response. Check your connection and try again.",
+    "retryHere": "We got no response and don't know if it was saved. Check your connection and save it again: it won't be duplicated."
   },
   "delete": {
+    "withInstallments": "Its {{count}} installments are also deleted, including those from past months.",
+    "linked": "If it came from a recurring transaction, that date becomes pending again. If the account was already reconciled for that date, it may no longer match.",
     "question": "Delete “{{name}}”?",
     "warning": "This can’t be undone: it leaves your history, balances, budgets and Summary. If it was a mistake, you’ll need to record it again.",
     "cancel": "Cancel",
@@ -433,5 +556,114 @@
       "debtObligations": "Financial obligations: counts each installment in its payment month."
     },
     "split": "Recognized {{recognized}} + estimated interest {{estimated}} (unconfirmed)"
+  },
+  "lowAmountImpact": {
+    "heading": "Impact on your low-amount deposits",
+    "note": "This is only a heads-up: you can save the transaction anyway. Your institution is the one that applies the limits.",
+    "title": {
+      "debit": "Leaves “{{name}}” (low-amount deposit)",
+      "credit": "Goes into “{{name}}” (low-amount deposit)"
+    },
+    "estimated": "estimated",
+    "debits": "{{month}} debits: {{before}} + {{added}} → {{after}} of {{limit}} ({{percent}}%); {{remaining}} left.",
+    "debitsOver": "{{month}} debits: {{before}} + {{added}} → {{after}} of {{limit}} ({{percent}}%); over by {{excess}}.",
+    "debitsNoLimit": "{{month}} debits: {{before}} + {{added}} → {{after}} (no official parameters to calculate the limit).",
+    "balance": "Balance: {{before}} → {{after}} of a {{limit}} maximum ({{percent}}%); {{remaining}} left.",
+    "balanceOver": "Balance: {{before}} → {{after}} of a {{limit}} maximum ({{percent}}%); over by {{excess}}.",
+    "balanceNoLimit": "Balance: {{before}} → {{after}} (no official parameters to calculate the maximum).",
+    "level": {
+      "normal": "Normal",
+      "approaching": "Approaching the limit",
+      "near": "Very close to the limit",
+      "reached": "Limit reached",
+      "exceeded": "Limit exceeded"
+    },
+    "warnings": {
+      "LOW_AMOUNT_DEBITS_WOULD_EXCEED": "This transaction would exceed the product's monthly debit limit.",
+      "LOW_AMOUNT_BALANCE_WOULD_EXCEED": "This transaction would exceed the product's maximum balance.",
+      "LOW_AMOUNT_DEBITS_APPROACHING": "This month's debits would go above 70% of the product monthly limit.",
+      "LOW_AMOUNT_DEBITS_NEAR": "This month's debits would go above 90% of the product monthly limit.",
+      "LOW_AMOUNT_DEBITS_REACHED": "This month's debits would reach the product monthly limit.",
+      "LOW_AMOUNT_DEBITS_EXCEEDED": "This month's debits already exceed the product monthly limit.",
+      "LOW_AMOUNT_BALANCE_APPROACHING": "The balance would go above 70% of the product maximum balance.",
+      "LOW_AMOUNT_BALANCE_NEAR": "The balance would go above 90% of the product maximum balance.",
+      "LOW_AMOUNT_BALANCE_REACHED": "The balance would reach the product maximum balance.",
+      "LOW_AMOUNT_BALANCE_EXCEEDED": "The balance already exceeds the product maximum balance.",
+      "LOW_AMOUNT_PARAMETERS_MISSING": "There are no official parameters recorded for this date (for example, the year's UVT): the limits cannot be calculated.",
+      "LOW_AMOUNT_PRIOR_DEBITS_UNKNOWN": "This month's debits from before the account was added to IncomeGuardian are missing: the total may be higher.",
+      "LOW_AMOUNT_EXEMPT_RESOURCES_ESTIMATED": "The account has exempt resources marked: the amounts are estimated.",
+      "LOW_AMOUNT_EXCHANGE_RATE_UNAVAILABLE": "No exchange rate is available for the date: the balance impact could not be estimated."
+    }
+  },
+  "gmfAction": {
+    "confirmedNote": "This transaction has a confirmed GMF of {{amount}}.",
+    "editTitle": "What should happen to the confirmed GMF?",
+    "editHint": "Your bank already charged GMF for this transaction. Keeping it leaves the charge as is; removing it takes it out of your expenses.",
+    "keep": "Keep the charge",
+    "remove": "Remove the charge",
+    "removeHint": "The confirmed GMF is removed too and no longer counts as an expense.",
+    "detach": "Keep as a charge without transaction",
+    "detachHint": "The bank did charge it: it stays as a GMF charge without an original transaction.",
+    "deleteTitle": "This transaction has a confirmed GMF"
+  },
+  "gmfPreview": {
+    "heading": "Estimated GMF (4×1000)",
+    "note": "Informational estimate based on the rate, the UVT and your exemption. It is not an expense until you confirm what the bank charged.",
+    "status": {
+      "estimated": "Estimated GMF: {{amount}} ({{rate}} per thousand).",
+      "exempt": "No GMF: the operation is covered by an exemption.",
+      "notApplicable": "GMF does not apply to this transaction.",
+      "includedInBaseline": "Already included in the month's prior total.",
+      "unknown": "Incomplete information: the GMF cannot be estimated (it is not zero)."
+    },
+    "rows": {
+      "estimated": "Estimated GMF",
+      "taxable": "Taxable base",
+      "covered": "Covered by the exemption",
+      "remainingAfter": "Exemption left afterwards",
+      "totalDebit": "Total debit (operation + GMF)",
+      "balanceBefore": "Balance before",
+      "balanceAfter": "Balance after (estimated)",
+      "upperBound": "Maximum possible GMF"
+    },
+    "operations": {
+      "taxable": "Withdrawal taxed at 4×1000.",
+      "gmfCharge": "This is the GMF charge itself.",
+      "noDebit": "No money leaves an account.",
+      "creditCardSource": "Credit card purchases do not cause GMF on the card.",
+      "cash": "Cash does not cause GMF.",
+      "notApplicableTreatment": "The account is marked as not subject to GMF.",
+      "foreignCurrency": "Account in another currency: GMF is not estimated.",
+      "declaredExemption": "Operation with a declared exemption.",
+      "sameEntityOwnTransfer": "Transfer between your accounts at the same institution (same sole holder).",
+      "treatmentUnknown": "The account has no GMF treatment recorded.",
+      "unknownAccount": "The account is not recognized."
+    },
+    "reasons": {
+      "treatmentUnknown": "Record the account's GMF treatment.",
+      "parametersMissing": "Official parameters (rate or UVT) are missing for that date.",
+      "foreignCurrency": "The account is not in pesos.",
+      "bucketIncomplete": "The month's running total may be incomplete.",
+      "notMarked": "The account is not marked as exempt at the bank.",
+      "productNotEligibleForGeneral": "The account's product does not allow the 350 UVT exemption.",
+      "productNotEligibleForSpecial": "The account's product does not allow the 65 UVT exemption.",
+      "holderUnknown": "The account holder is missing.",
+      "institutionUnknown": "The account's financial institution is missing.",
+      "markingUnknown": "It is unknown whether the account is marked as exempt.",
+      "operatingModeUnknown": "It is unknown how the bank applies the exemption (marked account or consolidated).",
+      "notSoleHolder": "The exemption requires a sole holder.",
+      "notNaturalPerson": "The exemption applies to individuals.",
+      "otherEntitiesUnknown": "Exempt accounts of the holder at other institutions may be missing.",
+      "priorWithdrawalsUnknown": "Earlier withdrawals this month are missing: record the prior total."
+    },
+    "confirm": {
+      "legend": "Do you already know what the bank charged?",
+      "later": "I'll confirm later",
+      "confirmed": "Confirm the charge",
+      "notCharged": "Not charged",
+      "amount": "GMF charged (per statement)",
+      "hint": "It is recorded as a tax expense on the same account and date.",
+      "amountInvalid": "Enter an amount greater than zero."
+    }
   }
 }

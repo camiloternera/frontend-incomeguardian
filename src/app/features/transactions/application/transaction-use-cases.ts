@@ -18,6 +18,7 @@ import {
   TransactionRange,
   TransactionSummary,
   TransactionType,
+  GmfChargeAction,
 } from '../domain/transaction';
 import {
   ExchangeRateRepository,
@@ -25,9 +26,15 @@ import {
   TransactionAccountOptionsRepository,
   TransactionCategoryOptionsRepository,
   TransactionBudgetImpactRepository,
+  TransactionLowAmountImpactRepository,
+  TransactionGmfPreviewRepository,
   TransactionRepository,
+  CardReferenceRateRepository,
 } from '../domain/transaction.repository';
+import { CardReferenceRate } from '../domain/financing-terms';
 import { BudgetPlanImpactItem, BudgetPlanImpactRequest } from '../domain/budget-plan-impact';
+import { LowAmountImpactItem, LowAmountImpactRequest } from '../domain/low-amount-impact';
+import { GmfPreview, GmfPreviewRequest } from '../domain/gmf-preview';
 
 /** Ordena por nombre sin distinguir mayúsculas ni tildes. */
 function byName<T extends { name: string }>(items: readonly T[]): T[] {
@@ -81,8 +88,9 @@ export class UpdateTransactionUseCase {
 export class DeleteTransactionUseCase {
   private readonly repository = inject(TransactionRepository);
 
-  execute(id: number): Observable<void> {
-    return this.repository.remove(id);
+  /** `gmfCharge`: qué pasa con el GMF confirmado (fase 09); solo cuando el backend lo pide. */
+  execute(id: number, gmfCharge?: GmfChargeAction | null): Observable<void> {
+    return gmfCharge ? this.repository.remove(id, gmfCharge) : this.repository.remove(id);
   }
 }
 
@@ -101,6 +109,16 @@ export class PreviewInstallmentsUseCase {
 
   execute(request: InstallmentPreviewRequest): Observable<InstallmentPreview> {
     return this.repository.previewInstallments(request);
+  }
+}
+
+@Injectable()
+export class GetCardReferenceRateUseCase {
+  private readonly repository = inject(CardReferenceRateRepository);
+
+  /** Tasa de referencia de la tarjeta para el día de la compra; se sugiere, nunca se impone. */
+  execute(cardId: number, day: string): Observable<CardReferenceRate> {
+    return this.repository.reference(cardId, day);
   }
 }
 
@@ -248,5 +266,25 @@ export class GetBudgetPlanImpactUseCase {
           ),
         ),
       );
+  }
+}
+
+@Injectable()
+export class GetLowAmountImpactUseCase {
+  private readonly repository = inject(TransactionLowAmountImpactRepository);
+
+  /** Cuentas de bajo monto que tocaría el movimiento. Solo consulta: no guarda ni bloquea nada. */
+  execute(request: LowAmountImpactRequest): Observable<LowAmountImpactItem[]> {
+    return this.repository.impact(request);
+  }
+}
+
+@Injectable()
+export class GetGmfPreviewUseCase {
+  private readonly repository = inject(TransactionGmfPreviewRepository);
+
+  /** GMF estimado del movimiento (fase 09). Solo consulta: no guarda ni bloquea nada. */
+  execute(request: GmfPreviewRequest): Observable<GmfPreview> {
+    return this.repository.preview(request);
   }
 }

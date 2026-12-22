@@ -1,3 +1,5 @@
+import { FinancingTermsInput, TransactionFinancing } from './financing-terms';
+
 /** Límites que aplica el backend a un movimiento; el formulario los replica. */
 export const TRANSACTION_AMOUNT_MAX_DECIMALS = 2;
 /** El backend guarda el monto como NUMERIC(18,3): como máximo 15 dígitos enteros. */
@@ -94,6 +96,62 @@ export interface Transaction {
    * desde su avance.
    */
   parentTransactionId: number | null;
+  /**
+   * Fase 07: condiciones financieras de una compra o avance a cuotas. Ausente si el backend no las informa
+   * (anterior a la fase 07 o sin financiación).
+   */
+  financing?: TransactionFinancing | null;
+  /** Fase 07: deuda que la tarjeta ya tenía; se gestiona desde la financiación de la tarjeta. Ausente = no. */
+  isPreexistingDebt?: boolean;
+  /**
+   * Fase 07: compra con abonos o pago que financia abonos. No se edita ni se elimina desde movimientos: se gestiona desde
+   * la financiación de la tarjeta. Ausente = no.
+   */
+  hasPrepayments?: boolean;
+  /**
+   * Fase 09: el movimiento es un cobro (`gmfCharge`) o un reintegro (`gmfRefund`) del GMF. Se gestiona desde la sección
+   * GMF y nunca se edita ni se elimina desde movimientos. Ausente o null = movimiento normal.
+   */
+  taxNature?: TaxNature | null;
+  /** Fase 09: gasto tributario del GMF confirmado de este movimiento; ausente o null si no tiene. */
+  gmfChargeTransactionId?: number | null;
+  /** Fase 09: GMF confirmado que cobró el banco por este movimiento; ausente o null si no está confirmado. */
+  gmfConfirmedAmount?: number | null;
+}
+
+/** Fase 09: naturaleza tributaria de un movimiento que gestiona la sección GMF. */
+export const TAX_NATURES = ['gmfCharge', 'gmfRefund'] as const;
+export type TaxNature = (typeof TAX_NATURES)[number];
+
+/** Fase 09: estado del GMF que se confirma al guardar un movimiento. */
+export const GMF_SAVE_STATUSES = ['confirmed', 'notCharged', 'pending'] as const;
+export type GmfSaveStatus = (typeof GMF_SAVE_STATUSES)[number];
+
+/** Fase 09: confirmación del GMF que viaja con el movimiento (bloque `gmf` del request). */
+export interface TransactionGmfChoice {
+  status: GmfSaveStatus;
+  /** Importe cobrado (> 0) si es `confirmed`; null en los demás. */
+  amount: number | null;
+}
+
+/**
+ * Fase 09: qué pasa con el GMF confirmado al editar (`keep`, `remove`) o al eliminar (`remove`, `detach`) el movimiento
+ * original. El backend la exige con `TRANSACTION_GMF_CHARGE_ACTION_REQUIRED`.
+ */
+export const GMF_CHARGE_ACTIONS = ['keep', 'remove', 'detach'] as const;
+export type GmfChargeAction = (typeof GMF_CHARGE_ACTIONS)[number];
+
+/** Fase 09: un cobro o reintegro del GMF no se edita ni se elimina desde movimientos. */
+export function isTaxManaged(transaction: Pick<Transaction, 'taxNature'>): boolean {
+  return transaction.taxNature === 'gmfCharge' || transaction.taxNature === 'gmfRefund';
+}
+
+/**
+ * Fase 07: la tarjeta cuya financiación gestiona el movimiento. En una compra es la cuenta de origen; en un pago a la
+ * tarjeta (transferencia), la de destino.
+ */
+export function financingCardId(transaction: Pick<Transaction, 'type' | 'fromAccountId' | 'toAccountId'>): number | null {
+  return transaction.type === 'transfer' ? transaction.toAccountId : transaction.fromAccountId;
 }
 
 /** Una cuota del plan de una compra con tarjeta. */
@@ -116,6 +174,10 @@ export interface InstallmentScheduleItem {
   billedInterest?: number | null;
   /** `projected`, `pendingConfirmation` o `confirmed`; ausente en la vista previa. */
   interestStatus?: InstallmentInterestStatus;
+  /** Fase 07: % E.A. con que se proyectó la cuota; null si es desconocida. */
+  annualRate?: number | null;
+  /** Fase 07: la tasa de la cuota es desconocida: su interés no está proyectado (no es 0 %). */
+  rateUnknown?: boolean;
 }
 
 /** Estado del interés de una cuota: proyectado (no ha cortado), pendiente de confirmar o confirmado. */
@@ -145,6 +207,8 @@ export interface InstallmentPreviewRequest {
   categoryId: number | null;
   /** Un avance lleva interés aun a 1 cuota; una compra a 1 cuota no. */
   isAdvance: boolean;
+  /** Fase 07: tasa, método y promoción; ausente con un backend anterior. */
+  financing?: FinancingTermsInput | null;
 }
 
 /**
@@ -194,6 +258,11 @@ export interface InstallmentPreview {
   schedule: InstallmentScheduleItem[];
   /** Impacto proyectado por mes de pago; vacío sin categoría o en un avance. */
   budgetImpact: BudgetImpact[];
+  /** Fase 07: hay cuotas con tasa desconocida; el interés no está completo. Ausente con un backend anterior. */
+  projectionIncomplete?: boolean;
+  /** Fase 07: tasa de referencia de la tarjeta en la fecha de la compra; null si no hay. */
+  referenceAnnualRate?: number | null;
+  financing?: TransactionFinancing | null;
 }
 
 /** Una página del listado de movimientos. */
@@ -352,6 +421,10 @@ interface TransactionDraftBase {
   date: string;
   categoryId: number | null;
   description: string | null;
+  /** Fase 09: confirma el GMF del movimiento al guardarlo; ausente o null = no se toca (queda estimado). */
+  gmf?: TransactionGmfChoice | null;
+  /** Fase 09: acción sobre el GMF confirmado al editar; solo se envía cuando el backend la pide. */
+  gmfChargeAction?: GmfChargeAction | null;
 }
 
 /** Dinero que entra a una cuenta. */
@@ -368,6 +441,8 @@ export interface ExpenseDraft extends TransactionDraftBase {
   installments?: number;
   /** % EA; null o ausente sin interés. */
   annualInterestRate?: number | null;
+  /** Fase 07: condiciones de la financiación a cuotas. */
+  financing?: FinancingTermsInput | null;
 }
 
 /**
@@ -384,6 +459,8 @@ export interface TransferDraft extends TransactionDraftBase {
   annualInterestRate?: number | null;
   /** Comisión del avance (> 0), en la moneda de la tarjeta; null sin comisión. */
   advanceFee?: number | null;
+  /** Fase 07: condiciones de la financiación del avance. */
+  financing?: FinancingTermsInput | null;
 }
 
 /** Indica si una transferencia entre estas cuentas es un avance: de una tarjeta a una cuenta normal. */
@@ -593,12 +670,16 @@ export interface TransactionPrefill {
   description: string | null;
   installments: number | null;
   annualInterestRate: number | null;
+  /** Comisión del avance que se escribió en el borrador. */
+  advanceFee?: number | null;
   /** Fecha `YYYY-MM-DD`; null para hoy. */
   day: string | null;
   /** Borrador que se confirma al guardar, en lugar de crear un movimiento suelto. */
   draftId: number | null;
   /** Abrir con «Con interés» elegido para escribir la tasa (desde «Agregar la tasa» del registro rápido). */
   askInterestRate?: boolean;
+  /** Clave de un envío que no obtuvo respuesta: el formulario completo la reutiliza para no duplicarlo. */
+  idempotencyKey?: string | null;
 }
 
 /** Total por moneda de una selección de movimientos (cada uno en la moneda en que se muestra). */

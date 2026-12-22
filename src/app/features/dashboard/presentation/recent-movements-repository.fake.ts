@@ -24,6 +24,7 @@ export function recentMovement(day: string, changes: Partial<RecentMovement> = {
     isCardPayment: false,
     isCardAdvance: false,
     isAdvanceFee: false,
+    taxNature: null,
     installments: 1,
     fromAccountName: 'Nequi',
     toAccountName: null,

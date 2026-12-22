@@ -8,6 +8,8 @@ import { AccountError, AccountErrorCode } from '../domain/account-error';
 export interface AccountNotice {
   kind: 'created' | 'updated' | 'deactivated';
   name: string;
+  /** Fase 08: advertencias del backend al guardar (p. ej. otra cuenta de bajo monto en la entidad); no impiden nada. */
+  warnings?: string[];
 }
 
 /**
@@ -32,7 +34,7 @@ export class AccountWorkspace {
         ? null
         : sortAccounts([...accounts.filter((item) => item.id !== account.id), account]),
     );
-    this.notice.set({ kind, name: account.name });
+    this.notice.set({ kind, name: account.name, warnings: account.warnings });
   }
 
   /**

@@ -64,6 +64,8 @@ export interface BudgetPlanStatusDto {
   projectedAlertLevel?: string | null;
   /** Fase 06: exceso si se confirman las estimaciones. */
   projectedOverrun?: number | null;
+  /** Fase 07: hay cuotas con tasa desconocida. */
+  projectionIncomplete?: boolean | null;
   pendingPayment?: number | null;
   breakdown?: BudgetBreakdownItemDto[] | null;
 }

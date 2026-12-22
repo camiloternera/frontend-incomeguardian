@@ -24,6 +24,8 @@ export const TransactionErrorCode = {
   /** Un avance debe usar la categoría de avance. */
   CardAdvanceCategoryRequired: 'TRANSACTION_CARD_ADVANCE_CATEGORY_REQUIRED',
   DescriptionMaxLength: 'TRANSACTION_DESCRIPTION_MAX_LENGTH',
+  /** Un movimiento real no puede tener una fecha que aún no llega. */
+  DateFuture: 'TRANSACTION_DATE_FUTURE',
   PageInvalid: 'TRANSACTION_PAGE_INVALID',
   DateRangeInvalid: 'TRANSACTION_DATE_RANGE_INVALID',
   NotFound: 'TRANSACTION_NOT_FOUND',
@@ -63,6 +65,30 @@ export const TransactionErrorCode = {
   DraftAlreadyConfirmed: 'TRANSACTION_DRAFT_ALREADY_CONFIRMED',
   /** El movimiento tiene intereses conciliados con el extracto: hay que quitarlos antes de editarlo o eliminarlo. */
   InterestConfirmed: 'TRANSACTION_INTEREST_CONFIRMED',
+  /** Fase 07: condiciones de la financiación. */
+  RateKindInvalid: 'TRANSACTION_RATE_KIND_INVALID',
+  InterestRateRequired: 'TRANSACTION_INTEREST_RATE_REQUIRED',
+  RateKindMismatch: 'TRANSACTION_RATE_KIND_MISMATCH',
+  RateTypeInvalid: 'TRANSACTION_RATE_TYPE_INVALID',
+  AmortizationMethodInvalid: 'TRANSACTION_AMORTIZATION_METHOD_INVALID',
+  PromotionInvalid: 'TRANSACTION_PROMOTION_INVALID',
+  /** La tarjeta no tiene tasa de referencia vigente en la fecha de la compra. */
+  CardReferenceRateNotFound: 'CARD_REFERENCE_RATE_NOT_FOUND',
+  /** La compra tiene abonos registrados: no se edita ni se elimina. */
+  HasPrepayments: 'TRANSACTION_HAS_PREPAYMENTS',
+  /** La compra tiene cuotas en un extracto conciliado. */
+  StatementReconciled: 'TRANSACTION_STATEMENT_RECONCILED',
+  /** Una deuda preexistente se gestiona desde la financiación de la tarjeta. */
+  PreexistingDebtManagedByCard: 'PREEXISTING_DEBT_MANAGED_BY_CARD',
+  /** Fase 09: un cobro o reintegro del GMF se gestiona desde la sección GMF. */
+  GmfManaged: 'TRANSACTION_GMF_MANAGED',
+  /** Fase 09: el movimiento tiene GMF confirmado: hay que elegir qué pasa con el cobro. */
+  GmfChargeActionRequired: 'TRANSACTION_GMF_CHARGE_ACTION_REQUIRED',
+  GmfStatusInvalid: 'GMF_STATUS_INVALID',
+  GmfAmountInvalid: 'GMF_AMOUNT_INVALID',
+  GmfNotApplicable: 'GMF_NOT_APPLICABLE',
+  GmfChargeHasRefunds: 'GMF_CHARGE_HAS_REFUNDS',
+  GmfChargeAccountMismatch: 'GMF_CHARGE_ACCOUNT_MISMATCH',
 } as const;
 
 export type TransactionErrorCode = (typeof TransactionErrorCode)[keyof typeof TransactionErrorCode];
@@ -111,6 +137,13 @@ export const INSTALLMENT_ERROR_CODES: readonly TransactionErrorCode[] = [
   TransactionErrorCode.InstallmentsNotAllowed,
   TransactionErrorCode.InstallmentsOutOfRange,
   TransactionErrorCode.InterestRateOutOfRange,
+  TransactionErrorCode.RateKindInvalid,
+  TransactionErrorCode.InterestRateRequired,
+  TransactionErrorCode.RateKindMismatch,
+  TransactionErrorCode.RateTypeInvalid,
+  TransactionErrorCode.AmortizationMethodInvalid,
+  TransactionErrorCode.PromotionInvalid,
+  TransactionErrorCode.CardReferenceRateNotFound,
 ];
 
 export const ADVANCE_FEE_ERROR_CODES: readonly TransactionErrorCode[] = [
@@ -134,6 +167,8 @@ export class TransactionError extends Error {
     readonly code: TransactionErrorCode | null = null,
     /** Con `PERIOD_CLOSED`, el primer mes cerrado que bloquea (puede ser el de una cuota). */
     readonly closedMonth: TransactionMonth | null = null,
+    /** El backend no alcanzó a responder: el movimiento pudo quedar guardado o no. */
+    readonly outcomeUnknown = false,
   ) {
     super(message);
     this.name = 'TransactionError';

@@ -104,6 +104,18 @@
               </dd>
             </div>
             <div class="flex items-baseline justify-between gap-4">
+              <dt class="text-ig-muted">{{ t('accounts.form.institution.label') }}</dt>
+              <dd data-testid="account-institution-read" class="m-0 text-right">
+                {{ current.financialInstitution ?? t('accounts.form.institution.none') }}
+              </dd>
+            </div>
+            <div class="flex items-baseline justify-between gap-4">
+              <dt class="text-ig-muted">{{ t('accounts.form.product.label') }}</dt>
+              <dd data-testid="account-product-read" class="m-0 text-right">
+                {{ t('accounts.products.' + (current.financialProduct ?? 'unclassified')) }}
+              </dd>
+            </div>
+            <div class="flex items-baseline justify-between gap-4">
               <dt class="text-ig-muted">{{ t('accounts.form.openingLabel') }}</dt>
               <dd data-testid="account-opening" class="m-0 text-right">
                 {{ current.openingDate | date: 'medium' : undefined : locale() }}
@@ -297,6 +309,216 @@
             {{ isCard() ? t('accounts.form.card.debtHint') : t('accounts.form.balanceHint', balanceParams) }}
           </p>
         </div>
+
+        <section
+          data-testid="product-fields"
+          class="flex flex-col gap-6 border-t border-ig-border pt-6"
+          aria-labelledby="account-product-title"
+        >
+          <div class="flex flex-col gap-1">
+            <h3 id="account-product-title" class="m-0 inline-flex items-center gap-1 text-[14px] font-bold">
+              {{ t('accounts.form.product.sectionTitle') }}
+              <app-info-tooltip
+                [text]="t('accounts.form.product.help')"
+                [label]="t('accounts.form.product.helpLabel')"
+              />
+            </h3>
+            <p data-testid="product-explanation" class="m-0 text-[12px] leading-snug text-ig-muted">
+              {{ t('accounts.form.product.nameNeverDecides') }}
+            </p>
+          </div>
+
+          <div class="flex min-w-0 flex-col gap-2">
+            <label class="text-[13px] font-bold" for="account-institution">
+              {{ t('accounts.form.institution.label') }}
+              <span class="font-normal text-ig-muted">{{ t('accounts.form.card.optional') }}</span>
+            </label>
+            <app-select
+              data-testid="account-institution"
+              inputId="account-institution"
+              formControlName="financialInstitutionId"
+              [options]="institutionOptions()"
+              [placeholder]="t('accounts.form.institution.none')"
+              [invalid]="institutionError() !== null"
+              [describedBy]="institutionError() ? 'account-institution-error account-institution-hint' : 'account-institution-hint'"
+            />
+            @if (institutionError(); as message) {
+              <p id="account-institution-error" data-testid="institution-error" class="m-0 text-[13px] leading-snug text-ig-text" role="alert">
+                {{ t(message.key, message.params) }}
+              </p>
+            }
+            <p id="account-institution-hint" class="m-0 text-[12px] text-ig-muted">{{ t('accounts.form.institution.hint') }}</p>
+            @if (!addingInstitution()) {
+              <button
+                type="button"
+                data-testid="open-institution-form"
+                class="inline-flex min-h-11 items-center gap-2 self-start rounded-lg border-0 bg-transparent px-0 text-[13px] font-bold text-ig-accent-text hover:underline focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                (click)="openInstitutionForm()"
+              >
+                <svg lucidePlus [size]="14" aria-hidden="true"></svg>
+                {{ t('accounts.form.institution.add') }}
+              </button>
+            }
+          </div>
+
+          @if (addingInstitution()) {
+            <div
+              data-testid="institution-form"
+              class="flex flex-col gap-4 rounded-lg border border-ig-border bg-ig-surface p-4"
+              role="group"
+              aria-labelledby="institution-form-title"
+              [formGroup]="institutionForm"
+            >
+              <p id="institution-form-title" class="m-0 text-[13px] font-bold">{{ t('accounts.form.institution.newTitle') }}</p>
+              <div class="flex flex-col gap-2">
+                <label class="text-[13px]" for="institution-name">{{ t('accounts.form.institution.nameLabel') }}</label>
+                <input
+                  id="institution-name"
+                  data-testid="institution-name"
+                  class="min-h-11 rounded-lg border bg-ig-canvas px-3 text-[16px] text-ig-text outline-none focus-visible:border-ig-accent focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 lg:text-[14px]"
+                  [class]="institutionNameError() ? 'border-ig-text' : 'border-ig-border'"
+                  formControlName="name"
+                  type="text"
+                  autocomplete="off"
+                  (keydown.enter)="$event.preventDefault(); saveInstitution()"
+                  [attr.maxlength]="institutionNameMax"
+                  [attr.aria-invalid]="institutionNameError() !== null"
+                  [attr.aria-describedby]="institutionNameError() ? 'institution-name-error' : null"
+                />
+                @if (institutionNameError(); as message) {
+                  <p id="institution-name-error" data-testid="institution-name-error" class="m-0 text-[13px] text-ig-text" role="alert">
+                    {{ t(message.key, message.params) }}
+                  </p>
+                }
+              </div>
+              <fieldset class="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
+                <legend class="mb-2 p-0 text-[13px]">{{ t('accounts.form.institution.kindLabel') }}</legend>
+                <div class="flex flex-wrap gap-1">
+                  @for (kind of institutionKinds; track kind) {
+                    <label
+                      class="relative inline-flex min-h-11 cursor-pointer items-center rounded-md border border-ig-border px-3 text-[13px] text-ig-muted hover:text-ig-text has-checked:border-ig-accent has-checked:font-bold has-checked:text-ig-text has-focus-visible:outline-2 has-focus-visible:outline-ig-accent has-focus-visible:outline-offset-2"
+                    >
+                      <input class="sr-only" type="radio" formControlName="kind" [value]="kind" [attr.data-testid]="'institution-kind-' + kind" />
+                      {{ t('accounts.institutionKinds.' + kind) }}
+                    </label>
+                  }
+                </div>
+              </fieldset>
+              @if (institutionFormError()) {
+                <p data-testid="institution-form-error" class="m-0 text-[13px] text-ig-text" role="alert">{{ institutionFormError() }}</p>
+              }
+              <div class="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  data-testid="save-institution"
+                  class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-accent bg-ig-accent px-4 text-[14px] font-bold text-ig-on-accent focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                  [disabled]="savingInstitution()"
+                  (click)="saveInstitution()"
+                >
+                  {{ savingInstitution() ? t('accounts.form.institution.saving') : t('accounts.form.institution.save') }}
+                </button>
+                <button
+                  type="button"
+                  data-testid="cancel-institution"
+                  class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-border bg-transparent px-4 text-[14px] text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                  (click)="cancelInstitutionForm()"
+                >
+                  {{ t('accounts.form.institution.cancel') }}
+                </button>
+              </div>
+            </div>
+          }
+
+          <div class="flex min-w-0 flex-col gap-2">
+            @if (isCard()) {
+              <p class="m-0 text-[13px] font-bold">{{ t('accounts.form.product.label') }}</p>
+              <p data-testid="product-fixed" class="m-0 rounded-lg border border-ig-border bg-ig-surface px-3 py-3 text-[14px]">
+                {{ t('accounts.products.creditCard') }}
+              </p>
+              <p class="m-0 text-[12px] text-ig-muted">{{ t('accounts.form.product.cardFixed') }}</p>
+            } @else {
+              <label class="text-[13px] font-bold" for="account-product">{{ t('accounts.form.product.label') }}</label>
+              <app-select
+                data-testid="account-product"
+                inputId="account-product"
+                formControlName="financialProduct"
+                [options]="productOptions()"
+                [placeholder]="t('accounts.products.unclassified')"
+                [invalid]="productError() !== null"
+                [describedBy]="productError() ? 'account-product-error account-product-hint' : 'account-product-hint'"
+              />
+              @if (productError(); as message) {
+                <p id="account-product-error" data-testid="product-error" class="m-0 text-[13px] leading-snug text-ig-text" role="alert">
+                  {{ t(message.key, message.params) }}
+                </p>
+              }
+              <p id="account-product-hint" class="m-0 text-[12px] text-ig-muted">{{ t('accounts.form.product.hint') }}</p>
+            }
+          </div>
+
+          @if (productChanging()) {
+            <div data-testid="product-effective" class="flex min-w-0 flex-col gap-2">
+              <label class="text-[13px] font-bold" for="account-product-effective">
+                {{ t('accounts.form.product.effectiveLabel') }}
+                <span class="font-normal text-ig-muted">{{ t('accounts.form.card.optional') }}</span>
+              </label>
+              <app-date-picker
+                data-testid="account-product-effective"
+                inputId="account-product-effective"
+                formControlName="productEffectiveFrom"
+                [today]="today()"
+                [describedBy]="'account-product-effective-hint'"
+              />
+              <p id="account-product-effective-hint" class="m-0 text-[12px] leading-snug text-ig-muted">
+                {{ t('accounts.form.product.effectiveHint') }}
+              </p>
+            </div>
+          }
+
+          @if (selectedProduct() === lowAmountProduct) {
+            <div data-testid="low-amount-limits" class="flex flex-col gap-3 rounded-lg border border-ig-border bg-ig-surface p-4 text-[13px]">
+              <p class="m-0 inline-flex items-center gap-1 text-[14px] font-bold">
+                {{ t('accounts.form.lowAmount.title') }}
+                <app-info-tooltip [text]="t('accounts.lowAmount.help.what')" [label]="t('accounts.lowAmount.help.whatLabel')" />
+              </p>
+              @switch (limitParameters()?.status) {
+                @case ('ready') {
+                  @if (limitParameters(); as params) {
+                    @if (params.status === 'ready') {
+                      <dl class="m-0 grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 tabular-nums">
+                        <dt class="text-ig-muted">{{ t('accounts.form.lowAmount.balanceLimit') }}</dt>
+                        <dd data-testid="limit-balance" class="m-0 text-right font-bold">
+                          {{ t('accounts.lowAmount.parameterValue', { value: (params.balance.value | number: '1.0-3' : locale()), unit: params.balance.unit }) }}
+                        </dd>
+                        <dt class="text-ig-muted">{{ t('accounts.form.lowAmount.debitLimit') }}</dt>
+                        <dd data-testid="limit-debits" class="m-0 text-right font-bold">
+                          {{ t('accounts.lowAmount.parameterValue', { value: (params.debits.value | number: '1.0-3' : locale()), unit: params.debits.unit }) }}
+                        </dd>
+                        @if (params.uvt; as uvt) {
+                          <dt class="text-ig-muted">{{ t('accounts.form.lowAmount.uvt') }}</dt>
+                          <dd data-testid="limit-uvt" class="m-0 text-right">
+                            {{ t('accounts.lowAmount.parameterValue', { value: (uvt.value | number: '1.0-3' : locale()), unit: uvt.unit }) }}
+                          </dd>
+                        }
+                      </dl>
+                      <p class="m-0 text-[12px] text-ig-muted">
+                        {{ t('accounts.form.lowAmount.source', { source: params.balance.sourceReference }) }}
+                      </p>
+                    }
+                  }
+                }
+                @case ('unavailable') {
+                  <p data-testid="limits-unavailable" class="m-0 text-ig-text" role="note">{{ t('accounts.form.lowAmount.unavailable') }}</p>
+                }
+                @default {
+                  <p class="m-0 text-ig-muted" role="status">{{ t('accounts.form.lowAmount.loading') }}</p>
+                }
+              }
+              <p class="m-0 text-[12px] leading-snug text-ig-muted">{{ t('accounts.form.lowAmount.copOnly') }}</p>
+              <p class="m-0 text-[12px] leading-snug text-ig-muted">{{ t('accounts.lowAmount.disclaimer') }}</p>
+            </div>
+          }
+        </section>
 
         @if (!isCard()) {
           <div data-testid="cushion-field" class="flex items-start gap-3 rounded-lg border border-ig-border bg-ig-surface p-4">
@@ -585,6 +807,17 @@
           </div>
         }
       </form>
+
+      <!-- Fase 09: configuración tributaria (GMF) de una cuenta existente que no es tarjeta -->
+      @if (isEdit() && !isCard() && account(); as current) {
+        <div class="px-4 pb-6 sm:px-6">
+          <app-tax-treatment-editor [accountId]="current.id" />
+        </div>
+        <!-- Fase 10: conciliación manual del saldo (las tarjetas no se concilian así) -->
+        <div class="px-4 pb-6 sm:px-6">
+          <app-reconciliation-panel [accountId]="current.id" [currency]="current.currency" [readonly]="!current.isActive" />
+        </div>
+      }
     }
   }
 </section>

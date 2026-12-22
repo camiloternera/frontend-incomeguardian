@@ -1,0 +1,78 @@
+{
+  "title": "Pending",
+  "subtitle": "Everything that needs your attention in one place. Each item takes you to the screen where you resolve it.",
+  "loading": "Loading your pending items…",
+  "retry": "Try again",
+  "filters": {
+    "label": "Pending filters",
+    "types": "Type",
+    "all": "All",
+    "account": "Account",
+    "allAccounts": "All accounts",
+    "sort": "Sort by"
+  },
+  "sorts": {
+    "priority": "Priority",
+    "date": "Date"
+  },
+  "kinds": {
+    "recurringOverdue": "Recurring to confirm",
+    "recurringUpcoming": "Upcoming recurring",
+    "draft": "Draft",
+    "uncategorized": "Uncategorized",
+    "cardInterest": "Card interest",
+    "gmf": "GMF (4x1000)",
+    "reconciliation": "Reconciliation"
+  },
+  "priorities": {
+    "high": "High",
+    "medium": "Medium",
+    "low": "Low"
+  },
+  "optional": "Optional",
+  "untitled": {
+    "recurringOverdue": "Recurring movement",
+    "recurringUpcoming": "Recurring movement",
+    "draft": "Draft without description",
+    "uncategorized": "Movement without description",
+    "cardInterest": "Card statement",
+    "gmf": "Movement with GMF",
+    "reconciliation": "Open reconciliation"
+  },
+  "actions": {
+    "recurringOverdue": "Confirm it, skip it or link it to a movement",
+    "recurringUpcoming": "Confirm it when it happens",
+    "draft": "Complete and save it",
+    "uncategorized": "Assign a category (optional)",
+    "cardInterest": "Record the statement's real interest",
+    "gmf": "Check the estimated GMF against the statement",
+    "reconciliation": "Review the difference in the account reconciliation"
+  },
+  "amountLabels": {
+    "recurringOverdue": "Expected",
+    "recurringUpcoming": "Expected",
+    "draft": "Amount",
+    "uncategorized": "Amount",
+    "cardInterest": "Estimated interest",
+    "gmf": "Estimated",
+    "reconciliation": "Difference"
+  },
+  "when": {
+    "today": "Today",
+    "ago": "{{days}} days ago",
+    "agoOne": "Yesterday",
+    "in": "In {{days}} days",
+    "inOne": "Tomorrow"
+  },
+  "total": "{{count}} pending items need action",
+  "totalOne": "1 pending item needs action",
+  "empty": "You have no pending items with these filters.",
+  "emptyHint": "When something needs your attention it will show up here.",
+  "uncategorizedTotal": "You have {{count}} uncategorized movements in total.",
+  "uncategorizedTotalOne": "You have 1 uncategorized movement in total.",
+  "uncategorizedLink": "See all",
+  "errors": {
+    "PENDING_TYPE_INVALID": "The pending item type isn't valid.",
+    "PENDING_SORT_INVALID": "Sort must be by priority or by date."
+  }
+}

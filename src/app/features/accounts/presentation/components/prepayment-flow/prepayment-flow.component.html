@@ -1,0 +1,302 @@
+<section
+  *transloco="let t"
+  data-testid="prepayment-flow"
+  class="flex flex-col gap-5 rounded-lg border border-ig-border bg-ig-surface px-4 py-5 sm:px-6"
+  aria-labelledby="prepayment-title"
+>
+  <div class="flex flex-col gap-1">
+    <h2 id="prepayment-title" class="m-0 text-[18px] font-bold">
+      {{ t('accounts.financing.prepay.title', { name: purchase().description || t('accounts.financing.noDescription') }) }}
+    </h2>
+    <p class="m-0 text-[14px] text-ig-muted">
+      {{
+        t('accounts.financing.prepay.subtitle', {
+          principal: (purchase().pendingPrincipal | money: currency() : moneyDigits(currency(), purchase().pendingPrincipal) : locale()),
+          count: purchase().remainingInstallments
+        })
+      }}
+    </p>
+  </div>
+
+  <form class="flex flex-col gap-5" novalidate [formGroup]="form" (submit)="$event.preventDefault(); simulate()" (keydown.escape)="cancelled.emit()">
+    <fieldset class="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
+      <legend class="mb-2 p-0 text-[13px] font-bold">{{ t('accounts.financing.prepay.kind') }}</legend>
+      <div class="grid grid-cols-1 gap-1 rounded-lg border border-ig-border bg-ig-canvas p-1 min-[480px]:grid-cols-2" role="radiogroup" [attr.aria-label]="t('accounts.financing.prepay.kind')">
+        @for (option of ['principal', 'installments']; track option) {
+          <button
+            type="button"
+            role="radio"
+            [attr.data-testid]="'prepay-kind-' + option"
+            class="min-h-10 rounded-md border px-2 text-[14px] focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+            [class]="value().kind === option ? 'border-ig-border bg-ig-surface font-bold text-ig-text' : 'border-transparent bg-transparent text-ig-muted hover:text-ig-text'"
+            [attr.aria-checked]="value().kind === option"
+            (click)="setKind($any(option))"
+          >
+            {{ t('accounts.financing.prepay.kinds.' + option) }}
+          </button>
+        }
+      </div>
+    </fieldset>
+
+    @if (value().kind === 'principal') {
+      <div class="flex flex-col gap-2">
+        <label class="text-[13px] font-bold" for="prepay-amount">{{ t('accounts.financing.prepay.amount') }}</label>
+        <input
+          id="prepay-amount"
+          data-testid="prepay-amount"
+          appMoneyInput
+          class="min-h-11 max-w-[280px] rounded-lg border bg-ig-canvas px-3 text-[16px] tabular-nums text-ig-text focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 lg:text-[14px]"
+          [class]="errorFor('amount') ? 'border-ig-text' : 'border-ig-border'"
+          formControlName="amount"
+          inputmode="decimal"
+          autocomplete="off"
+          [attr.aria-invalid]="!!errorFor('amount')"
+          [attr.aria-describedby]="errorFor('amount') ? 'prepay-amount-error' : null"
+        />
+        @if (errorFor('amount'); as key) {
+          <p id="prepay-amount-error" data-testid="prepay-amount-error" class="m-0 text-[13px] text-ig-danger" role="alert">{{ t(key) }}</p>
+        }
+      </div>
+
+      <fieldset class="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
+        <legend class="mb-2 p-0 text-[13px] font-bold">{{ t('accounts.financing.prepay.strategy') }}</legend>
+        <div class="flex flex-col gap-2" role="radiogroup" [attr.aria-label]="t('accounts.financing.prepay.strategy')">
+          @for (option of strategies; track option) {
+            <button
+              type="button"
+              role="radio"
+              [attr.data-testid]="'prepay-strategy-' + option"
+              class="flex min-h-11 flex-col items-start gap-0.5 rounded-lg border px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+              [class]="value().strategy === option ? 'border-ig-accent bg-ig-canvas' : 'border-ig-border bg-transparent hover:bg-ig-surface-raised'"
+              [attr.aria-checked]="value().strategy === option"
+              (click)="setStrategy(option)"
+            >
+              <span class="text-[14px] font-bold">{{ t('accounts.financing.prepay.strategies.' + option) }}</span>
+              <span class="text-[12px] text-ig-muted">{{ t('accounts.financing.prepay.strategyHelp.' + option) }}</span>
+            </button>
+          }
+        </div>
+      </fieldset>
+    } @else {
+      <div class="flex flex-col gap-2">
+        <label class="text-[13px] font-bold" for="prepay-installments">{{ t('accounts.financing.prepay.installments') }}</label>
+        <input
+          id="prepay-installments"
+          data-testid="prepay-installments"
+          class="min-h-11 max-w-[160px] rounded-lg border bg-ig-canvas px-3 text-[16px] tabular-nums text-ig-text focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 lg:text-[14px]"
+          [class]="errorFor('installments') ? 'border-ig-text' : 'border-ig-border'"
+          formControlName="installments"
+          inputmode="numeric"
+          autocomplete="off"
+          [placeholder]="t('accounts.financing.range', { min: 1, max: purchase().remainingInstallments })"
+          [attr.aria-invalid]="!!errorFor('installments')"
+          aria-describedby="prepay-installments-help"
+        />
+        <p id="prepay-installments-help" class="m-0 text-[12px] text-ig-muted">{{ t('accounts.financing.prepay.installmentsHelp') }}</p>
+        @if (errorFor('installments'); as key) {
+          <p data-testid="prepay-installments-error" class="m-0 text-[13px] text-ig-danger" role="alert">
+            {{ t(key, { max: purchase().remainingInstallments }) }}
+          </p>
+        }
+      </div>
+    }
+
+    <fieldset class="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
+      <legend class="mb-2 p-0 text-[13px] font-bold">{{ t('accounts.financing.prepay.source') }}</legend>
+      <div class="grid grid-cols-1 gap-1 rounded-lg border border-ig-border bg-ig-canvas p-1 min-[480px]:grid-cols-2" role="radiogroup" [attr.aria-label]="t('accounts.financing.prepay.source')">
+        @for (option of ['payment', 'account']; track option) {
+          <button
+            type="button"
+            role="radio"
+            [attr.data-testid]="'prepay-source-' + option"
+            class="min-h-10 rounded-md border px-2 text-[14px] focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+            [class]="value().source === option ? 'border-ig-border bg-ig-surface font-bold text-ig-text' : 'border-transparent bg-transparent text-ig-muted hover:text-ig-text'"
+            [attr.aria-checked]="value().source === option"
+            (click)="setSource($any(option))"
+          >
+            {{ t('accounts.financing.prepay.sources.' + option) }}
+          </button>
+        }
+      </div>
+      @if (value().source === 'payment') {
+        @if (paymentOptions().length) {
+          <div class="flex flex-col gap-2" data-testid="prepay-payment">
+            <label class="text-[13px] font-bold" for="prepay-payment">{{ t('accounts.financing.prepay.payment') }}</label>
+            <app-select
+              inputId="prepay-payment"
+              formControlName="paymentTransactionId"
+              [options]="paymentOptions()"
+              [placeholder]="t('accounts.financing.prepay.paymentPlaceholder')"
+              [invalid]="!!errorFor('source')"
+            />
+            <p class="m-0 text-[12px] text-ig-muted">{{ t('accounts.financing.prepay.paymentHelp') }}</p>
+          </div>
+        } @else {
+          <p data-testid="prepay-no-payments" class="m-0 text-[13px] text-ig-muted">{{ t('accounts.financing.prepay.noPayments') }}</p>
+        }
+      } @else {
+        @if (accountOptions().length) {
+          <div class="flex flex-col gap-2" data-testid="prepay-account">
+            <label class="text-[13px] font-bold" for="prepay-account">{{ t('accounts.financing.prepay.account') }}</label>
+            <app-select
+              inputId="prepay-account"
+              formControlName="fromAccountId"
+              [options]="accountOptions()"
+              [placeholder]="t('accounts.financing.prepay.accountPlaceholder')"
+              [invalid]="!!errorFor('source')"
+            />
+            <p class="m-0 text-[12px] text-ig-muted">{{ t('accounts.financing.prepay.accountHelp', { currency: currency() }) }}</p>
+          </div>
+        } @else {
+          <p data-testid="prepay-no-accounts" class="m-0 text-[13px] text-ig-muted">{{ t('accounts.financing.prepay.noAccounts', { currency: currency() }) }}</p>
+        }
+      }
+      @if (errorFor('source'); as key) {
+        <p data-testid="prepay-source-error" class="m-0 text-[13px] text-ig-danger" role="alert">{{ t(key) }}</p>
+      }
+    </fieldset>
+
+    @if (error(); as message) {
+      <p data-testid="prepay-error" class="m-0 rounded-lg border border-ig-border bg-ig-surface-raised px-4 py-3 text-[14px]" role="alert">{{ message }}</p>
+    }
+
+    @if (result(); as r) {
+      <section data-testid="prepay-preview" class="flex flex-col gap-4" aria-labelledby="prepay-preview-title" aria-live="polite">
+        <h3 id="prepay-preview-title" class="m-0 text-[15px] font-bold">{{ t('accounts.financing.prepay.previewTitle') }}</h3>
+        @if (r.projectionIncomplete) {
+          <p data-testid="prepay-preview-incomplete" class="m-0 rounded-lg border border-dashed border-ig-warning px-4 py-3 text-[13px]" role="note">
+            {{ t('accounts.financing.prepay.incompleteNote') }}
+          </p>
+        }
+        @if (r.scheduleStatus === 'pendingBankConfirmation') {
+          <p data-testid="prepay-preview-pending" class="m-0 rounded-lg border border-ig-warning px-4 py-3 text-[13px]" role="note">
+            {{ t('accounts.financing.prepay.pendingNote') }}
+          </p>
+        }
+        <div class="overflow-x-auto rounded-lg border border-ig-border bg-ig-canvas">
+          <table data-testid="prepay-comparison" class="w-full sm:min-w-[420px] border-collapse text-[14px] tabular-nums">
+            <caption class="sr-only">{{ t('accounts.financing.prepay.previewTitle') }}</caption>
+            <thead>
+              <tr class="border-b border-ig-border text-left text-[12px] text-ig-muted">
+                <th scope="col" class="px-2 py-2 sm:px-3 font-medium"><span class="sr-only">{{ t('accounts.financing.prepay.concept') }}</span></th>
+                <th scope="col" class="px-2 py-2 sm:px-3 text-right font-medium">{{ t('accounts.financing.prepay.before') }}</th>
+                <th scope="col" class="px-2 py-2 sm:px-3 text-right font-medium">{{ t('accounts.financing.prepay.after') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="border-b border-ig-border" data-testid="prepay-row-principal">
+                <th scope="row" class="px-2 py-2 sm:px-3 text-left text-[13px] font-medium text-ig-muted">{{ t('accounts.financing.totals.pendingPrincipal') }}</th>
+                <td class="px-2 py-2 sm:px-3 text-right">{{ r.before.principal | money: currency() : moneyDigits(currency(), r.before.principal) : locale() }}</td>
+                <td class="px-2 py-2 sm:px-3 text-right font-bold">{{ r.after.principal | money: currency() : moneyDigits(currency(), r.after.principal) : locale() }}</td>
+              </tr>
+              <tr class="border-b border-ig-border" data-testid="prepay-row-installments">
+                <th scope="row" class="px-2 py-2 sm:px-3 text-left text-[13px] font-medium text-ig-muted">{{ t('accounts.financing.totals.remainingInstallments') }}</th>
+                <td class="px-2 py-2 sm:px-3 text-right">{{ r.before.installments }}</td>
+                <td class="px-2 py-2 sm:px-3 text-right font-bold">{{ r.after.installments }}</td>
+              </tr>
+              <tr class="border-b border-ig-border" data-testid="prepay-row-next">
+                <th scope="row" class="px-2 py-2 sm:px-3 text-left text-[13px] font-medium text-ig-muted">{{ t('accounts.financing.prepay.nextInstallment') }}</th>
+                <td class="px-2 py-2 sm:px-3 text-right">
+                  {{ r.before.nextInstallmentAmount === null ? '—' : (r.before.nextInstallmentAmount | money: currency() : moneyDigits(currency(), r.before.nextInstallmentAmount) : locale()) }}
+                </td>
+                <td class="px-2 py-2 sm:px-3 text-right font-bold">
+                  {{ r.after.nextInstallmentAmount === null ? '—' : (r.after.nextInstallmentAmount | money: currency() : moneyDigits(currency(), r.after.nextInstallmentAmount) : locale()) }}
+                </td>
+              </tr>
+              <tr class="border-b border-ig-border" data-testid="prepay-row-interest">
+                <th scope="row" class="px-2 py-2 sm:px-3 text-left text-[13px] font-medium text-ig-muted">{{ t('accounts.financing.totals.projectedInterest') }}</th>
+                <td class="px-2 py-2 sm:px-3 text-right">{{ r.before.projectedInterest | money: currency() : moneyDigits(currency(), r.before.projectedInterest) : locale() }}</td>
+                <td class="px-2 py-2 sm:px-3 text-right font-bold">{{ r.after.projectedInterest | money: currency() : moneyDigits(currency(), r.after.projectedInterest) : locale() }}</td>
+              </tr>
+              <tr data-testid="prepay-row-saved">
+                <th scope="row" class="px-2 py-2 sm:px-3 text-left text-[13px] font-bold">{{ t('accounts.financing.prepay.interestSaved') }}</th>
+                <td></td>
+                <td class="px-2 py-2 sm:px-3 text-right font-bold text-ig-accent-text">
+                  {{ r.interestSaved | money: currency() : moneyDigits(currency(), r.interestSaved) : locale() }}
+                  @if (r.projectionIncomplete) {
+                    <span class="block text-[11px] font-normal text-ig-muted">{{ t('accounts.financing.prepay.savedApprox') }}</span>
+                  }
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <details class="rounded-lg border border-ig-border px-3 py-2" data-testid="prepay-schedules">
+          <summary class="min-h-11 cursor-pointer content-center text-[13px] font-bold focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2">
+            {{ t('accounts.financing.prepay.schedules') }}
+          </summary>
+          <div class="flex flex-col gap-3 pb-2 pt-1">
+            <p class="m-0 text-[13px] font-bold">{{ t('accounts.financing.prepay.beforeSchedule') }}</p>
+            <app-financing-schedule testId="prepay-before-schedule" [installments]="r.beforeSchedule" [currency]="currency()" [caption]="t('accounts.financing.prepay.beforeSchedule')" />
+            <p class="m-0 text-[13px] font-bold">{{ t('accounts.financing.prepay.afterSchedule') }}</p>
+            <app-financing-schedule testId="prepay-after-schedule" [installments]="r.afterSchedule" [currency]="currency()" [caption]="t('accounts.financing.prepay.afterSchedule')" />
+          </div>
+        </details>
+      </section>
+    }
+
+    @if (step() === 'confirm' && result(); as r) {
+      <div data-testid="prepay-confirm" class="flex flex-col gap-3 rounded-lg border border-ig-warning px-4 py-3 text-[14px]" role="alertdialog" aria-labelledby="prepay-confirm-text" aria-describedby="prepay-irreversible">
+        <p id="prepay-confirm-text" class="m-0">
+          {{
+            r.kind === 'principal'
+              ? t('accounts.financing.prepay.confirmPrincipal', { amount: (r.amount | money: currency() : moneyDigits(currency(), r.amount) : locale()) })
+              : t('accounts.financing.prepay.confirmInstallments', { count: r.prepaidInstallments ?? 0 })
+          }}
+        </p>
+        <p id="prepay-irreversible" data-testid="prepay-irreversible" class="m-0 font-bold">{{ t('accounts.financing.prepay.irreversible') }}</p>
+        <div class="flex flex-wrap gap-2">
+          <button
+            data-testid="prepay-apply"
+            type="button"
+            class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-accent bg-ig-accent px-5 text-[14px] font-bold text-ig-on-accent focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+            [disabled]="busy() !== null"
+            (click)="apply()"
+          >
+            {{ busy() === 'apply' ? t('accounts.financing.saving') : t('accounts.financing.prepay.apply') }}
+          </button>
+          <button
+            data-testid="prepay-back"
+            type="button"
+            class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-border bg-transparent px-4 text-[14px] font-bold text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+            [disabled]="busy() !== null"
+            (click)="backToReview()"
+          >
+            {{ t('accounts.financing.prepay.back') }}
+          </button>
+        </div>
+      </div>
+    }
+
+    <div class="flex flex-wrap items-center justify-end gap-2 border-t border-ig-border pt-5">
+      <button
+        data-testid="prepay-cancel"
+        type="button"
+        class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-border bg-transparent px-4 text-[14px] font-bold text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+        [disabled]="busy() !== null"
+        (click)="cancelled.emit()"
+      >
+        {{ t('accounts.financing.cancel') }}
+      </button>
+      @if (step() === 'review') {
+        <button
+          data-testid="prepay-review-confirm"
+          type="button"
+          class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-accent bg-ig-accent px-5 text-[14px] font-bold text-ig-on-accent focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+          (click)="askConfirmation()"
+        >
+          {{ t('accounts.financing.prepay.continue') }}
+        </button>
+      } @else if (step() === 'edit') {
+        <button
+          data-testid="prepay-simulate"
+          type="submit"
+          class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-accent bg-ig-accent px-5 text-[14px] font-bold text-ig-on-accent focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+          [disabled]="busy() !== null"
+        >
+          {{ busy() === 'preview' ? t('accounts.financing.calculating') : t('accounts.financing.prepay.simulate') }}
+        </button>
+      }
+    </div>
+  </form>
+</section>

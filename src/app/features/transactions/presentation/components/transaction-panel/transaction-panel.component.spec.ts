@@ -39,6 +39,7 @@ describe('TransactionPanelComponent', () => {
 
   beforeEach(async () => {
     localStorage.clear();
+    sessionStorage.clear();
     fakes = new TransactionFakes();
     await TestBed.configureTestingModule({
       imports: [translocoTesting()],
@@ -299,6 +300,32 @@ describe('TransactionPanelComponent', () => {
     await settle(harness);
 
     expect(fakes.transactions.lastUpdate).toMatchObject({ id: 2, draft: { amount: 2000 } });
+  });
+
+  it('asks again for the GMF charge action after a rejected choice, so another option can be picked', async () => {
+    fakes.transactions.transactions.unshift(transaction(41, 'expense', 1000, { fromAccountId: 3, categoryId: 1, description: 'Pago' }));
+    const realUpdate = fakes.transactions.update.bind(fakes.transactions);
+    const update = vi
+      .spyOn(fakes.transactions, 'update')
+      .mockImplementationOnce(() => throwError(() => new TransactionError('Elige', TransactionErrorCode.GmfChargeActionRequired)))
+      .mockImplementationOnce(() => throwError(() => new TransactionError('Tiene reintegros', TransactionErrorCode.GmfChargeHasRefunds)))
+      .mockImplementationOnce(() => throwError(() => new TransactionError('Elige', TransactionErrorCode.GmfChargeActionRequired)))
+      .mockImplementation(realUpdate);
+    const { harness, element } = await open('/transactions/41/edit');
+    type(element, 'transaction-description', 'Pago editado');
+
+    submit(element);
+    await settle(harness);
+    query<HTMLButtonElement>(element, 'panel-gmf-remove')!.click();
+    await settle(harness);
+    // El backend rechazó «eliminar»: la decisión se olvida y el próximo guardado vuelve a preguntar.
+    expect(query(element, 'panel-gmf-keep')).toBeNull();
+    submit(element);
+    await settle(harness);
+    query<HTMLButtonElement>(element, 'panel-gmf-keep')!.click();
+    await settle(harness);
+
+    expect(update.mock.calls.map(([, draft]) => draft.gmfChargeAction ?? null)).toEqual([null, 'remove', null, 'keep']);
   });
 
   it('review A4: preserves the stored amount when only the description changes', async () => {
@@ -1196,9 +1223,14 @@ describe('TransactionPanelComponent', () => {
   });
 
   describe('a credit card expense', () => {
+    // Reloj controlado que avanza solo: las esperas no dependen de la carga del equipo.
+    beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
+    afterEach(() => vi.useRealTimers());
+
     /** Espera el debounce del plan de cuotas (300 ms) y la respuesta del falso. */
     async function waitForPlan(harness: RouterTestingHarness): Promise<void> {
-      await new Promise((resolve) => setTimeout(resolve, 350));
+      await settle(harness);
+      await vi.advanceTimersByTimeAsync(350);
       await settle(harness);
     }
 
@@ -1270,6 +1302,7 @@ describe('TransactionPanelComponent', () => {
         annualInterestRate: null,
         categoryId: 1,
         isAdvance: false,
+        financing: { rateKind: 'zero', rateSource: null, rateType: null, amortizationMethod: null, promotion: null },
       });
       expect(query(element, 'installments-plan')?.textContent).toContain('3 ×');
       expect(query(element, 'installments-plan')?.querySelectorAll('li')).toHaveLength(3);
@@ -1645,12 +1678,267 @@ describe('TransactionPanelComponent', () => {
       expect(query(element, 'installments-error')).toBeTruthy();
       expect(query(element, 'form-error')).toBeNull();
     });
+
+    describe('financing terms (phase 07)', () => {
+      /** La consulta de la tasa de referencia espera 200 ms y el plan 300 ms más. */
+      async function waitForReferenceAndPlan(harness: RouterTestingHarness): Promise<void> {
+        await settle(harness);
+        await vi.advanceTimersByTimeAsync(250);
+        await settle(harness);
+        await waitForPlan(harness);
+      }
+
+      it('proposes the card reference rate of the purchase day and records it as such', async () => {
+        fakes.referenceRates.result = { annualRate: 28.5, defaultAmortizationMethod: 'constantPrincipal' };
+        const { harness, element } = await openCardExpense();
+        click(element, 'installments-3');
+        await waitForReferenceAndPlan(harness);
+
+        expect(fakes.referenceRates.requests.at(-1)).toEqual({ cardId: 20, day: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
+        expect(query(element, 'rate-reference')?.getAttribute('aria-pressed')).toBe('true');
+        expect((query(element, 'transaction-interest-rate') as HTMLInputElement).value).toBe('28.5');
+        expect(query(element, 'reference-rate')?.textContent).toContain('28.5');
+        // Sin elegir método se usa el de la tarjeta, y no se envía.
+        expect(query(element, 'method-constantPrincipal')?.getAttribute('aria-pressed')).toBe('true');
+        expect(fakes.transactions.lastPreview?.financing).toMatchObject({ rateKind: 'known', rateSource: 'cardReference' });
+
+        submit(element);
+        await settle(harness);
+
+        expect(fakes.transactions.lastDraft).toMatchObject({
+          installments: 3,
+          annualInterestRate: 28.5,
+          financing: { rateKind: 'known', rateSource: 'cardReference', amortizationMethod: null, promotion: null },
+        });
+      });
+
+      it('records an edited reference rate as a manual rate and the method the person chose', async () => {
+        fakes.referenceRates.result = { annualRate: 28.5, defaultAmortizationMethod: 'fixedPayment' };
+        const { harness, element } = await openCardExpense();
+        click(element, 'installments-3');
+        await waitForReferenceAndPlan(harness);
+
+        type(element, 'transaction-interest-rate', '30');
+        click(element, 'method-constantPrincipal');
+        await settle(harness);
+        submit(element);
+        await settle(harness);
+
+        expect(fakes.transactions.lastDraft).toMatchObject({
+          annualInterestRate: 30,
+          financing: { rateKind: 'known', rateSource: 'manual', amortizationMethod: 'constantPrincipal' },
+        });
+      });
+
+      it('records an unknown rate without a rate and without asking about no interest', async () => {
+        const { harness, element } = await openCardExpense();
+        click(element, 'installments-3');
+        await settle(harness);
+        click(element, 'rate-unknown');
+        await settle(harness);
+
+        expect(query(element, 'transaction-interest-rate')).toBeNull();
+        submit(element);
+        await settle(harness);
+
+        expect(query(element, 'no-interest-prompt')).toBeNull();
+        expect(fakes.transactions.lastDraft).toMatchObject({
+          installments: 3,
+          annualInterestRate: null,
+          financing: { rateKind: 'unknown', rateSource: null },
+        });
+      });
+
+      it('says the card has no reference rate and does not save the option without a rate', async () => {
+        const { harness, element } = await openCardExpense();
+        click(element, 'installments-3');
+        await settle(harness);
+        click(element, 'rate-reference');
+        await settle(harness);
+        await vi.advanceTimersByTimeAsync(250);
+        await settle(harness);
+        expect(query(element, 'reference-missing')?.textContent).toContain('no reference rate');
+        // Sin tasa escrita, «Tasa de la tarjeta» no deja guardar.
+        submit(element);
+        await settle(harness);
+        expect(fakes.transactions.lastDraft).toBeNull();
+      });
+
+      it('lets the no-interest prompt record the rate as unknown', async () => {
+        const { harness, element } = await openCardExpense();
+        click(element, 'installments-3');
+        await settle(harness);
+        submit(element);
+        await settle(harness);
+        click(element, 'confirm-unknown-rate');
+        await settle(harness);
+
+        expect(fakes.transactions.lastDraft).toMatchObject({ annualInterestRate: null, financing: { rateKind: 'unknown' } });
+      });
+
+      it('records a confirmed no-interest purchase as zero, not unknown', async () => {
+        const { harness, element } = await openCardExpense();
+        click(element, 'installments-3');
+        await settle(harness);
+        submit(element);
+        await settle(harness);
+        click(element, 'confirm-no-interest');
+        await settle(harness);
+
+        expect(fakes.transactions.lastDraft).toMatchObject({ annualInterestRate: null, financing: { rateKind: 'zero' } });
+      });
+
+      it('validates the installments of a promotion before saving it', async () => {
+        const { harness, element } = await openCardExpense();
+        click(element, 'installments-3');
+        await settle(harness);
+        click(element, 'promotion-interestFreeInstallments');
+        await settle(harness);
+        type(element, 'promotion-installments', '3');
+        await settle(harness);
+        submit(element);
+        await settle(harness);
+
+        expect(query(element, 'promotion-error')?.textContent).toContain('between 1 and 2');
+        expect(fakes.transactions.lastDraft).toBeNull();
+
+        type(element, 'promotion-installments', '2');
+        click(element, 'with-interest');
+        await settle(harness);
+        type(element, 'transaction-interest-rate', '24');
+        await settle(harness);
+        submit(element);
+        await settle(harness);
+
+        expect(fakes.transactions.lastDraft).toMatchObject({
+          financing: { rateKind: 'known', promotion: { kind: 'interestFreeInstallments', installments: 2 } },
+        });
+      });
+
+      it('warns that the plan is incomplete when an installment has an unknown rate', async () => {
+        fakes.transactions.previewResult = {
+          installmentAmount: 100000,
+          totalInterest: 0,
+          totalAmount: 300000,
+          principal: 300000,
+          estimatedInterest: 0,
+          projectedTotal: 300000,
+          interestIsEstimated: false,
+          withoutInterest: false,
+          projectionIncomplete: true,
+          referenceAnnualRate: null,
+          financing: null,
+          schedule: [
+            { number: 1, year: 2026, month: 11, statementDate: '2026-11-15', principal: 100000, interest: 0, amount: 100000, annualRate: null, rateUnknown: true },
+            { number: 2, year: 2026, month: 12, statementDate: '2026-12-15', principal: 100000, interest: 0, amount: 100000, annualRate: null, rateUnknown: true },
+            { number: 3, year: 2027, month: 1, statementDate: '2027-01-15', principal: 100000, interest: 0, amount: 100000, annualRate: null, rateUnknown: true },
+          ],
+          budgetImpact: [],
+        };
+        const { harness, element } = await openCardExpense();
+        click(element, 'installments-3');
+        await settle(harness);
+        click(element, 'rate-unknown');
+        await waitForPlan(harness);
+
+        expect(query(element, 'installments-incomplete')?.textContent).toContain('Incomplete projection');
+        expect(query(element, 'installments-estimate-note')).toBeNull();
+        expect(element.querySelectorAll('[data-testid="installment-rate-unknown"]')).toHaveLength(3);
+        // Sin ninguna cuota con tasa conocida no se muestra $ 0, que parecería asumir 0 %.
+        expect(query(element, 'installments-interest-not-projected')?.textContent).toContain('Not projected');
+        expect(query(element, 'installments-interest-estimated')).toBeNull();
+        expect(query(element, 'installments-total-partial')).toBeTruthy();
+        expect(query(element, 'installments-plan-uniform')?.textContent).toContain('3 ×');
+      });
+
+      it('shows the range of installment values when they differ (constant principal)', async () => {
+        fakes.transactions.previewResult = {
+          installmentAmount: 126525.34,
+          totalInterest: 50000,
+          totalAmount: 350000,
+          principal: 300000,
+          estimatedInterest: 50000,
+          projectedTotal: 350000,
+          interestIsEstimated: true,
+          withoutInterest: false,
+          projectionIncomplete: false,
+          referenceAnnualRate: 30,
+          financing: null,
+          schedule: [
+            { number: 1, year: 2026, month: 11, statementDate: '2026-11-15', principal: 100000, interest: 6631.34, amount: 106631.34, annualRate: 30, rateUnknown: false },
+            { number: 2, year: 2026, month: 12, statementDate: '2026-12-15', principal: 100000, interest: 4420.89, amount: 104420.89, annualRate: 30, rateUnknown: false },
+            { number: 3, year: 2027, month: 1, statementDate: '2027-01-15', principal: 100000, interest: 2210.45, amount: 102210.45, annualRate: 30, rateUnknown: false },
+          ],
+          budgetImpact: [],
+        };
+        const { harness, element } = await openCardExpense();
+        click(element, 'installments-3');
+        await waitForPlan(harness);
+
+        const range = query(element, 'installments-plan-range')?.textContent ?? '';
+        expect(range).toContain('3 installments from');
+        expect(range).toContain('102,210.45');
+        expect(range).toContain('106,631.34');
+        expect(query(element, 'installments-plan-uniform')).toBeNull();
+        expect(query(element, 'installments-interest-not-projected')).toBeNull();
+      });
+
+      it('does not edit an existing card debt and points to the card financing', async () => {
+        fakes.transactions.transactions.push(transaction(78, 'expense', 300000, { fromAccountId: 20, installments: 3, isPreexistingDebt: true }));
+        const { element } = await open('/transactions/78/edit?month=2026-11');
+
+        expect(query(element, 'edit-preexisting-debt')?.textContent).toContain('a debt the card already had');
+        expect(query(element, 'edit-open-financing')?.getAttribute('href')).toBe('/accounts/20/financing');
+        expect(query(element, 'transaction-amount')).toBeNull();
+      });
+
+      it('does not edit a card payment that funds prepayments and points to that card financing', async () => {
+        fakes.transactions.transactions.push(
+          transaction(79, 'transfer', 600000, { fromAccountId: 10, toAccountId: 20, canModify: false, hasPrepayments: true }),
+        );
+        const { element } = await open('/transactions/79/edit?month=2026-11');
+
+        expect(query(element, 'edit-has-prepayments')?.textContent).toContain('recorded prepayments');
+        expect(query(element, 'edit-prepayments-financing')?.getAttribute('href')).toBe('/accounts/20/financing');
+        expect(query(element, 'transaction-amount')).toBeNull();
+      });
+
+      it('keeps the unknown rate of a stored purchase when editing it', async () => {
+        fakes.transactions.transactions.push(
+          transaction(77, 'expense', 300000, {
+            fromAccountId: 20,
+            installments: 3,
+            financing: {
+              rateKind: 'unknown',
+              rateSource: null,
+              rateType: null,
+              amortizationMethod: 'constantPrincipal',
+              promotion: null,
+              promotionInstallments: null,
+              promotionAnnualRate: null,
+              projectionIncomplete: true,
+              scheduleStatus: 'confirmed',
+            },
+          }),
+        );
+        const { harness, element } = await open('/transactions/77/edit?month=2026-11');
+        await settle(harness);
+
+        expect(query(element, 'rate-unknown')?.getAttribute('aria-pressed')).toBe('true');
+        expect(query(element, 'method-constantPrincipal')?.getAttribute('aria-pressed')).toBe('true');
+      });
+    });
   });
 
   describe('a card advance', () => {
+    // Reloj controlado que avanza solo: las esperas no dependen de la carga del equipo.
+    beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
+    afterEach(() => vi.useRealTimers());
+
     /** Espera el debounce del plan de cuotas (300 ms) y la respuesta del falso. */
     async function waitForPlan(harness: RouterTestingHarness): Promise<void> {
-      await new Promise((resolve) => setTimeout(resolve, 350));
+      await settle(harness);
+      await vi.advanceTimersByTimeAsync(350);
       await settle(harness);
     }
 
@@ -1877,6 +2165,7 @@ describe('TransactionPanelComponent', () => {
         annualInterestRate: null,
         categoryId: null,
         isAdvance: true,
+        financing: { rateKind: 'zero', rateSource: null, rateType: null, amortizationMethod: null, promotion: null },
       });
       expect(query(element, 'installments-plan')?.querySelectorAll('li')).toHaveLength(3);
     });
@@ -2457,6 +2746,7 @@ describe('TransactionPanelComponent', () => {
           fromAccountId: 2,
           categoryId: 1,
           description: 'Mercado del mes',
+          financing: null,
           installments: 1,
           annualInterestRate: null,
         },
@@ -2733,6 +3023,89 @@ describe('TransactionPanelComponent', () => {
 
       expect(query(element, testId)?.textContent).toContain(message);
       expect(TestBed.inject(Router).url).toBe('/transactions/38/edit');
+    });
+  });
+
+  describe('phase 10.1', () => {
+    const base: TransactionPrefill = {
+      type: 'expense',
+      amount: 45000,
+      fromAccountId: 2,
+      toAccountId: null,
+      categoryId: null,
+      description: 'Uno',
+      installments: null,
+      annualInterestRate: null,
+      day: null,
+      draftId: null,
+    };
+
+    async function go(harness: RouterTestingHarness, prefill: TransactionPrefill): Promise<void> {
+      await TestBed.inject(Router).navigate(['/transactions', 'new', prefill.type], {
+        state: { [PREFILL_STATE_KEY]: prefill },
+        onSameUrlNavigation: 'reload',
+      });
+      await settle(harness);
+    }
+
+    it('keeps the fee and the one-installment rate of a card advance draft', async () => {
+      fakes.accounts.accounts.push({
+        id: 20,
+        name: 'Visa',
+        currency: 'COP',
+        currentBalance: 0,
+        isActive: true,
+        isCreditCard: true,
+        availableCredit: 5000000,
+        nextStatementDate: '2026-11-15',
+      });
+      const { harness, element } = await open('/transactions');
+      await go(harness, { ...base, type: 'transfer', amount: 200000, fromAccountId: 20, toAccountId: 2, installments: 1, annualInterestRate: 28, advanceFee: 15000, draftId: null });
+      expect(query<HTMLInputElement>(element, 'transaction-advance-fee')!.value.replace(/\D/g, '')).toBe('15000');
+
+      query(element, 'transaction-save-draft')!.click();
+      await settle(harness);
+      expect(fakes.drafts.drafts.at(-1)).toMatchObject({ advanceFee: 15000, installments: 1, annualInterestRate: 28 });
+    });
+
+    it('opens another draft of the same type while the panel is already open', async () => {
+      const { harness, element } = await open('/transactions');
+      await go(harness, { ...base, draftId: 1 });
+      await go(harness, { ...base, amount: 99000, description: 'Dos', draftId: 2 });
+
+      expect(query<HTMLInputElement>(element, 'transaction-description')!.value).toBe('Dos');
+      expect(query<HTMLInputElement>(element, 'transaction-amount')!.value.replace(/\D/g, '')).toBe('99000');
+    });
+
+    it('repeats a request without an answer with the same key, even after leaving the form', async () => {
+      const { harness, element } = await open('/transactions/new/expense');
+      type(element, 'transaction-amount', '45000');
+      choose(element, 'transaction-account', 'Bancolombia', harness);
+      const create = fakes.transactions.create.bind(fakes.transactions);
+      const keys: (string | undefined)[] = [];
+      let offline = true;
+      fakes.transactions.create = (draft, key) => {
+        keys.push(key);
+        return offline ? throwError(() => new TransactionError('x', null, null, true)) : create(draft, key);
+      };
+      submit(element);
+      await settle(harness);
+      expect(query(element, 'form-error')!.textContent).toContain("won't be duplicated");
+      // El propio formulario ya ofrece repetirlo.
+      expect(query(element, 'unconfirmed-submission')).toBeNull();
+
+      await harness.navigateByUrl('/transactions');
+      await settle(harness);
+      const list = harness.routeNativeElement as HTMLElement;
+      expect(query(list, 'unconfirmed-submission')!.textContent).toContain('45,000');
+      offline = false;
+      query(list, 'unconfirmed-finish')!.click();
+      await settle(harness);
+
+      expect(keys).toHaveLength(2);
+      expect(keys[1]).toBe(keys[0]);
+      expect(query(list, 'unconfirmed-submission')).toBeNull();
+      expect(sessionStorage.length).toBe(0);
     });
   });
 });

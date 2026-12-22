@@ -104,6 +104,19 @@
                   [label]="tooltipLabel('dashboard.home.hero.estimatedBadge')"
                 />
               }
+              @if (activeFigures()?.incompleteProjections; as incomplete) {
+                <span
+                  data-testid="hero-incomplete-projections"
+                  class="ml-1 inline-flex items-center gap-1 rounded-full border border-dashed border-ig-warning px-2 py-0.5 text-[12px] font-bold text-ig-warning"
+                >
+                  {{ t('dashboard.home.hero.incompleteBadge') }}
+                </span>
+                <app-info-tooltip
+                  data-testid="tooltip-incomplete-projections"
+                  [text]="t('dashboard.home.tooltips.incompleteProjections', { count: incomplete })"
+                  [label]="tooltipLabel('dashboard.home.hero.incompleteBadge')"
+                />
+              }
             </h2>
             @if (hasManyCurrencies()) {
               <div data-testid="summary-currency" class="w-full sm:w-[240px]">
@@ -161,8 +174,41 @@
               </div>
               <p data-testid="horizon-period" class="m-0 text-[14px] font-medium text-ig-text">{{ periodText() }}</p>
               @let current = horizon();
+              @if (current?.awaitedIncomeDate; as awaited) {
+                <p data-testid="horizon-awaited-income" class="m-0 border-l-2 border-ig-warning pl-3 text-[13px]">
+                  {{ t('dashboard.home.horizon.awaited', { date: shortDate(awaited) }) }}
+                  @if (figures.dueAfterHorizon && current?.lookAheadEndDate) {
+                    <span data-testid="horizon-due-after">{{
+                      t('dashboard.home.horizon.dueAfter', { amount: heroMoney(figures.dueAfterHorizon), date: shortDate(current!.lookAheadEndDate!) })
+                    }}</span>
+                  }
+                </p>
+              }
               @if (current?.nextIncomeDate; as nextIncome) {
-                <p data-testid="horizon-next-income" class="m-0 text-[13px] text-ig-muted">{{ t('dashboard.home.horizon.nextIncome', { date: shortDate(nextIncome) }) }}</p>
+                <p data-testid="horizon-next-income" class="m-0 text-[13px] text-ig-muted">
+                  {{ t('dashboard.home.horizon.nextIncome', { date: shortDate(nextIncome) }) }}
+                  @if (current?.nextIncomeSource === 'recurring') {
+                    <span data-testid="horizon-next-income-recurring">· {{ t('dashboard.home.horizon.fromRecurring') }}</span>
+                  }
+                </p>
+              }
+              @if (current?.pendingIncomes?.length) {
+                <ul data-testid="horizon-pending-incomes" class="m-0 flex list-none flex-col gap-1 p-0 text-[13px]">
+                  @for (income of current!.pendingIncomes; track income.occurrenceId) {
+                    <li data-testid="horizon-pending-income" class="border-l-2 pl-3" [class]="income.isOverdue ? 'border-ig-warning' : 'border-ig-border'">
+                      <a class="text-ig-text no-underline hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ig-accent" [routerLink]="['/recurrences', 'upcoming']" [queryParams]="{ occurrence: income.occurrenceId }">
+                        {{
+                          t(income.isOverdue ? 'dashboard.home.horizon.pendingIncomeOverdue' : 'dashboard.home.horizon.pendingIncomeToday', {
+                            name: income.name,
+                            amount: income.amount === null ? t('dashboard.home.horizon.variableAmount') : movementMoney(income.amount, income.currency),
+                            date: shortDate(income.expectedDate),
+                          })
+                        }}
+                      </a>
+                    </li>
+                  }
+                </ul>
+                <p class="m-0 text-[12px] text-ig-muted">{{ t('dashboard.home.horizon.pendingIncomeNote') }}</p>
               }
               @if (needsIncomeDay()) {
                 <div data-testid="horizon-fallback" class="flex flex-col gap-2 rounded-lg border border-ig-border bg-ig-surface p-4">
@@ -318,6 +364,9 @@
           }
           @if (item.key === 'cashFlow') {
             <p class="m-0 text-[12px] text-ig-muted tabular-nums">{{ t('dashboard.home.secondary.cashFlowDetail', { inflow: heroMoney(figures.flow.inflow), outflow: heroMoney(figures.flow.outflow) }) }}</p>
+            @if (figures.flow.taxes > 0 || figures.flow.taxRefunds > 0) {
+              <p data-testid="secondary-cash-flow-taxes" class="m-0 text-[12px] text-ig-muted tabular-nums">{{ t('dashboard.home.secondary.cashFlowTaxes', { taxes: heroMoney(figures.flow.taxes), refunds: heroMoney(figures.flow.taxRefunds) }) }}</p>
+            }
           }
         </div>
       }
@@ -333,7 +382,7 @@
           @for (row of breakdownRows(); track row.component) {
             <div data-testid="breakdown-row" class="flex items-center justify-between gap-4 border-b border-ig-border">
               <dt class="min-w-0 text-[14px]">
-                @if (row.amount > 0) {
+                @if (row.amount !== 0) {
                   <button
                     type="button"
                     class="inline-flex min-h-11 items-center text-left text-ig-text underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ig-accent"
@@ -400,6 +449,64 @@
           <p data-testid="obligations-empty" class="m-0 mt-4 text-[14px] text-ig-muted">{{ t('dashboard.home.obligations.empty') }}</p>
         }
       </section>
+    </div>
+
+    <div class="grid items-start gap-6 lg:grid-cols-2">
+      @if (figures.recurring; as recurring) {
+        <section data-testid="recurring-projection" class="min-w-0 rounded-lg border border-ig-border bg-ig-surface p-4 sm:p-6" aria-labelledby="recurring-title">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="recurring-title" class="m-0 inline-flex items-center gap-2 text-[16px] font-bold">
+              {{ t('dashboard.home.recurring.title') }}
+              <span class="rounded-full border border-ig-border px-2 py-0.5 text-[12px] font-normal text-ig-muted">{{ t('dashboard.home.recurring.badge') }}</span>
+              <app-info-tooltip [text]="t('dashboard.home.tooltips.recurring')" [label]="tooltipLabel('dashboard.home.recurring.title')" />
+            </h2>
+            <a class="inline-flex min-h-11 items-center text-[13px] font-medium text-ig-accent-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ig-accent" routerLink="/recurrences/upcoming">
+              {{ t('dashboard.home.recurring.open') }}
+            </a>
+          </div>
+          <p class="m-0 mt-1 text-[13px] text-ig-muted">{{ t('dashboard.home.recurring.note') }}</p>
+          <dl class="m-0 mt-4 flex flex-col">
+            <div data-testid="recurring-expected-income" class="flex min-h-11 items-center justify-between gap-4 border-b border-ig-border">
+              <dt class="text-[14px]">{{ t('dashboard.home.recurring.expectedIncome', { count: recurring.expectedIncomeCount }) }}</dt>
+              <dd class="m-0 text-[14px] tabular-nums">{{ heroMoney(recurring.expectedIncome) }}</dd>
+            </div>
+            @if (recurring.overdueIncomeCount > 0) {
+              <div data-testid="recurring-overdue-income" class="flex min-h-11 items-center justify-between gap-4 border-b border-ig-border">
+                <dt class="text-[14px] font-medium">{{ t('dashboard.home.recurring.overdueIncome', { count: recurring.overdueIncomeCount }) }}</dt>
+                <dd class="m-0 text-[14px] font-medium tabular-nums">{{ heroMoney(recurring.overdueIncome) }}</dd>
+              </div>
+            }
+            <div data-testid="recurring-obligations" class="flex min-h-11 items-center justify-between gap-4 border-b border-ig-border">
+              <dt class="text-[14px]">{{ t('dashboard.home.recurring.knownObligations', { count: recurring.knownObligationCount }) }}</dt>
+              <dd class="m-0 text-[14px] tabular-nums">{{ heroMoney(recurring.knownObligations) }}</dd>
+            </div>
+            <div data-testid="recurring-expected-expenses" class="flex min-h-11 items-center justify-between gap-4 border-b border-ig-border">
+              <dt class="text-[14px]">{{ t('dashboard.home.recurring.expectedExpenses', { count: recurring.expectedExpenseCount }) }}</dt>
+              <dd class="m-0 text-[14px] tabular-nums">{{ heroMoney(recurring.expectedExpenses) }}</dd>
+            </div>
+            @if (recurring.availableAfterObligations !== null) {
+              <div data-testid="recurring-after-obligations" class="flex min-h-11 items-center justify-between gap-4 border-b border-ig-border">
+                <dt class="text-[14px] font-bold">{{ t('dashboard.home.recurring.afterObligations') }}</dt>
+                <dd class="m-0 text-[14px] font-bold tabular-nums">{{ heroMoney(recurring.availableAfterObligations) }}</dd>
+              </div>
+            }
+            @if (recurring.availableAfterExpected !== null) {
+              <div data-testid="recurring-after-expected" class="flex min-h-11 items-center justify-between gap-4">
+                <dt class="text-[14px] font-bold">{{ t('dashboard.home.recurring.afterExpected') }}</dt>
+                <dd class="m-0 text-[14px] font-bold tabular-nums">{{ heroMoney(recurring.availableAfterExpected) }}</dd>
+              </div>
+            }
+          </dl>
+          @if (recurring.unknownAmountCount > 0) {
+            <p data-testid="recurring-unknown" class="m-0 mt-2 text-[12px] text-ig-muted">{{ t(recurring.unknownAmountCount === 1 ? 'dashboard.home.recurring.unknownOne' : 'dashboard.home.recurring.unknown', { count: recurring.unknownAmountCount }) }}</p>
+          }
+          @if (recurring.excludedCount > 0) {
+            <p data-testid="recurring-excluded" class="m-0 mt-2 text-[12px] text-ig-muted">{{ t(recurring.excludedCount === 1 ? 'dashboard.home.recurring.excludedOne' : 'dashboard.home.recurring.excluded', { count: recurring.excludedCount }) }}</p>
+          }
+        </section>
+      }
+
+      <app-pending-summary-card [load]="pendingState()" [amountsHidden]="amountsHidden()" (retry)="loadPending()" />
     </div>
 
     @let cashAvg = cashAverages();

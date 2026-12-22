@@ -23,7 +23,8 @@
         "COP": "Pesos colombianos",
         "USD": "Dólares"
       },
-      "estimatedBadge": "Estimado"
+      "estimatedBadge": "Estimado",
+      "incompleteBadge": "Proyección incompleta"
     },
     "cushion": {
       "title": "Tu colchón",
@@ -111,7 +112,9 @@
       "received": "Llegan {{amount}}",
       "installments": "{{count}} cuotas",
       "advance": "Avance de tarjeta",
-      "advanceFee": "Comisión del avance"
+      "advanceFee": "Comisión del avance",
+      "gmfCharge": "Impuesto GMF (4×1000)",
+      "gmfRefund": "Reintegro del GMF"
     },
     "cushionSheet": {
       "titleFirst": "Elige tu colchón",
@@ -141,6 +144,8 @@
       "saving": "Guardando…"
     },
     "horizon": {
+      "awaited": "Tu ingreso del {{date}} sigue sin confirmarse, así que contamos lo comprometido solo hasta hoy.",
+      "dueAfter": "Hasta el {{date}} vencen además {{amount}}, que no están descontados del disponible.",
       "label": "Período del comprometido",
       "EndOfMonth": "Hasta fin de mes",
       "NextIncome": "Hasta mi próximo ingreso",
@@ -157,7 +162,12 @@
       "saveDefault": "Usar siempre este período",
       "saving": "Guardando…",
       "saved": "Listo, lo guardamos en tu cuenta.",
-      "saveError": "No pudimos guardar tu preferencia."
+      "saveError": "No pudimos guardar tu preferencia.",
+      "fromRecurring": "según tus ingresos recurrentes",
+      "pendingIncomeToday": "Ingreso esperado pendiente: {{name}}, {{amount}} ({{date}})",
+      "pendingIncomeOverdue": "Ingreso esperado atrasado: {{name}}, {{amount}} (esperado el {{date}})",
+      "pendingIncomeNote": "Un ingreso esperado no es plata recibida: no suma a tu disponible hasta que lo confirmes.",
+      "variableAmount": "valor por confirmar"
     },
     "kpis": {
       "label": "Indicadores del mes",
@@ -182,7 +192,8 @@
       "totalDebt": "Deuda total",
       "cashFlow": "Flujo de efectivo",
       "cashFlowDetail": "Entradas {{inflow}} · Salidas {{outflow}}",
-      "totalDebtEstimated": "Incluye {{amount}} de intereses estimados sin confirmar"
+      "totalDebtEstimated": "Incluye {{amount}} de intereses estimados sin confirmar",
+      "cashFlowTaxes": "Incluye GMF {{taxes}} · reintegros {{refunds}}"
     },
     "tooltips": {
       "open": "Qué significa {{name}}",
@@ -198,7 +209,9 @@
       "totalDebt": "Saldo pendiente de todas tus tarjetas de crédito activas, incluidas las cuotas que aún no vencen.",
       "cashFlow": "Entradas y salidas efectivas de tus cuentas operativas en el mes: ingresos, avances y retiros del colchón frente a gastos directos, pagos de tarjeta y traslados al colchón.",
       "availableEstimated": "Este valor depende de intereses que calculó IncomeGuardian y que aún no confirmas con el extracto de tu banco. Puede cambiar cuando los confirmes.",
-      "committedEstimated": "Intereses proyectados de extractos que aún no cortan y de extractos cortados que no has confirmado. Confírmalos en el extracto de cada tarjeta."
+      "committedEstimated": "Intereses proyectados de extractos que aún no cortan y de extractos cortados que no has confirmado. Confírmalos en el extracto de cada tarjeta.",
+      "incompleteProjections": "{{count}} compra(s) financiada(s) tienen tasa desconocida: sus intereses no están proyectados, así que el comprometido, el disponible y la deuda futura no incluyen ese costo. Registra la tasa en la financiación de la tarjeta.",
+      "recurring": "Una proyección con tus movimientos recurrentes pendientes del horizonte. No es plata recibida ni gastada y no cambia lo comprometido ni el disponible. Los pagos y cargos de tarjeta no se cuentan para no duplicar el extracto."
     },
     "breakdown": {
       "title": "Gasto mensual",
@@ -238,7 +251,44 @@
       "calculated": "Confirmado",
       "calculatedNote": "Los intereses marcados como «Confirmado» son los que confirmaste con el extracto de tu banco y ya suman al gasto."
     },
-    "quickEntry": "Registro rápido"
+    "quickEntry": "Registro rápido",
+    "recurring": {
+      "title": "Recurrentes del horizonte",
+      "badge": "Proyección",
+      "note": "Lo que esperas según tus recurrentes pendientes. No es plata recibida ni gastada.",
+      "open": "Ver próximos",
+      "expectedIncome": "Ingresos esperados ({{count}})",
+      "overdueIncome": "De ellos, atrasados ({{count}})",
+      "knownObligations": "Obligaciones conocidas ({{count}})",
+      "expectedExpenses": "Otros gastos esperados ({{count}})",
+      "afterObligations": "Disponible después de obligaciones",
+      "afterExpected": "Disponible después de lo esperado",
+      "unknown": "{{count}} recurrentes de valor variable no suman porque no tienen valor esperado.",
+      "unknownOne": "1 recurrente de valor variable no suma porque no tiene valor esperado.",
+      "excluded": "{{count}} pagos o cargos de tarjeta no se cuentan: ya están en el extracto o en lo comprometido.",
+      "excludedOne": "1 pago o cargo de tarjeta no se cuenta: ya está en el extracto o en lo comprometido."
+    },
+    "pending": {
+      "title": "Pendientes",
+      "open": "Ver todos",
+      "loading": "Cargando pendientes…",
+      "loadError": "No se pudieron cargar tus pendientes.",
+      "empty": "No tienes pendientes. Todo al día.",
+      "total": "pendientes requieren acción",
+      "totalOne": "pendiente requiere acción",
+      "high": "{{count}} de prioridad alta",
+      "highOne": "1 de prioridad alta",
+      "optional": "Opcional",
+      "kinds": {
+        "recurringOverdue": "Recurrente por confirmar",
+        "recurringUpcoming": "Recurrente próximo",
+        "draft": "Borrador",
+        "uncategorized": "Sin categoría",
+        "cardInterest": "Interés de tarjeta",
+        "gmf": "4x1000",
+        "reconciliation": "Conciliación"
+      }
+    }
   },
   "errors": {
     "PERIOD_INVALID": "Ese mes no es válido.",

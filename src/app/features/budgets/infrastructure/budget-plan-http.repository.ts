@@ -116,6 +116,8 @@ function toStatus(dto: BudgetPlanStatusDto): BudgetPlanStatus {
     // Sin el campo (backend anterior a la fase 06), el nivel proyectado es el reconocido: no se inventa una advertencia.
     projectedAlertLevel: levelOf(dto.projectedAlertLevel ?? dto.alertLevel),
     projectedOverrun: dto.projectedOverrun ?? 0,
+    // Sin el campo (backend anterior a la fase 07) no se avisa de una proyección incompleta que no se conoce.
+    projectionIncomplete: dto.projectionIncomplete === true,
     pendingPayment: dto.pendingPayment ?? null,
     breakdown: (dto.breakdown ?? []).map((item) => ({
       component: componentOf(item.component),

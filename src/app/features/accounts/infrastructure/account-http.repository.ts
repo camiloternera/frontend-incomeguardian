@@ -10,7 +10,9 @@ import { AccountError, isAccountErrorCode } from '../domain/account-error';
 import { AccountKindRepository, AccountRepository } from '../domain/account.repository';
 import { CardStatement, StatementInterest, isStatementStatus, toInterestStatus, toStatementItemKind } from '../domain/card-statement';
 import { CardMonth } from '../domain/credit-card-calendar';
+import { FINANCIAL_PRODUCTS, knownCode } from '../domain/financial-product';
 import { ACCOUNT_ERROR_KEYS, ACCOUNT_ERROR_PARAMS } from './account-error-messages';
+import { toLowAmountSummary } from './financial-product.mapper';
 import {
   AccountDto,
   AccountKindDto,
@@ -22,13 +24,13 @@ import {
 } from './account.dto';
 
 /** Valor que la app no conoce (moneda, tipo o estado): se trata como respuesta inválida en vez de inventarlo. */
-class UnknownCurrencyError extends Error {}
+export class UnknownCurrencyError extends Error {}
 
 /** Zona horaria en la que el backend decide los días de corte y de compra. */
 const CARD_TIME_ZONE = 'America/Bogota';
 
 /** Día `YYYY-MM-DD`: tal cual si ya lo es; si es un instante, el día en hora de Colombia. */
-function toDay(value: string): string {
+export function toDay(value: string): string {
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     return value;
   }
@@ -70,6 +72,12 @@ function toAccount(dto: AccountDto): Account {
     nextStatementDate: dto.nextStatementDate ? toDay(dto.nextStatementDate) : null,
     nextPaymentDueDate: dto.nextPaymentDueDate ? toDay(dto.nextPaymentDueDate) : null,
     isCushion: dto.isCushion ?? false,
+    financialInstitutionId: dto.financialInstitutionId ?? null,
+    financialInstitution: dto.financialInstitution ?? null,
+    // Un producto que la app no conoce se trata como sin clasificar en vez de inventarlo.
+    financialProduct: knownCode(FINANCIAL_PRODUCTS, dto.financialProduct),
+    lowAmount: toLowAmountSummary(dto.lowAmount),
+    warnings: dto.warnings ?? [],
     createdAt: dto.createdAt,
     updatedAt: dto.updatedAt,
   };
@@ -86,6 +94,18 @@ function toRequest(draft: AccountDraft): AccountRequestDto {
     // Una deuda no es ahorro: una tarjeta nunca va al colchón.
     isCushion: draft.kind !== 'credit_card' && draft.isCushion,
   };
+
+  // Fase 08: la entidad se envía siempre (null la quita); el producto solo si se eligió, y la fecha solo con él.
+  if (draft.financialInstitutionId !== undefined) {
+    body.financialInstitutionId = draft.financialInstitutionId;
+  }
+  if (draft.financialProduct) {
+    body.financialProduct = draft.financialProduct;
+
+    if (draft.productEffectiveFrom) {
+      body.productEffectiveFrom = draft.productEffectiveFrom;
+    }
+  }
 
   if (draft.kind === 'credit_card') {
     if (draft.creditLimit !== null) {
@@ -206,7 +226,7 @@ function toStatement(dto: StatementDto): CardStatement {
  * Extrae `data` del sobre de respuesta. `requireData` en false acepta un éxito sin `data`,
  * como el de la desactivación.
  */
-function unwrap<T>(requireData = true): OperatorFunction<ApiResponse<T>, T> {
+export function unwrap<T>(requireData = true): OperatorFunction<ApiResponse<T>, T> {
   return map((response) => {
     // Un 2xx es éxito salvo que el sobre diga lo contrario.
     if (!response?.isSuccess || (requireData && response.data === null)) {
@@ -219,7 +239,7 @@ function unwrap<T>(requireData = true): OperatorFunction<ApiResponse<T>, T> {
 }
 
 /** Convierte cualquier fallo del backend en un `AccountError` traducido que conserva su código. */
-function toAccountError(error: unknown, transloco: TranslocoService): AccountError {
+export function toAccountError(error: unknown, transloco: TranslocoService): AccountError {
   if (error instanceof UnknownCurrencyError) {
     return new AccountError(transloco.translate(GENERIC_ERROR_KEY));
   }

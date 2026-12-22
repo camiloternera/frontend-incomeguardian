@@ -28,9 +28,11 @@ import {
   UNCATEGORIZED_FILTER,
   isTransactionType,
   toInstallmentInterestStatus,
+  GmfChargeAction,
 } from '../domain/transaction';
 import { TransactionError, isTransactionErrorCode } from '../domain/transaction-error';
 import {
+  CardReferenceRateRepository,
   ExchangeRateRepository,
   StoredDraftRepository,
   TransactionAccountOptionsRepository,
@@ -38,8 +40,11 @@ import {
   TransactionRepository,
 } from '../domain/transaction.repository';
 import { TRANSACTION_ERROR_KEYS, TRANSACTION_ERROR_PARAMS } from './transaction-error-messages';
+import { toFinancingFields, toTransactionFinancing } from './financing-terms.mapper';
+import { AMORTIZATION_METHODS, CardReferenceRate, financingCode } from '../domain/financing-terms';
 import {
   BulkCategorizeDto,
+  CardReferenceRateDto,
   CategorySuggestionDto,
   ExchangeRateDto,
   LastAccountsDto,
@@ -57,7 +62,14 @@ import {
 } from './transaction.dto';
 
 /** Respuesta con un valor que la app no conoce: se trata como inválida en vez de inventar uno. */
-class InvalidResponseError extends Error {}
+class InvalidResponseError extends Error {
+  constructor(
+    message: string,
+    readonly outcomeUnknown = false,
+  ) {
+    super(message);
+  }
+}
 
 /** Identificador que usa el backend (`transactionTypeId`) para el tipo de movimiento de una categoría. */
 const CATEGORY_TYPE_IDS: Record<TransactionType, number> = { income: 1, expense: 2, transfer: 3 };
@@ -89,6 +101,10 @@ function toScheduleItem(dto: InstallmentScheduleItemDto): InstallmentScheduleIte
     ...(dto.interestStatus !== undefined
       ? { billedInterest: dto.billedInterest ?? null, interestStatus: toInstallmentInterestStatus(dto.interestStatus) }
       : {}),
+    // Fase 07: solo si el backend lo informa, para no confundir «sin dato» con «tasa conocida».
+    ...(dto.rateUnknown !== undefined && dto.rateUnknown !== null
+      ? { annualRate: dto.annualRate ?? null, rateUnknown: dto.rateUnknown }
+      : {}),
   };
 }
 
@@ -119,6 +135,14 @@ function toPreview(dto: InstallmentPreviewDto): InstallmentPreview {
       percentUsed: item.percentUsed ?? null,
       overrun: item.overrun ?? 0,
     })),
+    // Fase 07: solo si el backend los informa.
+    ...(dto.projectionIncomplete !== undefined && dto.projectionIncomplete !== null
+      ? {
+          projectionIncomplete: dto.projectionIncomplete,
+          referenceAnnualRate: dto.referenceAnnualRate ?? null,
+          financing: toTransactionFinancing(dto.financing),
+        }
+      : {}),
   };
 }
 
@@ -141,7 +165,7 @@ function toPreviewRequest(request: InstallmentPreviewRequest): InstallmentPrevie
     body.isAdvance = true;
   }
 
-  return body;
+  return { ...body, ...toFinancingFields(request.financing) };
 }
 
 function toTransaction(dto: TransactionDto): Transaction {
@@ -174,6 +198,14 @@ function toTransaction(dto: TransactionDto): Transaction {
     advanceFee: dto.advanceFee ?? null,
     feeTransactionId: dto.feeTransactionId ?? null,
     parentTransactionId: dto.parentTransactionId ?? null,
+    // Fase 07: solo si el backend los informa; sin ellos la compra no tiene condiciones ni es deuda preexistente.
+    ...(dto.financing ? { financing: toTransactionFinancing(dto.financing) } : {}),
+    ...(dto.isPreexistingDebt ? { isPreexistingDebt: true } : {}),
+    ...(dto.hasPrepayments ? { hasPrepayments: true } : {}),
+    // Fase 09: solo si el backend los informa.
+    ...(dto.taxNature === 'gmfCharge' || dto.taxNature === 'gmfRefund' ? { taxNature: dto.taxNature } : {}),
+    ...(dto.gmfChargeTransactionId != null ? { gmfChargeTransactionId: dto.gmfChargeTransactionId } : {}),
+    ...(dto.gmfConfirmedAmount != null ? { gmfConfirmedAmount: dto.gmfConfirmedAmount } : {}),
   };
 }
 
@@ -230,6 +262,19 @@ function toRequest(draft: TransactionDraft): TransactionRequestDto {
   // Sin comisión no se envía: en un PUT, eso la quita.
   if (draft.type === 'transfer' && draft.advanceFee != null) {
     body.advanceFee = draft.advanceFee;
+  }
+  // Fase 07: la financiación solo aplica cuando aplica la tasa (compra a cuotas o avance).
+  if (rateApplies) {
+    Object.assign(body, toFinancingFields(draft.financing));
+  }
+  // Fase 09: la confirmación del GMF solo viaja si se eligió; el importe solo en `confirmed`.
+  if (draft.gmf) {
+    body.gmf = draft.gmf.status === 'confirmed' && draft.gmf.amount != null
+      ? { status: draft.gmf.status, amount: draft.gmf.amount }
+      : { status: draft.gmf.status };
+  }
+  if (draft.gmfChargeAction) {
+    body.gmfChargeAction = draft.gmfChargeAction;
   }
 
   return body;
@@ -374,11 +419,14 @@ function unwrapNullable<T>(): OperatorFunction<ApiResponse<T | null>, T | null> 
 }
 
 /** Extrae `data` del sobre de respuesta; un éxito sin `data` se trata como fallo. */
-function unwrap<T>(): OperatorFunction<ApiResponse<T>, T> {
+function unwrap<T>(outcomeUnknown = false): OperatorFunction<ApiResponse<T>, T> {
   return map((response) => {
     // Un 2xx es éxito salvo que el sobre diga lo contrario.
-    if (!response?.isSuccess || response.data === null || response.data === undefined) {
+    if (!response?.isSuccess) {
       throw response;
+    }
+    if (response.data === null || response.data === undefined) {
+      throw new InvalidResponseError('Successful response did not include data', outcomeUnknown);
     }
 
     return response.data;
@@ -388,7 +436,7 @@ function unwrap<T>(): OperatorFunction<ApiResponse<T>, T> {
 /** Convierte cualquier fallo del backend en un `TransactionError` traducido que conserva su código. */
 function toTransactionError(error: unknown, transloco: TranslocoService): TransactionError {
   if (error instanceof InvalidResponseError) {
-    return new TransactionError(transloco.translate(GENERIC_ERROR_KEY));
+    return new TransactionError(transloco.translate(GENERIC_ERROR_KEY), null, null, error.outcomeUnknown);
   }
 
   const code = apiErrorCode(error);
@@ -396,7 +444,19 @@ function toTransactionError(error: unknown, transloco: TranslocoService): Transa
     transloco.translate(key, TRANSACTION_ERROR_PARAMS),
   );
 
-  return new TransactionError(message, isTransactionErrorCode(code) ? code : null, toMonth(apiErrorData(error)));
+  return new TransactionError(
+    message,
+    isTransactionErrorCode(code) ? code : null,
+    toMonth(apiErrorData(error)),
+    isOutcomeUnknown(error),
+  );
+}
+
+/** Sin respuesta (red) o con un corte del proxy no se sabe si el backend alcanzó a guardar. */
+const UNKNOWN_OUTCOME_STATUSES: readonly number[] = [0, 408, 502, 503, 504];
+
+function isOutcomeUnknown(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && UNKNOWN_OUTCOME_STATUSES.includes(error.status);
 }
 
 /** El mes de los datos de un error (`{ year, month }`), si lo trae. */
@@ -438,16 +498,16 @@ export class TransactionHttpRepository extends TransactionRepository {
   /** Sin clave no se reintenta: sin ella el backend no puede reconocer un reintento y crearía otro movimiento. */
   create(draft: TransactionDraft, idempotencyKey?: string): Observable<Transaction> {
     if (!idempotencyKey) {
-      return this.http
-        .post<ApiResponse<TransactionDto>>(this.baseUrl, toRequest(draft))
-        .pipe(unwrap(), map(toTransaction), toErrors(this.transloco));
+    return this.http
+      .post<ApiResponse<TransactionDto>>(this.baseUrl, toRequest(draft))
+      .pipe(unwrap(true), map(toTransaction), toErrors(this.transloco));
     }
 
     const headers = new HttpHeaders({ [IDEMPOTENCY_HEADER]: idempotencyKey });
 
     return this.http
       .post<ApiResponse<TransactionDto>>(this.baseUrl, toRequest(draft), { headers })
-      .pipe(retryUnanswered(), unwrap(), map(toTransaction), toErrors(this.transloco));
+      .pipe(retryUnanswered(), unwrap(true), map(toTransaction), toErrors(this.transloco));
   }
 
   categorizeMany(ids: readonly number[], categoryId: number | null): Observable<BulkCategorizeResult> {
@@ -486,9 +546,11 @@ export class TransactionHttpRepository extends TransactionRepository {
       .pipe(unwrap(), map(toTransaction), toErrors(this.transloco));
   }
 
-  remove(id: number): Observable<void> {
+  remove(id: number, gmfCharge?: GmfChargeAction | null): Observable<void> {
+    const options = gmfCharge ? { params: new HttpParams().set('gmfCharge', gmfCharge) } : {};
+
     return this.http
-      .delete<ApiResponse<boolean>>(`${this.baseUrl}/${id}`)
+      .delete<ApiResponse<boolean>>(`${this.baseUrl}/${id}`, options)
       .pipe(unwrap(), map(() => undefined), toErrors(this.transloco));
   }
 
@@ -608,5 +670,30 @@ export class ExchangeRateHttpRepository extends ExchangeRateRepository {
     return this.http
       .get<ApiResponse<ExchangeRateDto>>(this.url, { params })
       .pipe(unwrap(), map(toExchangeRate), toErrors(this.transloco));
+  }
+}
+
+/**
+ * Lee la tasa de referencia de una tarjeta en una fecha (fase 07). Es solo una sugerencia: si falla, el formulario
+ * sigue sin ella y la persona escribe la tasa o elige otra opción.
+ */
+@Injectable()
+export class CardReferenceRateHttpRepository extends CardReferenceRateRepository {
+  private readonly http = inject(HttpClient);
+  private readonly transloco = inject(TranslocoService);
+  private readonly baseUrl = `${environment.apiUrl}/api/v1/accounts`;
+
+  reference(cardId: number, day: string): Observable<CardReferenceRate> {
+    const params = new HttpParams().set('date', day);
+
+    return this.http.get<ApiResponse<CardReferenceRateDto>>(`${this.baseUrl}/${cardId}/interest-rates/reference`, { params }).pipe(
+      unwrap(),
+      map((dto) => ({
+        annualRate: dto.rate?.annualRate ?? null,
+        // Un método desconocido se trata como cuota fija, el predeterminado del backend.
+        defaultAmortizationMethod: financingCode(AMORTIZATION_METHODS, dto.defaultAmortizationMethod) ?? 'fixedPayment',
+      })),
+      toErrors(this.transloco),
+    );
   }
 }

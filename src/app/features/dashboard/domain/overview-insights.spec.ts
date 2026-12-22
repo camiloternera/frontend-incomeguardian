@@ -39,6 +39,7 @@ function movement(id: number, day: string): RecentMovement {
     isCardPayment: false,
     isCardAdvance: false,
     isAdvanceFee: false,
+    taxNature: null,
     installments: 1,
     fromAccountName: 'Nequi',
     toAccountName: null,

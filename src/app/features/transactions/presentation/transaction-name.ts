@@ -1,12 +1,18 @@
 import { Transaction } from '../domain/transaction';
 
-type NamedTransaction = Pick<Transaction, 'description' | 'type' | 'isCardAdvance' | 'parentTransactionId'>;
+type NamedTransaction = Pick<Transaction, 'description' | 'type' | 'isCardAdvance' | 'parentTransactionId'> &
+  Partial<Pick<Transaction, 'taxNature'>>;
 
 /**
  * Clave de traducción con la que se nombra un movimiento sin descripción: la comisión de un avance,
  * un avance o, en cualquier otro caso, su tipo.
  */
 export function transactionNameKey(transaction: NamedTransaction): string {
+  // Fase 09: el cobro o el reintegro del GMF se nombran por lo que son, tengan o no movimiento original.
+  if (transaction.taxNature === 'gmfCharge' || transaction.taxNature === 'gmfRefund') {
+    return `transactions.list.${transaction.taxNature}`;
+  }
+
   if (transaction.parentTransactionId !== null) {
     return 'transactions.list.feeOf';
   }

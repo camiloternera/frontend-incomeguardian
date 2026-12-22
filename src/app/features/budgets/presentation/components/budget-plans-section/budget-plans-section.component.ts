@@ -80,6 +80,8 @@ export interface PlanCardView {
   scheduled: string | null;
   /** Solo obligaciones: lo que falta pagar de los extractos del mes (no es consumo). */
   pendingPayment: string | null;
+  /** Fase 07: alguna cuota tiene tasa desconocida y su interés no está en lo proyectado. */
+  projectionIncomplete: boolean;
   breakdown: BreakdownView[];
   isLocked: boolean;
 }
@@ -349,6 +351,7 @@ export class BudgetPlansSectionComponent {
           }
         : null,
       scheduled: status.scheduledAmount > 0 ? money(status.scheduledAmount) : null,
+      projectionIncomplete: status.projectionIncomplete,
       pendingPayment:
         plan.metric === 'debtObligations' && status.pendingPayment !== null ? money(status.pendingPayment) : null,
       breakdown: status.breakdown.map((item, index) => ({

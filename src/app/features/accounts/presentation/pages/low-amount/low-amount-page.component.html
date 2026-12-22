@@ -1,0 +1,671 @@
+<div *transloco="let t" data-testid="low-amount-page" [attr.data-theme]="theme()">
+  <div class="mx-auto flex w-full max-w-[1120px] flex-col gap-6 px-4 pb-10 pt-6 sm:gap-8 sm:px-8 sm:pt-8">
+    <nav class="text-[13px] text-ig-muted" [attr.aria-label]="t('accounts.statement.breadcrumb')">
+      <a class="text-ig-muted underline-offset-2 hover:text-ig-text" routerLink="/accounts">{{ t('accounts.list.title') }}</a>
+      @if (account(); as current) {
+        <span aria-hidden="true"> / </span>{{ current.name }}
+      }
+    </nav>
+
+    <p class="sr-only" role="status" aria-live="polite">{{ notice() }}</p>
+
+    @switch (status()) {
+      @case ('loading') {
+        <p class="m-0 text-[14px] text-ig-muted" role="status">{{ t('accounts.lowAmount.loading') }}</p>
+      }
+
+      @case ('notFound') {
+        <div data-testid="low-amount-not-found" class="flex flex-col items-start gap-4">
+          <h1 class="m-0 text-[28px] font-bold tracking-[-0.03em]">{{ t('accounts.lowAmount.notFoundTitle') }}</h1>
+          <p class="m-0 text-[14px] text-ig-muted">{{ t('accounts.lowAmount.notFoundBody') }}</p>
+          <a
+            class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-border px-5 text-[14px] font-bold text-ig-text no-underline hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+            routerLink="/accounts"
+          >
+            {{ t('accounts.form.backToList') }}
+          </a>
+        </div>
+      }
+
+      @case ('error') {
+        <div class="flex flex-col items-start gap-4 rounded-lg border border-ig-border bg-ig-surface px-6 py-8">
+          <p data-testid="load-error" class="m-0 text-[14px]" role="alert">{{ loadError() }}</p>
+          <button
+            data-testid="retry"
+            class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-border bg-transparent px-5 text-[14px] font-bold text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+            type="button"
+            (click)="load()"
+          >
+            {{ t('accounts.list.retry') }}
+          </button>
+        </div>
+      }
+
+      @default {
+        @if (account(); as current) {
+          @if (lowAmount(); as s) {
+            <header class="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+              <div class="flex min-w-0 flex-col gap-2">
+                <h1 class="m-0 inline-flex flex-wrap items-center gap-2 text-[28px] font-bold leading-[1.05] tracking-[-0.03em] sm:text-[34px]">
+                  {{ t('accounts.lowAmount.title', { name: current.name }) }}
+                  <app-info-tooltip [text]="t('accounts.lowAmount.help.what')" [label]="t('accounts.lowAmount.help.whatLabel')" />
+                </h1>
+                <p class="m-0 text-[15px] text-ig-muted">{{ t('accounts.lowAmount.subtitle') }}</p>
+              </div>
+              <div class="flex items-center rounded-lg border border-ig-border bg-ig-surface p-1" role="group" [attr.aria-label]="t('accounts.lowAmount.monthNav')">
+                <button
+                  data-testid="low-amount-previous"
+                  class="inline-grid size-11 place-items-center rounded-md border-0 bg-transparent text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:text-ig-muted disabled:opacity-50"
+                  type="button"
+                  [disabled]="isChangingMonth()"
+                  [attr.aria-label]="t('accounts.lowAmount.previous')"
+                  (click)="goTo(-1)"
+                >
+                  <svg lucideChevronLeft [size]="18" aria-hidden="true"></svg>
+                </button>
+                <span data-testid="low-amount-month" class="min-w-[150px] px-2 text-center text-[14px] font-bold capitalize" aria-live="polite">{{
+                  monthDate({ year: s.year, month: s.month }) | date: 'MMMM y' : 'UTC' : locale()
+                }}</span>
+                <button
+                  data-testid="low-amount-next"
+                  class="inline-grid size-11 place-items-center rounded-md border-0 bg-transparent text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:text-ig-muted disabled:opacity-50"
+                  type="button"
+                  [disabled]="!canGoNext() || isChangingMonth()"
+                  [attr.aria-label]="t('accounts.lowAmount.next')"
+                  (click)="goTo(1)"
+                >
+                  <svg lucideChevronRight [size]="18" aria-hidden="true"></svg>
+                </button>
+              </div>
+            </header>
+
+            <p data-testid="low-amount-disclaimer" class="m-0 rounded-lg border border-ig-border bg-ig-surface px-4 py-3 text-[13px] leading-snug text-ig-muted" role="note">
+              {{ t('accounts.lowAmount.disclaimer') }}
+            </p>
+
+            @if (!s.applies) {
+              <p data-testid="low-amount-not-applicable" class="m-0 rounded-lg border border-dashed border-ig-border px-4 py-3 text-[14px]" role="note">
+                {{ t('accounts.lowAmount.notApplicable') }}
+              </p>
+            } @else {
+              <div class="flex flex-wrap items-center gap-2">
+                @if (s.isEstimated) {
+                  <span data-testid="low-amount-estimated" class="inline-flex items-center gap-1 rounded-full border border-dashed border-ig-warning px-2 py-0.5 text-[12px] font-bold text-ig-warning">
+                    {{ t('accounts.lowAmount.estimatedTag') }}
+                    <app-info-tooltip [text]="t('accounts.lowAmount.help.estimated')" [label]="t('accounts.lowAmount.help.estimatedLabel')" />
+                  </span>
+                }
+                @for (reason of s.estimateReasons; track reason) {
+                  <span [attr.data-testid]="'estimate-reason-' + reason" class="text-[12px] text-ig-muted">{{ t('accounts.lowAmount.estimateReasons.' + reason) }}</span>
+                }
+                @if (s.windows.length) {
+                  <span data-testid="low-amount-windows" class="text-[12px] text-ig-muted">
+                    @for (window of s.windows; track window.from; let last = $last) {
+                      {{ t('accounts.lowAmount.window', { from: (window.from | date: day() : 'UTC' : locale()), to: (window.to | date: day() : 'UTC' : locale()) }) }}{{ last ? '' : ' · ' }}
+                    }
+                  </span>
+                }
+              </div>
+
+              @if (s.alerts.length) {
+                <ul data-testid="low-amount-alerts" class="m-0 flex list-none flex-col gap-2 p-0" [attr.aria-label]="t('accounts.lowAmount.alertsLabel')">
+                  @for (alert of s.alerts; track alert.code) {
+                    <li
+                      [attr.data-testid]="'alert-' + alert.code"
+                      class="flex items-start gap-2 rounded-lg border-l-2 bg-ig-surface py-2 pl-3 pr-4 text-[14px]"
+                      [class]="levelBorder(alert.level)"
+                    >
+                      @if (alert.level !== 'info') {
+                        <svg lucideTriangleAlert [size]="16" class="mt-0.5 shrink-0" [class]="levelText(alert.level)" aria-hidden="true"></svg>
+                      }
+                      <span>{{ alertText(alert) }}</span>
+                    </li>
+                  }
+                </ul>
+              }
+
+              @if (!s.parametersAvailable) {
+                <p data-testid="parameters-missing" class="m-0 rounded-lg border border-dashed border-ig-warning px-4 py-3 text-[14px]" role="note">
+                  {{ t('accounts.lowAmount.parametersMissing', { codes: s.missingParameters.join(', ') }) }}
+                </p>
+              }
+
+              <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                <!-- Saldo máximo -->
+                <section data-testid="balance-control" class="flex flex-col gap-4 rounded-lg border border-ig-border bg-ig-surface px-4 py-4 sm:px-6" aria-labelledby="balance-title">
+                  <h2 id="balance-title" class="m-0 inline-flex items-center gap-1 text-[16px] font-bold">
+                    {{ t('accounts.lowAmount.balance.title') }}
+                    <app-info-tooltip [text]="t('accounts.lowAmount.help.limits')" [label]="t('accounts.lowAmount.help.limitsLabel')" />
+                  </h2>
+                  @if (s.balance; as b) {
+                    @if (b.usage; as usage) {
+                      <div class="flex flex-col gap-2">
+                        <p class="m-0 flex flex-wrap items-baseline justify-between gap-2">
+                          <span data-testid="balance-percent" class="text-[24px] font-bold tabular-nums">{{ t('accounts.lowAmount.percent', { percent: (usage.usedPercent | number: '1.0-2' : locale()) }) }}</span>
+                          <span data-testid="balance-level" [class]="levelText(usage.level)">{{ t(levelKey(usage.level)) }}</span>
+                        </p>
+                        <span
+                          class="block h-2 overflow-hidden rounded-full border border-ig-border bg-ig-surface-raised"
+                          role="img"
+                          [attr.aria-label]="t('accounts.lowAmount.usageBar', { percent: (usage.usedPercent | number: '1.0-2' : locale()), level: t(levelKey(usage.level)) })"
+                        >
+                          <span class="block h-full" [class]="levelBar(usage.level)" [style.width.%]="barWidth(usage.usedPercent)"></span>
+                        </span>
+                      </div>
+                    }
+                    <dl class="m-0 grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 text-[14px] tabular-nums">
+                      <dt class="text-ig-muted">{{ t('accounts.lowAmount.balance.current', { date: (b.referenceDate | date: day() : 'UTC' : locale()) }) }}</dt>
+                      <dd data-testid="balance-current" class="m-0 text-right font-bold">{{ b.currentBalance | money: s.currency : moneyDigits(s.currency, b.currentBalance) : locale() }}</dd>
+                      @if (b.exemptBalance !== 0) {
+                        <dt class="text-ig-muted">{{ t('accounts.lowAmount.balance.exempt') }}</dt>
+                        <dd data-testid="balance-exempt" class="m-0 text-right">{{ b.exemptBalance | money: s.currency : moneyDigits(s.currency, b.exemptBalance) : locale() }}</dd>
+                        <dt class="text-ig-muted">{{ t('accounts.lowAmount.balance.eligible') }}</dt>
+                        <dd data-testid="balance-eligible" class="m-0 text-right">{{ b.eligibleBalance | money: s.currency : moneyDigits(s.currency, b.eligibleBalance) : locale() }}</dd>
+                      }
+                      <dt class="text-ig-muted">{{ t('accounts.lowAmount.balance.maximum') }}</dt>
+                      <dd data-testid="balance-maximum" class="m-0 text-right">
+                        @if (b.maximumBalance !== null) {
+                          {{ b.maximumBalance | money: s.currency : moneyDigits(s.currency, b.maximumBalance) : locale() }}
+                        } @else {
+                          {{ t('accounts.lowAmount.unavailable') }}
+                        }
+                      </dd>
+                      @if (b.usage; as usage) {
+                        <dt class="text-ig-muted">{{ t(usage.remaining < 0 ? 'accounts.lowAmount.overLimit' : 'accounts.lowAmount.remaining') }}</dt>
+                        <dd data-testid="balance-remaining" class="m-0 text-right font-bold" [class]="usage.remaining < 0 ? 'text-ig-danger' : ''">
+                          {{ usage.remaining | money: s.currency : moneyDigits(s.currency, usage.remaining) : locale() }}
+                        </dd>
+                      }
+                      <dt class="text-ig-muted">{{ t('accounts.lowAmount.balance.peak') }}</dt>
+                      <dd data-testid="balance-peak" class="m-0 text-right">
+                        {{ b.peakEligibleBalance | money: s.currency : moneyDigits(s.currency, b.peakEligibleBalance) : locale() }}
+                        @if (b.peakDate) {
+                          <span class="block text-[12px] text-ig-muted">{{ b.peakDate | date: day() : 'UTC' : locale() }}</span>
+                        }
+                      </dd>
+                    </dl>
+                    @if (b.exceededDuringMonth) {
+                      <p data-testid="balance-exceeded-during-month" class="m-0 flex items-start gap-2 text-[13px] font-bold text-ig-danger">
+                        <svg lucideTriangleAlert [size]="16" class="mt-0.5 shrink-0" aria-hidden="true"></svg>
+                        {{ t('accounts.lowAmount.balance.exceededDuringMonth') }}
+                      </p>
+                    }
+                  } @else {
+                    <p class="m-0 text-[14px] text-ig-muted">{{ t('accounts.lowAmount.unavailable') }}</p>
+                  }
+                </section>
+
+                <!-- Débitos mensuales -->
+                <section data-testid="debits-control" class="flex flex-col gap-4 rounded-lg border border-ig-border bg-ig-surface px-4 py-4 sm:px-6" aria-labelledby="debits-title">
+                  <h2 id="debits-title" class="m-0 inline-flex items-center gap-1 text-[16px] font-bold">
+                    {{ t('accounts.lowAmount.debits.title') }}
+                    <app-info-tooltip [text]="t('accounts.lowAmount.help.ownTransfer')" [label]="t('accounts.lowAmount.help.ownTransferLabel')" />
+                  </h2>
+                  @if (s.debits; as d) {
+                    @if (d.usage; as usage) {
+                      <div class="flex flex-col gap-2">
+                        <p class="m-0 flex flex-wrap items-baseline justify-between gap-2">
+                          <span data-testid="debits-percent" class="text-[24px] font-bold tabular-nums">{{ t('accounts.lowAmount.percent', { percent: (usage.usedPercent | number: '1.0-2' : locale()) }) }}</span>
+                          <span data-testid="debits-level" [class]="levelText(usage.level)">{{ t(levelKey(usage.level)) }}</span>
+                        </p>
+                        <span
+                          class="block h-2 overflow-hidden rounded-full border border-ig-border bg-ig-surface-raised"
+                          role="img"
+                          [attr.aria-label]="t('accounts.lowAmount.usageBar', { percent: (usage.usedPercent | number: '1.0-2' : locale()), level: t(levelKey(usage.level)) })"
+                        >
+                          <span class="block h-full" [class]="levelBar(usage.level)" [style.width.%]="barWidth(usage.usedPercent)"></span>
+                        </span>
+                      </div>
+                    }
+                    <dl class="m-0 grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 text-[14px] tabular-nums">
+                      <dt class="text-ig-muted">{{ t('accounts.lowAmount.debits.recorded') }}</dt>
+                      <dd data-testid="debits-recorded" class="m-0 text-right">{{ d.recorded | money: s.currency : moneyDigits(s.currency, d.recorded) : locale() }}</dd>
+                      <dt class="text-ig-muted">
+                        {{ d.baselineReferenceDate ? t('accounts.lowAmount.debits.baselineUntil', { date: (d.baselineReferenceDate | date: day() : 'UTC' : locale()) }) : t('accounts.lowAmount.debits.baseline') }}
+                      </dt>
+                      <dd data-testid="debits-baseline" class="m-0 text-right">{{ d.baseline | money: s.currency : moneyDigits(s.currency, d.baseline) : locale() }}</dd>
+                      <dt class="font-bold">{{ t('accounts.lowAmount.debits.total') }}</dt>
+                      <dd data-testid="debits-total" class="m-0 text-right font-bold">{{ d.total | money: s.currency : moneyDigits(s.currency, d.total) : locale() }}</dd>
+                      <dt class="text-ig-muted">{{ t('accounts.lowAmount.debits.limit') }}</dt>
+                      <dd data-testid="debits-limit" class="m-0 text-right">
+                        @if (d.maximumMonthlyDebits !== null) {
+                          {{ d.maximumMonthlyDebits | money: s.currency : moneyDigits(s.currency, d.maximumMonthlyDebits) : locale() }}
+                        } @else {
+                          {{ t('accounts.lowAmount.unavailable') }}
+                        }
+                      </dd>
+                      @if (d.usage; as usage) {
+                        <dt class="text-ig-muted">{{ t(usage.remaining < 0 ? 'accounts.lowAmount.overLimit' : 'accounts.lowAmount.remaining') }}</dt>
+                        <dd data-testid="debits-remaining" class="m-0 text-right font-bold" [class]="usage.remaining < 0 ? 'text-ig-danger' : ''">
+                          {{ usage.remaining | money: s.currency : moneyDigits(s.currency, usage.remaining) : locale() }}
+                        </dd>
+                      }
+                      @if (d.exempt !== 0) {
+                        <dt class="text-ig-muted">{{ t('accounts.lowAmount.debits.exempt') }}</dt>
+                        <dd data-testid="debits-exempt" class="m-0 text-right">{{ d.exempt | money: s.currency : moneyDigits(s.currency, d.exempt) : locale() }}</dd>
+                      }
+                    </dl>
+                    <div class="flex flex-col gap-2 border-t border-ig-border pt-3">
+                      <p class="m-0 text-[13px] font-bold">{{ t('accounts.lowAmount.debits.breakdown') }}</p>
+                      <dl data-testid="debits-breakdown" class="m-0 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-[13px] tabular-nums">
+                        @for (part of breakdownParts; track part) {
+                          @let amount = d.breakdown[part];
+                          <dt class="text-ig-muted">{{ t('accounts.lowAmount.debits.kinds.' + part) }}</dt>
+                          <dd [attr.data-testid]="'breakdown-' + part" class="m-0 text-right">{{ amount | money: s.currency : moneyDigits(s.currency, amount) : locale() }}</dd>
+                        }
+                      </dl>
+                    </div>
+                  } @else {
+                    <p class="m-0 text-[14px] text-ig-muted">{{ t('accounts.lowAmount.unavailable') }}</p>
+                  }
+                </section>
+              </div>
+
+              <!-- Fase 09: exención tributaria del GMF (65 UVT), independiente del límite operativo de débitos -->
+              @if (s.gmf; as g) {
+                <section data-testid="low-amount-gmf" class="flex flex-col gap-3 rounded-lg border border-ig-border bg-ig-surface px-4 py-4 sm:px-6" aria-labelledby="low-amount-gmf-title">
+                  <h2 id="low-amount-gmf-title" class="m-0 inline-flex items-center gap-2 text-[18px] font-bold">
+                    {{ t('accounts.lowAmount.gmf.title') }}
+                    <app-info-tooltip [text]="t('accounts.lowAmount.gmf.help')" [label]="t('accounts.lowAmount.gmf.helpLabel')" />
+                  </h2>
+                  <p class="m-0 text-[13px] text-ig-muted">{{ t('accounts.lowAmount.gmf.independent') }}</p>
+                  <dl class="m-0 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-[13px] tabular-nums sm:max-w-[560px]">
+                    <dt class="text-ig-muted">{{ t('accounts.lowAmount.gmf.treatment') }}</dt>
+                    <dd class="m-0 text-right font-bold" data-testid="low-amount-gmf-treatment">{{ t('accounts.gmf.treatments.' + gmfTreatment(g.treatment)) }}</dd>
+                    <dt class="text-ig-muted">{{ t('accounts.lowAmount.gmf.taxLimit') }}</dt>
+                    <dd class="m-0 text-right font-bold" data-testid="low-amount-gmf-limit">
+                      @if (g.specialExemptionLimit !== null) {
+                        {{ g.specialExemptionLimit | money: s.currency : moneyDigits(s.currency, g.specialExemptionLimit) : locale() }}
+                      } @else {
+                        {{ t('accounts.gmf.unknownValue') }}
+                      }
+                    </dd>
+                    <dt class="text-ig-muted">{{ t('accounts.lowAmount.gmf.taxEligible') }}</dt>
+                    <dd class="m-0 text-right" data-testid="low-amount-gmf-eligible">
+                      @if (g.taxEligibleDebits !== null) {
+                        {{ g.taxEligibleDebits | money: s.currency : moneyDigits(s.currency, g.taxEligibleDebits) : locale() }}
+                      } @else {
+                        {{ t('accounts.gmf.unknownValue') }}
+                      }
+                    </dd>
+                    <dt class="text-ig-muted">{{ t('accounts.lowAmount.gmf.taxRemaining') }}</dt>
+                    <dd class="m-0 text-right font-bold" data-testid="low-amount-gmf-remaining">
+                      @if (g.specialExemptionRemaining !== null) {
+                        {{ g.specialExemptionRemaining | money: s.currency : moneyDigits(s.currency, g.specialExemptionRemaining) : locale() }}
+                      } @else {
+                        {{ t('accounts.gmf.unknownValue') }}
+                      }
+                    </dd>
+                    <dt class="text-ig-muted">{{ t('accounts.lowAmount.gmf.charged') }}</dt>
+                    <dd class="m-0 text-right" data-testid="low-amount-gmf-charged">{{ g.gmfCharged | money: s.currency : moneyDigits(s.currency, g.gmfCharged) : locale() }}</dd>
+                    <dt class="text-ig-muted">{{ t('accounts.lowAmount.gmf.estimated') }}</dt>
+                    <dd class="m-0 text-right">{{ g.estimatedGmf | money: s.currency : moneyDigits(s.currency, g.estimatedGmf) : locale() }}</dd>
+                    <dt class="text-ig-muted">{{ t('accounts.lowAmount.gmf.operationalRemaining') }}</dt>
+                    <dd class="m-0 text-right" data-testid="low-amount-gmf-operational">
+                      @if (g.operationalRemaining !== null) {
+                        {{ g.operationalRemaining | money: s.currency : moneyDigits(s.currency, g.operationalRemaining) : locale() }}
+                      } @else {
+                        {{ t('accounts.gmf.unknownValue') }}
+                      }
+                    </dd>
+                  </dl>
+                  @if (!g.isComplete) {
+                    <p data-testid="low-amount-gmf-incomplete" class="m-0 border-l-2 border-ig-warning pl-3 text-[13px] font-bold">{{ t('accounts.lowAmount.gmf.incomplete') }}</p>
+                  }
+                  <a class="self-start text-[13px] text-ig-text underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-ig-accent" routerLink="/accounts/gmf">{{ t('accounts.gmf.openLink') }}</a>
+                </section>
+              }
+
+              <!-- Completitud de la información y acumulado previo -->
+              <section data-testid="information-section" class="flex flex-col gap-3 rounded-lg border border-ig-border px-4 py-4 sm:px-6" aria-labelledby="information-title">
+                <h2 id="information-title" class="m-0 inline-flex items-center gap-1 text-[16px] font-bold">
+                  {{ t('accounts.lowAmount.information.title') }}
+                  <app-info-tooltip [text]="t('accounts.lowAmount.help.estimated')" [label]="t('accounts.lowAmount.help.estimatedLabel')" />
+                </h2>
+                <p data-testid="information-status" class="m-0 text-[14px]" [class]="s.informationStatus === 'incomplete' ? 'text-ig-warning font-bold' : ''">
+                  {{ t('accounts.lowAmount.information.' + s.informationStatus, { date: (s.informationFrom | date: day() : 'UTC' : locale()) }) }}
+                </p>
+                @if (s.informationStatus === 'incomplete') {
+                  <p data-testid="information-incomplete-help" class="m-0 text-[13px] leading-snug text-ig-muted">{{ t('accounts.lowAmount.information.incompleteHelp') }}</p>
+                }
+
+                @if (s.baseline; as baseline) {
+                  <div data-testid="baseline-summary" class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-ig-surface px-4 py-3 text-[14px]">
+                    <span>
+                      {{ t('accounts.lowAmount.baseline.summary', { amount: (baseline.amount | money: s.currency : moneyDigits(s.currency, baseline.amount) : locale()), date: (baseline.referenceDate | date: day() : 'UTC' : locale()) }) }}
+                      @if (baseline.note) {
+                        <span class="block text-[12px] text-ig-muted">{{ baseline.note }}</span>
+                      }
+                    </span>
+                    @if (current.isActive) {
+                      <span class="flex gap-2">
+                        <button
+                          data-testid="edit-baseline"
+                          type="button"
+                          class="inline-flex min-h-11 items-center rounded-lg border border-ig-border bg-transparent px-4 text-[13px] font-bold text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                          (click)="openBaselineForm()"
+                        >
+                          {{ t('accounts.lowAmount.baseline.edit') }}
+                        </button>
+                        <button
+                          data-testid="delete-baseline"
+                          type="button"
+                          class="inline-flex min-h-11 items-center rounded-lg border border-ig-border bg-transparent px-4 text-[13px] text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                          [disabled]="busy() !== null"
+                          (click)="removeBaseline()"
+                        >
+                          {{ t('accounts.lowAmount.baseline.delete') }}
+                        </button>
+                      </span>
+                    }
+                  </div>
+                } @else if (current.isActive && !showBaselineForm()) {
+                  <button
+                    data-testid="open-baseline-form"
+                    type="button"
+                    class="inline-flex min-h-11 items-center self-start rounded-lg border px-4 text-[14px] font-bold focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                    [class]="s.informationStatus === 'incomplete' ? 'border-ig-accent bg-ig-accent text-ig-on-accent' : 'border-ig-border bg-transparent text-ig-text hover:bg-ig-surface-raised'"
+                    (click)="openBaselineForm()"
+                  >
+                    {{ t('accounts.lowAmount.baseline.add') }}
+                  </button>
+                }
+                @if (errorFor('baseline-delete'); as message) {
+                  <p data-testid="baseline-delete-error" class="m-0 text-[13px] text-ig-danger" role="alert">{{ message }}</p>
+                }
+
+                @if (showBaselineForm()) {
+                  <form data-testid="baseline-form" class="flex flex-col gap-4 rounded-lg border border-ig-border bg-ig-surface p-4" [formGroup]="baselineForm" (ngSubmit)="submitBaseline()" novalidate>
+                    <p class="m-0 text-[13px] leading-snug text-ig-muted">{{ t('accounts.lowAmount.baseline.help') }}</p>
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <div class="flex flex-col gap-2">
+                        <label class="text-[13px] font-bold" for="baseline-amount">{{ t('accounts.lowAmount.baseline.amount') }}</label>
+                        <input
+                          id="baseline-amount"
+                          data-testid="baseline-amount"
+                          class="min-h-11 rounded-lg border border-ig-border bg-ig-canvas px-3 text-[16px] tabular-nums text-ig-text outline-none focus-visible:border-ig-accent focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 lg:text-[14px]"
+                          formControlName="amount"
+                          appMoneyInput
+                          [maxDecimals]="baselineDecimals"
+                          [allowNegative]="false"
+                          type="text"
+                          inputmode="decimal"
+                          autocomplete="off"
+                        />
+                      </div>
+                      <div class="flex flex-col gap-2">
+                        <label class="text-[13px] font-bold" for="baseline-date">{{ t('accounts.lowAmount.baseline.referenceDate') }}</label>
+                        @if (baselineRange(); as range) {
+                          <app-date-picker
+                            data-testid="baseline-date"
+                            inputId="baseline-date"
+                            formControlName="referenceDate"
+                            [today]="today"
+                            [min]="range.min"
+                            [max]="range.max"
+                          />
+                        }
+                      </div>
+                    </div>
+                    <div class="flex flex-col gap-2">
+                      <label class="text-[13px] font-bold" for="baseline-note">
+                        {{ t('accounts.lowAmount.baseline.note') }}
+                        <span class="font-normal text-ig-muted">{{ t('accounts.form.card.optional') }}</span>
+                      </label>
+                      <input
+                        id="baseline-note"
+                        data-testid="baseline-note"
+                        class="min-h-11 rounded-lg border border-ig-border bg-ig-canvas px-3 text-[16px] text-ig-text outline-none focus-visible:border-ig-accent focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 lg:text-[14px]"
+                        formControlName="note"
+                        type="text"
+                        autocomplete="off"
+                        [attr.maxlength]="noteMax"
+                      />
+                    </div>
+                    @if (baselineFormError(); as key) {
+                      <p data-testid="baseline-form-error" class="m-0 text-[13px] text-ig-text" role="alert">{{ t(key, { max: noteMax }) }}</p>
+                    }
+                    @if (errorFor('baseline'); as message) {
+                      <p data-testid="baseline-error" class="m-0 text-[13px] text-ig-text" role="alert">{{ message }}</p>
+                    }
+                    <div class="flex flex-wrap gap-2">
+                      <button
+                        data-testid="save-baseline"
+                        type="submit"
+                        class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-accent bg-ig-accent px-5 text-[14px] font-bold text-ig-on-accent focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                        [disabled]="busy() !== null"
+                      >
+                        {{ t('accounts.lowAmount.baseline.save') }}
+                      </button>
+                      <button
+                        type="button"
+                        class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-border bg-transparent px-5 text-[14px] text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                        (click)="closeBaselineForm()"
+                      >
+                        {{ t('accounts.lowAmount.baseline.cancel') }}
+                      </button>
+                    </div>
+                  </form>
+                }
+              </section>
+
+              <!-- Movimientos del mes -->
+              <section data-testid="movements-section" class="flex flex-col gap-3" aria-labelledby="movements-title">
+                <h2 id="movements-title" class="m-0 inline-flex items-center gap-1 text-[16px] font-bold">
+                  {{ t('accounts.lowAmount.movements.title') }}
+                  <app-info-tooltip [text]="t('accounts.lowAmount.help.exempt')" [label]="t('accounts.lowAmount.help.exemptLabel')" />
+                </h2>
+                @if (s.movements.length) {
+                  <div class="relative overflow-x-auto rounded-lg border border-ig-border">
+                    <table class="w-full min-w-[720px] border-collapse text-[13px] tabular-nums">
+                      <thead>
+                        <tr class="border-b border-ig-border text-left text-ig-muted">
+                          <th scope="col" class="px-3 py-2 font-normal">{{ t('accounts.lowAmount.movements.date') }}</th>
+                          <th scope="col" class="px-3 py-2 font-normal">{{ t('accounts.lowAmount.movements.description') }}</th>
+                          <th scope="col" class="px-3 py-2 font-normal">{{ t('accounts.lowAmount.movements.kind') }}</th>
+                          <th scope="col" class="px-3 py-2 text-right font-normal">{{ t('accounts.lowAmount.movements.amount') }}</th>
+                          <th scope="col" class="px-3 py-2 font-normal">{{ t('accounts.lowAmount.movements.counts') }}</th>
+                          <th scope="col" class="px-3 py-2 font-normal">{{ t('accounts.lowAmount.movements.exemption') }}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (movement of s.movements; track movement.transactionId) {
+                          <tr [attr.data-testid]="'movement-' + movement.transactionId" class="border-b border-ig-border last:border-b-0">
+                            <td class="whitespace-nowrap px-3 py-2">{{ movement.date | date: day() : 'UTC' : locale() }}</td>
+                            <td class="px-3 py-2">{{ movementName(movement) }}</td>
+                            <td class="px-3 py-2">
+                              {{ t('accounts.lowAmount.movements.direction.' + movement.direction) }}
+                              @if (movement.kind) {
+                                <span class="block text-[12px] text-ig-muted">{{ t('accounts.lowAmount.movements.kinds.' + movement.kind) }}</span>
+                              }
+                            </td>
+                            <td class="whitespace-nowrap px-3 py-2 text-right" [class.font-bold]="movement.direction === 'debit'">
+                              {{ movement.direction === 'debit' ? '−' : '+' }}{{ movement.amount | money: s.currency : moneyDigits(s.currency, movement.amount) : locale() }}
+                            </td>
+                            <td class="px-3 py-2" [attr.data-testid]="'movement-counts-' + movement.transactionId">
+                              @if (movement.direction === 'debit') {
+                                @if (movement.countsForDebits) {
+                                  <span class="font-bold">{{ t('accounts.lowAmount.movements.countsYes') }}</span>
+                                } @else {
+                                  {{ t('accounts.lowAmount.movements.countsNo') }}
+                                  @if (movement.exclusionReason) {
+                                    <span class="block text-[12px] text-ig-muted">{{ t('accounts.lowAmount.movements.reasons.' + movement.exclusionReason) }}</span>
+                                  }
+                                }
+                              } @else {
+                                <span class="text-ig-muted">{{ t('accounts.lowAmount.movements.creditNotCounted') }}</span>
+                              }
+                            </td>
+                            <td class="px-3 py-2">
+                              <label class="sr-only" [attr.for]="'exemption-' + movement.transactionId">
+                                {{ t('accounts.lowAmount.movements.exemptionFor', { name: movementName(movement) }) }}
+                              </label>
+                              <select
+                                [id]="'exemption-' + movement.transactionId"
+                                [attr.data-testid]="'exemption-' + movement.transactionId"
+                                class="min-h-11 w-full min-w-[180px] rounded-lg border border-ig-border bg-ig-surface px-2 text-[13px] text-ig-text focus-visible:border-ig-accent focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                                [disabled]="busy() !== null || !current.isActive"
+                                (change)="changeExemption(movement, $any($event.target).value)"
+                              >
+                                <option value="" [selected]="movement.exemption === null">{{ t('accounts.lowAmount.exemptions.none') }}</option>
+                                @for (kind of exemptionKinds; track kind) {
+                                  <option [value]="kind" [selected]="movement.exemption === kind">{{ t('accounts.lowAmount.exemptions.' + kind) }}</option>
+                                }
+                              </select>
+                              @if (errorFor('exemption-' + movement.transactionId); as message) {
+                                <p class="m-0 mt-1 text-[12px] text-ig-danger" role="alert">{{ message }}</p>
+                              }
+                            </td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                } @else {
+                  <p data-testid="movements-empty" class="m-0 text-[14px] text-ig-muted">{{ t('accounts.lowAmount.movements.empty') }}</p>
+                }
+              </section>
+
+              <!-- Parámetros aplicados -->
+              <section data-testid="parameters-section" class="flex flex-col gap-3" aria-labelledby="parameters-title">
+                <h2 id="parameters-title" class="m-0 inline-flex items-center gap-1 text-[16px] font-bold">
+                  {{ t('accounts.lowAmount.parameters.title') }}
+                  <app-info-tooltip [text]="t('accounts.lowAmount.help.regulatoryVsBudget')" [label]="t('accounts.lowAmount.help.regulatoryVsBudgetLabel')" />
+                </h2>
+                @if (s.parameters.length) {
+                  <ul class="m-0 flex list-none flex-col gap-3 p-0">
+                    @for (parameter of s.parameters; track parameter.code) {
+                      <li [attr.data-testid]="'parameter-' + parameter.code" class="flex flex-col gap-1 border-b border-ig-border pb-3 text-[13px] last:border-b-0">
+                        <span class="flex flex-wrap items-baseline justify-between gap-2">
+                          <span class="font-bold">{{ t('accounts.lowAmount.parameters.codes.' + parameter.code) }}</span>
+                          <span class="tabular-nums">{{ t('accounts.lowAmount.parameterValue', { value: (parameter.value | number: '1.0-3' : locale()), unit: parameter.unit }) }}</span>
+                        </span>
+                        <span class="text-ig-muted">
+                          {{
+                            parameter.effectiveTo
+                              ? t('accounts.lowAmount.parameters.validRange', { from: (parameter.effectiveFrom | date: day() : 'UTC' : locale()), to: (parameter.effectiveTo | date: day() : 'UTC' : locale()) })
+                              : t('accounts.lowAmount.parameters.validFrom', { from: (parameter.effectiveFrom | date: day() : 'UTC' : locale()) })
+                          }}
+                        </span>
+                        <span class="text-ig-muted">
+                          @if (parameter.sourceUrl) {
+                            <a
+                              [attr.data-testid]="'parameter-source-' + parameter.code"
+                              class="text-ig-accent-text underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                              [href]="parameter.sourceUrl"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              >{{ parameter.sourceReference }}<span class="sr-only"> {{ t('accounts.lowAmount.parameters.opensNewTab') }}</span></a
+                            >
+                          } @else {
+                            {{ parameter.sourceReference }}
+                          }
+                        </span>
+                      </li>
+                    }
+                  </ul>
+                } @else {
+                  <p class="m-0 text-[14px] text-ig-muted">{{ t('accounts.lowAmount.unavailable') }}</p>
+                }
+              </section>
+            }
+
+            <!-- Historial y cambio de producto -->
+            @if (products(); as history) {
+              <section data-testid="products-section" class="flex flex-col gap-3" aria-labelledby="products-title">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                  <h2 id="products-title" class="m-0 text-[16px] font-bold">{{ t('accounts.lowAmount.products.title') }}</h2>
+                  @if (current.isActive && !showProductForm()) {
+                    <button
+                      data-testid="open-product-form"
+                      type="button"
+                      class="inline-flex min-h-11 items-center rounded-lg border border-ig-border bg-transparent px-4 text-[14px] font-bold text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                      (click)="openProductForm()"
+                    >
+                      {{ t('accounts.lowAmount.products.change') }}
+                    </button>
+                  }
+                </div>
+                <p class="m-0 text-[13px] text-ig-muted">{{ t('accounts.form.product.nameNeverDecides') }}</p>
+                @if (history.periods.length) {
+                  <ol class="m-0 flex list-none flex-col gap-2 p-0">
+                    @for (period of history.periods; track period.id) {
+                      <li [attr.data-testid]="'product-period-' + period.id" class="flex flex-wrap items-baseline justify-between gap-2 border-b border-ig-border pb-2 text-[14px] last:border-b-0">
+                        <span [class.font-bold]="period.isCurrent">
+                          {{ t('accounts.products.' + (period.product ?? 'unclassified')) }}
+                          @if (period.isCurrent) {
+                            <span class="ml-1 rounded-full bg-ig-accent/15 px-2 py-0.5 text-[12px] font-bold text-ig-accent-text">{{ t('accounts.lowAmount.products.current') }}</span>
+                          }
+                        </span>
+                        <span class="text-[13px] text-ig-muted">
+                          {{
+                            period.effectiveTo
+                              ? t('accounts.lowAmount.products.range', { from: (period.effectiveFrom | date: day() : 'UTC' : locale()), to: (period.effectiveTo | date: day() : 'UTC' : locale()) })
+                              : t('accounts.lowAmount.products.since', { from: (period.effectiveFrom | date: day() : 'UTC' : locale()) })
+                          }}
+                        </span>
+                      </li>
+                    }
+                  </ol>
+                } @else {
+                  <p class="m-0 text-[14px] text-ig-muted">{{ t('accounts.lowAmount.products.empty') }}</p>
+                }
+
+                @if (showProductForm()) {
+                  <form data-testid="product-form" class="flex flex-col gap-4 rounded-lg border border-ig-border bg-ig-surface p-4" [formGroup]="productForm" (ngSubmit)="submitProduct()" novalidate>
+                    <p class="m-0 text-[13px] leading-snug text-ig-muted">{{ t('accounts.lowAmount.products.help') }}</p>
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <div class="flex flex-col gap-2">
+                        <label class="text-[13px] font-bold" for="product-change-product">{{ t('accounts.form.product.label') }}</label>
+                        <select
+                          id="product-change-product"
+                          data-testid="product-change-product"
+                          class="min-h-11 rounded-lg border border-ig-border bg-ig-canvas px-3 text-[14px] text-ig-text focus-visible:border-ig-accent focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                          formControlName="product"
+                        >
+                          <option [ngValue]="null" disabled>{{ t('accounts.lowAmount.products.choose') }}</option>
+                          @for (product of standardProducts; track product) {
+                            @if (product !== history.currentProduct) {
+                              <option [ngValue]="product">{{ t('accounts.products.' + product) }}</option>
+                            }
+                          }
+                        </select>
+                      </div>
+                      <div class="flex flex-col gap-2">
+                        <label class="text-[13px] font-bold" for="product-change-date">{{ t('accounts.form.product.effectiveLabel') }}</label>
+                        <app-date-picker data-testid="product-change-date" inputId="product-change-date" formControlName="effectiveFrom" [today]="today" />
+                      </div>
+                    </div>
+                    @if (productFormError(); as key) {
+                      <p data-testid="product-form-error" class="m-0 text-[13px] text-ig-text" role="alert">{{ t(key) }}</p>
+                    }
+                    @if (errorFor('product'); as message) {
+                      <p data-testid="product-error" class="m-0 text-[13px] text-ig-text" role="alert">{{ message }}</p>
+                    }
+                    <div class="flex flex-wrap gap-2">
+                      <button
+                        data-testid="save-product"
+                        type="submit"
+                        class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-accent bg-ig-accent px-5 text-[14px] font-bold text-ig-on-accent focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                        [disabled]="busy() !== null"
+                      >
+                        {{ t('accounts.lowAmount.products.save') }}
+                      </button>
+                      <button
+                        type="button"
+                        class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-border bg-transparent px-5 text-[14px] text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                        (click)="closeProductForm()"
+                      >
+                        {{ t('accounts.lowAmount.baseline.cancel') }}
+                      </button>
+                    </div>
+                  </form>
+                }
+              </section>
+            }
+          }
+        }
+      }
+    }
+  </div>
+</div>

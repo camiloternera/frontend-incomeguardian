@@ -47,6 +47,8 @@ const EMPTY_FLOW: CashFlowSummary = {
   toCushion: 0,
   fromCushion: 0,
   cardAdvances: 0,
+  taxes: 0,
+  taxRefunds: 0,
   inflow: 0,
   outflow: 0,
   net: 0,
@@ -86,6 +88,8 @@ function toFlow(dto: CashFlowDto | null | undefined): CashFlowSummary {
         toCushion: dto.toCushion,
         fromCushion: dto.fromCushion,
         cardAdvances: dto.cardAdvances,
+        taxes: dto.taxes ?? 0,
+        taxRefunds: dto.taxRefunds ?? 0,
         inflow: dto.inflow,
         outflow: dto.outflow,
         net: dto.net,
@@ -112,6 +116,17 @@ function toHorizon(dto: HorizonDto | null | undefined): SummaryHorizon | null {
     isFallback: dto.isFallback,
     expectedIncomeDay: dto.expectedIncomeDay ?? null,
     nextIncomeDate: dto.nextIncomeDate ?? null,
+    nextIncomeSource: dto.nextIncomeSource === 'recurring' || dto.nextIncomeSource === 'expectedIncomeDay' ? dto.nextIncomeSource : null,
+    awaitedIncomeDate: dto.awaitedIncomeDate ?? null,
+    lookAheadEndDate: dto.lookAheadEndDate ?? null,
+    pendingIncomes: (dto.pendingIncomes ?? []).map((income) => ({
+      occurrenceId: income.occurrenceId,
+      name: income.name,
+      expectedDate: income.expectedDate.slice(0, 10),
+      amount: income.amount ?? null,
+      currency: income.currency,
+      isOverdue: income.isOverdue,
+    })),
   };
 }
 
@@ -137,6 +152,9 @@ function toCurrency(item: CurrencyMonthDto): MonthSummary['currencies'][number] 
     availableToSpend: item.available ?? operatingCash - item.committed - (item.voluntaryReserves ?? 0),
     // Sin el campo (backend anterior a la fase 06), el disponible es estimado si el comprometido tiene interés estimado.
     availableIsEstimated: item.availableIsEstimated ?? (item.committedEstimated ?? 0) > 0,
+    // Sin el campo (backend anterior a la fase 07) no se sabe de proyecciones incompletas: no se inventa el aviso.
+    incompleteProjections: item.incompleteProjections ?? 0,
+    dueAfterHorizon: item.dueAfterHorizon ?? null,
     breakdown: toBreakdown(item.expenseBreakdown),
     obligations: (item.obligations ?? []).map((obligation) => ({
       accountId: obligation.accountId,
@@ -158,6 +176,8 @@ function toCurrency(item: CurrencyMonthDto): MonthSummary['currencies'][number] 
       outflow: point.outflow ?? 0,
     })),
     categories: toCategories(item.categories ?? []),
+    // Sin el campo (backend anterior a la fase 10) no hay proyección de recurrentes.
+    recurring: item.recurring ? { ...item.recurring } : null,
   };
 }
 

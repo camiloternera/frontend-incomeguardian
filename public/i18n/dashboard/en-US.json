@@ -23,7 +23,8 @@
         "COP": "Colombian pesos",
         "USD": "US dollars"
       },
-      "estimatedBadge": "Estimated"
+      "estimatedBadge": "Estimated",
+      "incompleteBadge": "Incomplete projection"
     },
     "cushion": {
       "title": "Your cushion",
@@ -111,7 +112,9 @@
       "received": "{{amount}} received",
       "installments": "{{count}} installments",
       "advance": "Card advance",
-      "advanceFee": "Advance fee"
+      "advanceFee": "Advance fee",
+      "gmfCharge": "GMF tax (4×1000)",
+      "gmfRefund": "GMF refund"
     },
     "cushionSheet": {
       "titleFirst": "Choose your cushion",
@@ -141,6 +144,8 @@
       "saving": "Saving…"
     },
     "horizon": {
+      "awaited": "Your income from {{date}} hasn't been confirmed yet, so we count commitments only until today.",
+      "dueAfter": "Another {{amount}} is due by {{date}} and is not deducted from your available amount.",
       "label": "Committed period",
       "EndOfMonth": "Until month end",
       "NextIncome": "Until my next income",
@@ -157,7 +162,12 @@
       "saveDefault": "Always use this period",
       "saving": "Saving…",
       "saved": "Done, we saved it to your account.",
-      "saveError": "We couldn't save your preference."
+      "saveError": "We couldn't save your preference.",
+      "fromRecurring": "based on your recurring income",
+      "pendingIncomeToday": "Expected income pending: {{name}}, {{amount}} ({{date}})",
+      "pendingIncomeOverdue": "Expected income overdue: {{name}}, {{amount}} (expected on {{date}})",
+      "pendingIncomeNote": "Expected income isn't money received: it doesn't add to your available until you confirm it.",
+      "variableAmount": "amount to confirm"
     },
     "kpis": {
       "label": "This month's indicators",
@@ -182,7 +192,8 @@
       "totalDebt": "Total debt",
       "cashFlow": "Cash flow",
       "cashFlowDetail": "In {{inflow}} · Out {{outflow}}",
-      "totalDebtEstimated": "Includes {{amount}} of unconfirmed estimated interest"
+      "totalDebtEstimated": "Includes {{amount}} of unconfirmed estimated interest",
+      "cashFlowTaxes": "Includes GMF {{taxes}} · refunds {{refunds}}"
     },
     "tooltips": {
       "open": "What {{name}} means",
@@ -198,7 +209,9 @@
       "totalDebt": "Outstanding balance of all your active credit cards, including installments that aren't due yet.",
       "cashFlow": "Actual money in and out of your operating accounts this month: income, cash advances and cushion withdrawals versus direct spending, card payments and transfers to the cushion.",
       "availableEstimated": "This amount depends on interest IncomeGuardian calculated that you haven't confirmed with your bank statement yet. It may change once you confirm it.",
-      "committedEstimated": "Projected interest from statements that haven't closed yet and from closed statements you haven't confirmed. Confirm it on each card's statement."
+      "committedEstimated": "Projected interest from statements that haven't closed yet and from closed statements you haven't confirmed. Confirm it on each card's statement.",
+      "incompleteProjections": "{{count}} financed purchases have an unknown rate: their interest isn't projected, so committed, available and future debt don't include that cost. Add the rate in the card's financing.",
+      "recurring": "A projection of your pending recurring movements in the horizon. It isn't money received or spent and doesn't change committed or available. Card payments and charges aren't counted so the statement isn't duplicated."
     },
     "breakdown": {
       "title": "Monthly spending",
@@ -238,7 +251,44 @@
       "calculated": "Confirmed",
       "calculatedNote": "Interest marked “Confirmed” is what you confirmed with your bank statement and already adds to expenses."
     },
-    "quickEntry": "Quick entry"
+    "quickEntry": "Quick entry",
+    "recurring": {
+      "title": "Recurring in the horizon",
+      "badge": "Projection",
+      "note": "What you expect from your pending recurring movements. It isn't money received or spent.",
+      "open": "See upcoming",
+      "expectedIncome": "Expected income ({{count}})",
+      "overdueIncome": "Of which overdue ({{count}})",
+      "knownObligations": "Known obligations ({{count}})",
+      "expectedExpenses": "Other expected expenses ({{count}})",
+      "afterObligations": "Available after obligations",
+      "afterExpected": "Available after expected",
+      "unknown": "{{count}} variable recurring movements don't add up because they have no expected amount.",
+      "unknownOne": "1 variable recurring movement doesn't add up because it has no expected amount.",
+      "excluded": "{{count}} card payments or charges aren't counted: they're already in the statement or in committed.",
+      "excludedOne": "1 card payment or charge isn't counted: it's already in the statement or in committed."
+    },
+    "pending": {
+      "title": "Pending",
+      "open": "See all",
+      "loading": "Loading pending items…",
+      "loadError": "Your pending items couldn't be loaded.",
+      "empty": "You have nothing pending. All caught up.",
+      "total": "pending items need action",
+      "totalOne": "pending item needs action",
+      "high": "{{count}} high priority",
+      "highOne": "1 high priority",
+      "optional": "Optional",
+      "kinds": {
+        "recurringOverdue": "Recurring to confirm",
+        "recurringUpcoming": "Upcoming recurring",
+        "draft": "Draft",
+        "uncategorized": "Uncategorized",
+        "cardInterest": "Card interest",
+        "gmf": "GMF (4x1000)",
+        "reconciliation": "Reconciliation"
+      }
+    }
   },
   "errors": {
     "PERIOD_INVALID": "That month is not valid.",

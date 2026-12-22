@@ -26,6 +26,44 @@ export interface TransactionDto {
   advanceFee?: number | null;
   feeTransactionId?: number | null;
   parentTransactionId?: number | null;
+  /** Fase 07; opcionales mientras el backend desplegado no los envíe. */
+  financing?: FinancingDto | null;
+  isPreexistingDebt?: boolean | null;
+  hasPrepayments?: boolean | null;
+  /** Fase 09; opcionales mientras el backend desplegado no los envíe. */
+  taxNature?: string | null;
+  gmfChargeTransactionId?: number | null;
+  gmfConfirmedAmount?: number | null;
+}
+
+/** Condiciones financieras (fase 07). */
+export interface FinancingDto {
+  rateKind: string | null;
+  rateSource: string | null;
+  rateType: string | null;
+  amortizationMethod: string | null;
+  promotion: string | null;
+  promotionInstallments: number | null;
+  promotionAnnualRate: number | null;
+  projectionIncomplete: boolean;
+  scheduleStatus: string;
+}
+
+/** Campos de la financiación que aceptan el registro, la edición, la vista previa y el impacto en presupuestos (fase 07). */
+export interface FinancingRequestFieldsDto {
+  rateKind?: string;
+  rateSource?: string;
+  rateType?: string;
+  amortizationMethod?: string;
+  promotion?: { kind: string; installments?: number; annualInterestRate?: number };
+}
+
+/** Respuesta de `GET /accounts/{id}/interest-rates/reference`. */
+export interface CardReferenceRateDto {
+  accountId: number;
+  date: string;
+  rate: { annualRate: number } | null;
+  defaultAmortizationMethod: string;
 }
 
 export interface InstallmentScheduleItemDto {
@@ -41,10 +79,13 @@ export interface InstallmentScheduleItemDto {
   billedInterest?: number | null;
   interestStatus?: string | null;
   paymentDay?: number | null;
+  /** Fase 07. */
+  annualRate?: number | null;
+  rateUnknown?: boolean | null;
 }
 
 /** Cuerpo de `POST /api/v1/transactions/installments/preview`. */
-export interface InstallmentPreviewRequestDto {
+export interface InstallmentPreviewRequestDto extends FinancingRequestFieldsDto {
   fromAccountId: number;
   amount: number;
   date: string;
@@ -85,6 +126,10 @@ export interface InstallmentPreviewDto {
   withoutInterest?: boolean | null;
   schedule: InstallmentScheduleItemDto[];
   budgetImpact?: BudgetImpactDto[] | null;
+  /** Fase 07. */
+  projectionIncomplete?: boolean | null;
+  financing?: FinancingDto | null;
+  referenceAnnualRate?: number | null;
 }
 
 export interface TransactionPageDto {
@@ -111,7 +156,7 @@ export interface TransactionSummaryDto {
 }
 
 /** Cuerpo de `POST /api/v1/transactions`: los campos ausentes no se envían. */
-export interface TransactionRequestDto {
+export interface TransactionRequestDto extends FinancingRequestFieldsDto {
   type: string;
   amount: number;
   date: string;
@@ -124,6 +169,10 @@ export interface TransactionRequestDto {
   annualInterestRate?: number;
   /** Comisión de un avance; ausente (null) la quita. */
   advanceFee?: number;
+  /** Fase 09: confirmación del GMF al guardar. */
+  gmf?: { status: string; amount?: number };
+  /** Fase 09: acción sobre el GMF confirmado al editar (`keep` o `remove`). */
+  gmfChargeAction?: string;
 }
 
 /** Lo que este dominio lee de `GET /api/v1/accounts`; ignora el resto de campos. */
@@ -205,7 +254,7 @@ export interface StoredDraftDto extends StoredDraftRequestDto {
 }
 
 /** Cuerpo de `POST /api/v1/budget-plans/impact`. */
-export interface BudgetImpactRequestDto {
+export interface BudgetImpactRequestDto extends FinancingRequestFieldsDto {
   /** 2 gasto, 3 transferencia (avance si sale de una tarjeta hacia una cuenta normal). */
   transactionTypeId: number;
   fromAccountId: number | null;
@@ -250,4 +299,91 @@ export interface BudgetImpactItemDto {
 /** Respuesta de `POST /api/v1/budget-plans/impact`. */
 export interface BudgetImpactDto {
   items?: BudgetImpactItemDto[] | null;
+}
+
+/** Cuerpo de `POST /api/v1/transactions/low-amount-impact` (fase 08). */
+export interface LowAmountImpactRequestDto {
+  type: string;
+  fromAccountId: number | null;
+  toAccountId: number | null;
+  amount: number;
+  date?: string;
+  excludeTransactionId?: number;
+}
+
+export interface LowAmountImpactUsageDto {
+  limit: number;
+  used: number;
+  remaining: number;
+  excess: number;
+  usedPercent: number;
+  level: string;
+}
+
+export interface LowAmountImpactWarningDto {
+  code: string;
+  limit?: string | null;
+  level?: string | null;
+  message?: string | null;
+}
+
+export interface LowAmountImpactItemDto {
+  accountId: number;
+  accountName: string;
+  effect: string;
+  year: number;
+  month: number;
+  parametersAvailable: boolean;
+  debitsBefore: number;
+  debitsAdded: number;
+  debitsAfter: number;
+  debitsUsage?: LowAmountImpactUsageDto | null;
+  balanceBefore: number;
+  balanceChange: number;
+  balanceAfter: number;
+  balanceUsage?: LowAmountImpactUsageDto | null;
+  isEstimated: boolean;
+  warnings?: LowAmountImpactWarningDto[] | null;
+}
+
+/** Respuesta de `POST /api/v1/transactions/low-amount-impact`. */
+export interface LowAmountImpactDto {
+  items?: LowAmountImpactItemDto[] | null;
+}
+
+/** Cuerpo de `POST /api/v1/transactions/gmf-preview` (fase 09). */
+export interface GmfPreviewRequestDto {
+  type: string;
+  amount: number;
+  date: string;
+  fromAccountId: number | null;
+  toAccountId: number | null;
+  excludeTransactionId?: number;
+}
+
+/** Lo que este dominio lee de los parámetros de la estimación. */
+export interface GmfPreviewParametersDto {
+  available: boolean;
+}
+
+/** Respuesta de `POST /api/v1/transactions/gmf-preview` (fase 09). */
+export interface GmfPreviewDto {
+  applies: boolean;
+  status: string;
+  operation: string;
+  exemption?: string | null;
+  operationAmount: number;
+  remainingBefore?: number | null;
+  coveredByExemption: number;
+  taxableAmount?: number | null;
+  rate?: number | null;
+  estimatedGmf?: number | null;
+  upperBound?: number | null;
+  remainingAfter?: number | null;
+  totalDebit?: number | null;
+  balanceBefore?: number | null;
+  balanceAfter?: number | null;
+  thresholdMode?: string | null;
+  reasons?: string[] | null;
+  parameters?: GmfPreviewParametersDto | null;
 }

@@ -13,6 +13,7 @@ import {
   LucideLock,
   LucidePencil,
   LucidePlus,
+  LucideRepeat,
   LucideTrash2,
   LucideZap,
 } from '@lucide/angular';
@@ -53,6 +54,7 @@ import {
   parseMonth,
   shiftMonth,
   UNCATEGORIZED_FILTER,
+  financingCardId,
 } from '../../../domain/transaction';
 import { TransactionError } from '../../../domain/transaction-error';
 import { moneyDigits } from '@shared/money/money-format';
@@ -73,6 +75,7 @@ import {
   SelectedTransaction,
 } from '../../components/bulk-categorize-bar/bulk-categorize-bar.component';
 import { StoredDraftsComponent } from '../../components/stored-drafts/stored-drafts.component';
+import { UnconfirmedSubmissionComponent } from '../../components/unconfirmed-submission/unconfirmed-submission.component';
 
 /** Texto ya resuelto para la fila de un movimiento. */
 interface TransactionRow {
@@ -133,9 +136,13 @@ function parseCategory(value: string | null): number | null {
 }
 
 function parseId(value: string | null): number | null {
+  if (!value || !/^\d+$/.test(value)) {
+    return null;
+  }
+
   const id = Number(value);
 
-  return value && Number.isInteger(id) && id > 0 ? id : null;
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
 /** Solo la primera letra en mayúscula. */
@@ -161,6 +168,7 @@ function capitalized(text: string, locale: string): string {
     PeriodOverlaysComponent,
     BulkCategorizeBarComponent,
     StoredDraftsComponent,
+    UnconfirmedSubmissionComponent,
     LucideZap,
     LucideArrowDownLeft,
     LucideArrowRightLeft,
@@ -168,6 +176,7 @@ function capitalized(text: string, locale: string): string {
     LucideEllipsis,
     LucideLock,
     LucidePencil,
+    LucideRepeat,
     LucideTrash2,
     LucideChevronLeft,
     LucideChevronRight,
@@ -198,6 +207,8 @@ export class TransactionListPageComponent {
   protected readonly notice = this.workspace.notice;
   /** Fila cuyo menú de acciones está desplegado. */
   protected readonly openMenuId = signal<number | null>(null);
+  /** Fase 07: la tarjeta a cuya financiación lleva un movimiento con abonos. */
+  protected readonly financingCardId = financingCardId;
   /** Movimiento cuya eliminación espera confirmación en su propia fila. */
   protected readonly pendingDeleteId = signal<number | null>(null);
   /** Por qué no se pudo eliminar un movimiento; sobrevive a la recarga del listado. */

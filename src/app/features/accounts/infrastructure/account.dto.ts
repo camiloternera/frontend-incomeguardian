@@ -1,3 +1,5 @@
+import { LowAmountSummaryDto } from './financial-product.dto';
+
 /** Formas exactas en que las envía el backend. Nunca salen de esta capa. */
 export interface AccountDto {
   id: number;
@@ -25,6 +27,12 @@ export interface AccountDto {
   nextPaymentDueDate?: string | null;
   /** Opcional mientras el backend desplegado no lo envíe. */
   isCushion?: boolean | null;
+  /** Fase 08; opcionales mientras el backend desplegado no los envíe. */
+  financialInstitutionId?: number | null;
+  financialInstitution?: string | null;
+  financialProduct?: string | null;
+  lowAmount?: LowAmountSummaryDto | null;
+  warnings?: string[] | null;
   createdAt: string;
   updatedAt: string | null;
 }
@@ -42,6 +50,12 @@ export interface AccountRequestDto {
   statementDay?: number;
   paymentDay?: number;
   isCushion: boolean;
+  /** Fase 08: null deja la cuenta sin entidad. */
+  financialInstitutionId?: number | null;
+  /** Fase 08: ausente conserva la clasificación actual. */
+  financialProduct?: string;
+  /** Fase 08: al editar, `yyyy-MM-dd` desde el que aplica un producto distinto; ausente corrige la clasificación. */
+  productEffectiveFrom?: string;
 }
 
 /** Un tipo de `GET /api/v1/account-kinds`. */
