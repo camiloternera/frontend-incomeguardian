@@ -79,6 +79,9 @@
           </div>
         }
 
+        @if (!panelOpen()) {
+          <app-unconfirmed-submission />
+        }
         <app-stored-drafts [accounts]="draftAccounts()" />
 
         <!-- Mes: stepper y resumen -->

@@ -40,6 +40,7 @@ export function toReconciliation(dto: ReconciliationDto): Reconciliation {
     intervalEnd: dto.intervalEnd.slice(0, 10),
     accountBalance: dto.accountBalance,
     canComplete: dto.canComplete,
+    noLongerMatches: dto.noLongerMatches ?? false,
   };
 }
 

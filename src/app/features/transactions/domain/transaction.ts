@@ -670,12 +670,16 @@ export interface TransactionPrefill {
   description: string | null;
   installments: number | null;
   annualInterestRate: number | null;
+  /** Comisión del avance que se escribió en el borrador. */
+  advanceFee?: number | null;
   /** Fecha `YYYY-MM-DD`; null para hoy. */
   day: string | null;
   /** Borrador que se confirma al guardar, en lugar de crear un movimiento suelto. */
   draftId: number | null;
   /** Abrir con «Con interés» elegido para escribir la tasa (desde «Agregar la tasa» del registro rápido). */
   askInterestRate?: boolean;
+  /** Clave de un envío que no obtuvo respuesta: el formulario completo la reutiliza para no duplicarlo. */
+  idempotencyKey?: string | null;
 }
 
 /** Total por moneda de una selección de movimientos (cada uno en la moneda en que se muestra). */

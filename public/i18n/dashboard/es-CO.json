@@ -144,6 +144,8 @@
       "saving": "Guardando…"
     },
     "horizon": {
+      "awaited": "Tu ingreso del {{date}} sigue sin confirmarse, así que contamos lo comprometido solo hasta hoy.",
+      "dueAfter": "Hasta el {{date}} vencen además {{amount}}, que no están descontados del disponible.",
       "label": "Período del comprometido",
       "EndOfMonth": "Hasta fin de mes",
       "NextIncome": "Hasta mi próximo ingreso",

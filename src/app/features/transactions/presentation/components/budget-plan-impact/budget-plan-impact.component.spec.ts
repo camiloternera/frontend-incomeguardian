@@ -36,8 +36,13 @@ function item(overrides: Partial<BudgetPlanImpactItem> & Pick<BudgetPlanImpactIt
 describe('Budget impact notice in the transaction form', () => {
   let fakes: TransactionFakes;
 
+  afterEach(() => vi.useRealTimers());
+
   beforeEach(async () => {
     localStorage.clear();
+    sessionStorage.clear();
+    // Reloj controlado que avanza solo: las esperas de la app dependen de él y no de la carga del equipo.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     fakes = new TransactionFakes();
     fakes.accounts.accounts.push({
       id: 20,
@@ -70,7 +75,12 @@ describe('Budget impact notice in the transaction form', () => {
 
   /** Espera la pausa tras el último cambio y la respuesta del falso (el plan de cuotas también espera). */
   async function waitForImpact(harness: RouterTestingHarness): Promise<void> {
-    await new Promise((resolve) => setTimeout(resolve, BUDGET_IMPACT_DEBOUNCE_MS + 60));
+    // Dos rondas: la primera respuesta (plan, tasa) puede cambiar el pedido y reiniciar la espera.
+    for (let round = 0; round < 2; round++) {
+      await settle(harness);
+      await vi.advanceTimersByTimeAsync(BUDGET_IMPACT_DEBOUNCE_MS + 60);
+    }
+
     await settle(harness);
   }
 

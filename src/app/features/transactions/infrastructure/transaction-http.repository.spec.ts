@@ -235,6 +235,22 @@ describe('TransactionHttpRepository', () => {
     request.flush(ok(LEGACY_DTO), { status: 201, statusText: 'Created' });
   });
 
+  it('keeps an idempotent create outcome unknown when a successful response has no transaction body', () => {
+    const error = captureError((handlers) =>
+      repository
+        .create(
+          { type: 'expense', amount: 45000, date: '2026-11-01T15:00:00.000Z', fromAccountId: 2, categoryId: null, description: null },
+          'submission-key',
+        )
+        .subscribe(handlers),
+    );
+
+    http.expectOne(URL).flush(ok(null), { status: 201, statusText: 'Created' });
+
+    expect(error()).toBeInstanceOf(TransactionError);
+    expect((error() as TransactionError).outcomeUnknown).toBe(true);
+  });
+
   describe('GMF (phase 09)', () => {
     it('sends the GMF confirmation with its amount only when confirmed', () => {
       repository

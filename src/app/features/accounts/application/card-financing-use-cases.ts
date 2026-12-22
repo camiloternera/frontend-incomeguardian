@@ -78,8 +78,9 @@ export class PreviewPreexistingDebtUseCase {
 export class CreatePreexistingDebtUseCase {
   private readonly repository = inject(CardFinancingRepository);
 
-  execute(accountId: number, draft: PreexistingDebtDraft): Observable<PreexistingDebtResult> {
-    return this.repository.createPreexistingDebt(accountId, trimmedDebt(draft));
+  /** `idempotencyKey`: la misma en los reintentos de esta deuda. */
+  execute(accountId: number, draft: PreexistingDebtDraft, idempotencyKey: string): Observable<PreexistingDebtResult> {
+    return this.repository.createPreexistingDebt(accountId, trimmedDebt(draft), idempotencyKey);
   }
 }
 
@@ -105,9 +106,14 @@ export class PreviewPrepaymentUseCase {
 export class ApplyPrepaymentUseCase {
   private readonly repository = inject(CardFinancingRepository);
 
-  /** Registra el abono; solo se llama tras la confirmación explícita de la persona. */
-  execute(accountId: number, transactionId: number, draft: PrepaymentDraft): Observable<PrepaymentResult> {
-    return this.repository.applyPrepayment(accountId, transactionId, draft);
+  /** Registra el abono tras la confirmación explícita. `idempotencyKey`: la misma en los reintentos de este abono. */
+  execute(
+    accountId: number,
+    transactionId: number,
+    draft: PrepaymentDraft,
+    idempotencyKey: string,
+  ): Observable<PrepaymentResult> {
+    return this.repository.applyPrepayment(accountId, transactionId, draft, idempotencyKey);
   }
 }
 

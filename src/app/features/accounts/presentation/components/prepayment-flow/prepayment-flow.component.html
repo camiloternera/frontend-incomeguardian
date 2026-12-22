@@ -174,44 +174,44 @@
           </p>
         }
         <div class="overflow-x-auto rounded-lg border border-ig-border bg-ig-canvas">
-          <table data-testid="prepay-comparison" class="w-full min-w-[420px] border-collapse text-[14px] tabular-nums">
+          <table data-testid="prepay-comparison" class="w-full sm:min-w-[420px] border-collapse text-[14px] tabular-nums">
             <caption class="sr-only">{{ t('accounts.financing.prepay.previewTitle') }}</caption>
             <thead>
               <tr class="border-b border-ig-border text-left text-[12px] text-ig-muted">
-                <th scope="col" class="px-3 py-2 font-medium"><span class="sr-only">{{ t('accounts.financing.prepay.concept') }}</span></th>
-                <th scope="col" class="px-3 py-2 text-right font-medium">{{ t('accounts.financing.prepay.before') }}</th>
-                <th scope="col" class="px-3 py-2 text-right font-medium">{{ t('accounts.financing.prepay.after') }}</th>
+                <th scope="col" class="px-2 py-2 sm:px-3 font-medium"><span class="sr-only">{{ t('accounts.financing.prepay.concept') }}</span></th>
+                <th scope="col" class="px-2 py-2 sm:px-3 text-right font-medium">{{ t('accounts.financing.prepay.before') }}</th>
+                <th scope="col" class="px-2 py-2 sm:px-3 text-right font-medium">{{ t('accounts.financing.prepay.after') }}</th>
               </tr>
             </thead>
             <tbody>
               <tr class="border-b border-ig-border" data-testid="prepay-row-principal">
-                <th scope="row" class="px-3 py-2 text-left text-[13px] font-medium text-ig-muted">{{ t('accounts.financing.totals.pendingPrincipal') }}</th>
-                <td class="px-3 py-2 text-right">{{ r.before.principal | money: currency() : moneyDigits(currency(), r.before.principal) : locale() }}</td>
-                <td class="px-3 py-2 text-right font-bold">{{ r.after.principal | money: currency() : moneyDigits(currency(), r.after.principal) : locale() }}</td>
+                <th scope="row" class="px-2 py-2 sm:px-3 text-left text-[13px] font-medium text-ig-muted">{{ t('accounts.financing.totals.pendingPrincipal') }}</th>
+                <td class="px-2 py-2 sm:px-3 text-right">{{ r.before.principal | money: currency() : moneyDigits(currency(), r.before.principal) : locale() }}</td>
+                <td class="px-2 py-2 sm:px-3 text-right font-bold">{{ r.after.principal | money: currency() : moneyDigits(currency(), r.after.principal) : locale() }}</td>
               </tr>
               <tr class="border-b border-ig-border" data-testid="prepay-row-installments">
-                <th scope="row" class="px-3 py-2 text-left text-[13px] font-medium text-ig-muted">{{ t('accounts.financing.totals.remainingInstallments') }}</th>
-                <td class="px-3 py-2 text-right">{{ r.before.installments }}</td>
-                <td class="px-3 py-2 text-right font-bold">{{ r.after.installments }}</td>
+                <th scope="row" class="px-2 py-2 sm:px-3 text-left text-[13px] font-medium text-ig-muted">{{ t('accounts.financing.totals.remainingInstallments') }}</th>
+                <td class="px-2 py-2 sm:px-3 text-right">{{ r.before.installments }}</td>
+                <td class="px-2 py-2 sm:px-3 text-right font-bold">{{ r.after.installments }}</td>
               </tr>
               <tr class="border-b border-ig-border" data-testid="prepay-row-next">
-                <th scope="row" class="px-3 py-2 text-left text-[13px] font-medium text-ig-muted">{{ t('accounts.financing.prepay.nextInstallment') }}</th>
-                <td class="px-3 py-2 text-right">
+                <th scope="row" class="px-2 py-2 sm:px-3 text-left text-[13px] font-medium text-ig-muted">{{ t('accounts.financing.prepay.nextInstallment') }}</th>
+                <td class="px-2 py-2 sm:px-3 text-right">
                   {{ r.before.nextInstallmentAmount === null ? '—' : (r.before.nextInstallmentAmount | money: currency() : moneyDigits(currency(), r.before.nextInstallmentAmount) : locale()) }}
                 </td>
-                <td class="px-3 py-2 text-right font-bold">
+                <td class="px-2 py-2 sm:px-3 text-right font-bold">
                   {{ r.after.nextInstallmentAmount === null ? '—' : (r.after.nextInstallmentAmount | money: currency() : moneyDigits(currency(), r.after.nextInstallmentAmount) : locale()) }}
                 </td>
               </tr>
               <tr class="border-b border-ig-border" data-testid="prepay-row-interest">
-                <th scope="row" class="px-3 py-2 text-left text-[13px] font-medium text-ig-muted">{{ t('accounts.financing.totals.projectedInterest') }}</th>
-                <td class="px-3 py-2 text-right">{{ r.before.projectedInterest | money: currency() : moneyDigits(currency(), r.before.projectedInterest) : locale() }}</td>
-                <td class="px-3 py-2 text-right font-bold">{{ r.after.projectedInterest | money: currency() : moneyDigits(currency(), r.after.projectedInterest) : locale() }}</td>
+                <th scope="row" class="px-2 py-2 sm:px-3 text-left text-[13px] font-medium text-ig-muted">{{ t('accounts.financing.totals.projectedInterest') }}</th>
+                <td class="px-2 py-2 sm:px-3 text-right">{{ r.before.projectedInterest | money: currency() : moneyDigits(currency(), r.before.projectedInterest) : locale() }}</td>
+                <td class="px-2 py-2 sm:px-3 text-right font-bold">{{ r.after.projectedInterest | money: currency() : moneyDigits(currency(), r.after.projectedInterest) : locale() }}</td>
               </tr>
               <tr data-testid="prepay-row-saved">
-                <th scope="row" class="px-3 py-2 text-left text-[13px] font-bold">{{ t('accounts.financing.prepay.interestSaved') }}</th>
+                <th scope="row" class="px-2 py-2 sm:px-3 text-left text-[13px] font-bold">{{ t('accounts.financing.prepay.interestSaved') }}</th>
                 <td></td>
-                <td class="px-3 py-2 text-right font-bold text-ig-accent-text">
+                <td class="px-2 py-2 sm:px-3 text-right font-bold text-ig-accent-text">
                   {{ r.interestSaved | money: currency() : moneyDigits(currency(), r.interestSaved) : locale() }}
                   @if (r.projectionIncomplete) {
                     <span class="block text-[11px] font-normal text-ig-muted">{{ t('accounts.financing.prepay.savedApprox') }}</span>

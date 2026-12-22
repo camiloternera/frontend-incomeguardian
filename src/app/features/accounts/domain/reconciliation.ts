@@ -48,6 +48,8 @@ export interface Reconciliation {
   accountBalance: number;
   /** Abierta y ya sin diferencia: se puede completar. */
   canComplete: boolean;
+  /** Fase 10.1: completada, pero movimientos posteriores cambiaron el saldo de esa fecha y ya no coincide. */
+  noLongerMatches: boolean;
 }
 
 export interface ReconciliationDraft {

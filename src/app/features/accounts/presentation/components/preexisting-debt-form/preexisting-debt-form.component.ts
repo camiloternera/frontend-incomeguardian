@@ -4,6 +4,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { finalize, map } from 'rxjs';
 import { GENERIC_ERROR_KEY } from '@core/http/api-error';
+import { newIdempotencyKey } from '@core/http/idempotency-key';
 import { LanguageService } from '@core/i18n/language.service';
 import { moneyDigits } from '@shared/money/money-format';
 import { MoneyInputDirective } from '@shared/money/money-input.directive';
@@ -15,7 +16,7 @@ import {
   ListFinancingCategoriesUseCase,
   PreviewPreexistingDebtUseCase,
 } from '../../../application/card-financing-use-cases';
-import { AccountError } from '../../../domain/account-error';
+import { AccountError, AccountErrorCode } from '../../../domain/account-error';
 import {
   AMORTIZATION_METHODS,
   AmortizationMethod,
@@ -116,6 +117,8 @@ export class PreexistingDebtFormComponent implements OnInit {
 
   protected readonly categoryOptions = signal<SelectOption<number | null>[]>([]);
   protected readonly submitted = signal(false);
+  /** Se repite en los reintentos de esta deuda; cambia si la clave ya registró otra cosa. */
+  private idempotencyKey = newIdempotencyKey();
   protected readonly busy = signal<'preview' | 'save' | null>(null);
   protected readonly error = signal<string | null>(null);
   /** Simulación de los datos actuales; cualquier cambio la descarta. */
@@ -224,19 +227,34 @@ export class PreexistingDebtFormComponent implements OnInit {
   /** Guarda la deuda ya simulada. */
   protected save(): void {
     const draft = this.draft();
+    const preview = this.result();
 
-    if (!draft || !this.result() || this.busy()) {
+    if (!draft || !preview || this.busy()) {
       return;
     }
 
     this.busy.set('save');
     this.error.set(null);
     this.create
-      .execute(this.accountId(), draft)
+      .execute(this.accountId(), draft, this.idempotencyKey)
       .pipe(finalize(() => this.busy.set(null)))
       .subscribe({
         next: (result) => this.saved.emit(result),
-        error: (error: unknown) => this.error.set(this.messageOf(error)),
+        error: (error: unknown) => {
+          const code = error instanceof AccountError ? error.code : null;
+
+          // El primer envío sí quedó guardado aunque su respuesta se perdió: se cierra y la página recarga.
+          if (code === AccountErrorCode.OperationAlreadyRecorded) {
+            this.saved.emit(preview);
+            return;
+          }
+
+          if (code === AccountErrorCode.IdempotencyConflict) {
+            this.idempotencyKey = newIdempotencyKey();
+          }
+
+          this.error.set(this.messageOf(error));
+        },
       });
   }
 

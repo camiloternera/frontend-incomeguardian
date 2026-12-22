@@ -275,6 +275,7 @@
     "GMF_OPERATION_EXEMPTION_INVALID": "The operation exemption is not valid.",
     "TRANSACTION_NOT_FOUND": "We could not find that transaction.",
     "TRANSACTION_GMF_MANAGED": "That transaction is managed by GMF: change it from the GMF page.",
+    "OPERATION_ALREADY_RECORDED": "This operation had already been recorded.",
     "TRANSACTION_IDEMPOTENCY_CONFLICT": "That operation was already recorded with other data.",
     "RECONCILIATION_BALANCE_INVALID": "The real balance is not valid (at most 3 decimals).",
     "RECONCILIATION_DATE_INVALID": "The reference date cannot be in the future or before the account was opened.",
@@ -1149,6 +1150,7 @@
     "completeHint": "It can only be completed when there is no difference. If you won't resolve it, discard it: discarding is not completing.",
     "discard": "Discard",
     "history": "Reconciliation history",
+    "noLongerMatches": "It no longer matches: transactions from those dates changed. The calculated balance is now {{calculated}} and the difference {{difference}}. Record a new reconciliation to review it.",
     "historyLine": "Real {{observed}} · calculated {{calculated}} · difference {{difference}}",
     "statuses": {
       "open": "Open",

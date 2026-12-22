@@ -36,8 +36,13 @@ function preview(overrides: Partial<GmfPreview> = {}): GmfPreview {
 describe('GMF in the transaction forms', () => {
   let fakes: TransactionFakes;
 
+  afterEach(() => vi.useRealTimers());
+
   beforeEach(async () => {
     localStorage.clear();
+    sessionStorage.clear();
+    // Reloj controlado que avanza solo: las esperas de la app dependen de él y no de la carga del equipo.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     fakes = new TransactionFakes();
     await TestBed.configureTestingModule({
       imports: [translocoTesting()],
@@ -59,7 +64,12 @@ describe('GMF in the transaction forms', () => {
   }
 
   async function waitForPreview(harness: RouterTestingHarness): Promise<void> {
-    await new Promise((resolve) => setTimeout(resolve, GMF_PREVIEW_DEBOUNCE_MS + 60));
+    // Dos rondas: la primera respuesta (plan, tasa) puede cambiar el pedido y reiniciar la espera.
+    for (let round = 0; round < 2; round++) {
+      await settle(harness);
+      await vi.advanceTimersByTimeAsync(GMF_PREVIEW_DEBOUNCE_MS + 60);
+    }
+
     await settle(harness);
   }
 

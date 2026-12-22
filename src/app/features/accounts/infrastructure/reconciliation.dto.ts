@@ -23,4 +23,5 @@ export interface ReconciliationDto {
   intervalEnd: string;
   accountBalance: number;
   canComplete: boolean;
+  noLongerMatches?: boolean | null;
 }

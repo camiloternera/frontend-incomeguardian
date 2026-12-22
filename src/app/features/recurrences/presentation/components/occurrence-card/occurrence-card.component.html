@@ -269,8 +269,18 @@
               [describedBy]="id + '-date-hint'"
             />
             <p [id]="id + '-date-hint'" class="m-0 text-[12px] text-ig-muted">
-              {{ t('recurrences.occurrence.dateHint') }}
+              {{ t('recurrences.occurrence.dateHint', { date: day(o.expectedDate) }) }}
             </p>
+            @if (o.expectedDate < today && confirmForm.controls.date.value !== o.expectedDate) {
+              <button
+                data-testid="occurrence-use-expected-date"
+                class="inline-flex min-h-11 items-center self-start border-0 bg-transparent p-0 text-left text-[13px] font-bold text-ig-accent-text underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                type="button"
+                (click)="useExpectedDate()"
+              >
+                {{ t('recurrences.occurrence.useExpectedDate', { date: day(o.expectedDate) }) }}
+              </button>
+            }
           </div>
           @if (fields().from) {
             <div class="flex flex-col gap-1">

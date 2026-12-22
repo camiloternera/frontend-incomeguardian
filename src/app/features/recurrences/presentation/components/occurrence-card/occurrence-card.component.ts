@@ -141,7 +141,8 @@ export class OccurrenceCardComponent {
       case 'confirm':
         this.confirmForm.reset({
           amount: occurrence.expectedAmount === null ? '' : String(occurrence.expectedAmount),
-          date: '',
+          // La fecha real propuesta es hoy; la esperada se conserva en la ocurrencia.
+          date: this.today,
           fromAccountId: occurrence.fromAccountId,
           toAccountId: occurrence.toAccountId,
           category: '',
@@ -181,9 +182,17 @@ export class OccurrenceCardComponent {
     this.mode.set(mode);
   }
 
-  /** Confirmación de un toque con los valores de la ocurrencia. */
+  /** Pone la fecha esperada como fecha real: el movimiento sí ocurrió ese día y se registra tarde. */
+  protected useExpectedDate(): void {
+    this.confirmForm.controls.date.setValue(this.occurrence().expectedDate);
+  }
+
+  /**
+   * Confirmación de un toque con los valores de la ocurrencia. Atrasada, primero se muestra el formulario con la fecha
+   * real: pudo ocurrir hoy (un salario que llegó tarde) o el día esperado, y eso solo lo sabe la persona.
+   */
   protected quickConfirm(): void {
-    if (this.needsAmount()) {
+    if (this.needsAmount() || this.occurrence().isOverdue) {
       this.open('confirm');
       return;
     }

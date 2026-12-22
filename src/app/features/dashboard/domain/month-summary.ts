@@ -50,6 +50,13 @@ export interface SummaryHorizon {
   nextIncomeDate: string | null;
   /** Fase 10: de dónde sale la próxima fecha de ingreso; null si no hay. */
   nextIncomeSource: NextIncomeSource | null;
+  /**
+   * Fase 10.1: fecha esperada del ingreso sin confirmar que detiene «hasta mi próximo ingreso» en hoy; null si no lo
+   * detiene ninguno.
+   */
+  awaitedIncomeDate: string | null;
+  /** Fase 10.1: hasta qué día mira `dueAfterHorizon` cuando el horizonte está detenido. */
+  lookAheadEndDate: string | null;
   /** Fase 10: ingresos recurrentes del horizonte con fecha hoy o anterior que siguen pendientes (no son plata recibida). */
   pendingIncomes: PendingIncome[];
 }
@@ -173,6 +180,11 @@ export interface CurrencyMonth {
    * proyectados: comprometido, disponible y deuda futura no incluyen ese costo. 0 si todo está proyectado.
    */
   incompleteProjections: number;
+  /**
+   * Fase 10.1: con el horizonte detenido por un ingreso sin confirmar, lo que vence después de hoy y antes del siguiente
+   * ingreso. No está en `committed` ni descontado del disponible; null si el horizonte no está detenido.
+   */
+  dueAfterHorizon: number | null;
   breakdown: ExpenseBreakdown;
   obligations: PendingObligation[];
   flow: CashFlowSummary;

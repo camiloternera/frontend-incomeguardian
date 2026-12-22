@@ -39,6 +39,7 @@ describe('TransactionPanelComponent', () => {
 
   beforeEach(async () => {
     localStorage.clear();
+    sessionStorage.clear();
     fakes = new TransactionFakes();
     await TestBed.configureTestingModule({
       imports: [translocoTesting()],
@@ -1222,9 +1223,14 @@ describe('TransactionPanelComponent', () => {
   });
 
   describe('a credit card expense', () => {
+    // Reloj controlado que avanza solo: las esperas no dependen de la carga del equipo.
+    beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
+    afterEach(() => vi.useRealTimers());
+
     /** Espera el debounce del plan de cuotas (300 ms) y la respuesta del falso. */
     async function waitForPlan(harness: RouterTestingHarness): Promise<void> {
-      await new Promise((resolve) => setTimeout(resolve, 350));
+      await settle(harness);
+      await vi.advanceTimersByTimeAsync(350);
       await settle(harness);
     }
 
@@ -1676,7 +1682,8 @@ describe('TransactionPanelComponent', () => {
     describe('financing terms (phase 07)', () => {
       /** La consulta de la tasa de referencia espera 200 ms y el plan 300 ms más. */
       async function waitForReferenceAndPlan(harness: RouterTestingHarness): Promise<void> {
-        await new Promise((resolve) => setTimeout(resolve, 250));
+        await settle(harness);
+        await vi.advanceTimersByTimeAsync(250);
         await settle(harness);
         await waitForPlan(harness);
       }
@@ -1747,7 +1754,8 @@ describe('TransactionPanelComponent', () => {
         click(element, 'installments-3');
         await settle(harness);
         click(element, 'rate-reference');
-        await new Promise((resolve) => setTimeout(resolve, 250));
+        await settle(harness);
+        await vi.advanceTimersByTimeAsync(250);
         await settle(harness);
         expect(query(element, 'reference-missing')?.textContent).toContain('no reference rate');
         // Sin tasa escrita, «Tasa de la tarjeta» no deja guardar.
@@ -1923,9 +1931,14 @@ describe('TransactionPanelComponent', () => {
   });
 
   describe('a card advance', () => {
+    // Reloj controlado que avanza solo: las esperas no dependen de la carga del equipo.
+    beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
+    afterEach(() => vi.useRealTimers());
+
     /** Espera el debounce del plan de cuotas (300 ms) y la respuesta del falso. */
     async function waitForPlan(harness: RouterTestingHarness): Promise<void> {
-      await new Promise((resolve) => setTimeout(resolve, 350));
+      await settle(harness);
+      await vi.advanceTimersByTimeAsync(350);
       await settle(harness);
     }
 
@@ -3010,6 +3023,89 @@ describe('TransactionPanelComponent', () => {
 
       expect(query(element, testId)?.textContent).toContain(message);
       expect(TestBed.inject(Router).url).toBe('/transactions/38/edit');
+    });
+  });
+
+  describe('phase 10.1', () => {
+    const base: TransactionPrefill = {
+      type: 'expense',
+      amount: 45000,
+      fromAccountId: 2,
+      toAccountId: null,
+      categoryId: null,
+      description: 'Uno',
+      installments: null,
+      annualInterestRate: null,
+      day: null,
+      draftId: null,
+    };
+
+    async function go(harness: RouterTestingHarness, prefill: TransactionPrefill): Promise<void> {
+      await TestBed.inject(Router).navigate(['/transactions', 'new', prefill.type], {
+        state: { [PREFILL_STATE_KEY]: prefill },
+        onSameUrlNavigation: 'reload',
+      });
+      await settle(harness);
+    }
+
+    it('keeps the fee and the one-installment rate of a card advance draft', async () => {
+      fakes.accounts.accounts.push({
+        id: 20,
+        name: 'Visa',
+        currency: 'COP',
+        currentBalance: 0,
+        isActive: true,
+        isCreditCard: true,
+        availableCredit: 5000000,
+        nextStatementDate: '2026-11-15',
+      });
+      const { harness, element } = await open('/transactions');
+      await go(harness, { ...base, type: 'transfer', amount: 200000, fromAccountId: 20, toAccountId: 2, installments: 1, annualInterestRate: 28, advanceFee: 15000, draftId: null });
+      expect(query<HTMLInputElement>(element, 'transaction-advance-fee')!.value.replace(/\D/g, '')).toBe('15000');
+
+      query(element, 'transaction-save-draft')!.click();
+      await settle(harness);
+      expect(fakes.drafts.drafts.at(-1)).toMatchObject({ advanceFee: 15000, installments: 1, annualInterestRate: 28 });
+    });
+
+    it('opens another draft of the same type while the panel is already open', async () => {
+      const { harness, element } = await open('/transactions');
+      await go(harness, { ...base, draftId: 1 });
+      await go(harness, { ...base, amount: 99000, description: 'Dos', draftId: 2 });
+
+      expect(query<HTMLInputElement>(element, 'transaction-description')!.value).toBe('Dos');
+      expect(query<HTMLInputElement>(element, 'transaction-amount')!.value.replace(/\D/g, '')).toBe('99000');
+    });
+
+    it('repeats a request without an answer with the same key, even after leaving the form', async () => {
+      const { harness, element } = await open('/transactions/new/expense');
+      type(element, 'transaction-amount', '45000');
+      choose(element, 'transaction-account', 'Bancolombia', harness);
+      const create = fakes.transactions.create.bind(fakes.transactions);
+      const keys: (string | undefined)[] = [];
+      let offline = true;
+      fakes.transactions.create = (draft, key) => {
+        keys.push(key);
+        return offline ? throwError(() => new TransactionError('x', null, null, true)) : create(draft, key);
+      };
+      submit(element);
+      await settle(harness);
+      expect(query(element, 'form-error')!.textContent).toContain("won't be duplicated");
+      // El propio formulario ya ofrece repetirlo.
+      expect(query(element, 'unconfirmed-submission')).toBeNull();
+
+      await harness.navigateByUrl('/transactions');
+      await settle(harness);
+      const list = harness.routeNativeElement as HTMLElement;
+      expect(query(list, 'unconfirmed-submission')!.textContent).toContain('45,000');
+      offline = false;
+      query(list, 'unconfirmed-finish')!.click();
+      await settle(harness);
+
+      expect(keys).toHaveLength(2);
+      expect(keys[1]).toBe(keys[0]);
+      expect(query(list, 'unconfirmed-submission')).toBeNull();
+      expect(sessionStorage.length).toBe(0);
     });
   });
 });

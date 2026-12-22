@@ -165,6 +165,8 @@ export class TransactionError extends Error {
     readonly code: TransactionErrorCode | null = null,
     /** Con `PERIOD_CLOSED`, el primer mes cerrado que bloquea (puede ser el de una cuota). */
     readonly closedMonth: TransactionMonth | null = null,
+    /** El backend no alcanzó a responder: el movimiento pudo quedar guardado o no. */
+    readonly outcomeUnknown = false,
   ) {
     super(message);
     this.name = 'TransactionError';

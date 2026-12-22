@@ -38,6 +38,8 @@ export function sampleHorizon(request: HorizonRequest | null = null, today = tod
     expectedIncomeDay: null,
     nextIncomeDate: null,
     nextIncomeSource: null,
+    awaitedIncomeDate: null,
+    lookAheadEndDate: null,
     pendingIncomes: [],
   };
 }
@@ -62,6 +64,7 @@ export function sampleCop(month: SummaryMonth): CurrencyMonth {
     availableToSpend: 3_800_000,
     availableIsEstimated: false,
     incompleteProjections: 0,
+    dueAfterHorizon: null,
     breakdown: {
       direct: 1_500_000,
       installmentPrincipal: 200_000,

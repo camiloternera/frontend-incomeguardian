@@ -89,4 +89,10 @@ describe('UpcomingPageComponent', () => {
 
     expect(text(query(element, 'upcoming-empty'))).toContain('30 days');
   });
+
+  it('looks as far as the longest reminder when it opens a linked occurrence', async () => {
+    await open('/recurrences/upcoming?occurrence=7');
+
+    expect(fake.calls[0]).toEqual({ action: 'occurrences', args: { status: 'pending', days: 60 } });
+  });
 });

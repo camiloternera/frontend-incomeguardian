@@ -275,6 +275,7 @@
     "GMF_OPERATION_EXEMPTION_INVALID": "La exención de la operación no es válida.",
     "TRANSACTION_NOT_FOUND": "No encontramos ese movimiento.",
     "TRANSACTION_GMF_MANAGED": "Ese movimiento lo gestiona el GMF: cámbialo desde la página del GMF.",
+    "OPERATION_ALREADY_RECORDED": "Esta operación ya había quedado registrada.",
     "TRANSACTION_IDEMPOTENCY_CONFLICT": "Esa operación ya se registró con otros datos.",
     "RECONCILIATION_BALANCE_INVALID": "El saldo real no es válido (máximo 3 decimales).",
     "RECONCILIATION_DATE_INVALID": "La fecha de referencia no puede ser futura ni anterior a la apertura de la cuenta.",
@@ -1149,6 +1150,7 @@
     "completeHint": "Solo se completa cuando ya no hay diferencia. Si no la vas a resolver, descártala: descartar no es completar.",
     "discard": "Descartar",
     "history": "Historial de conciliaciones",
+    "noLongerMatches": "Ya no coincide: cambiaste movimientos de esas fechas. Hoy el calculado es {{calculated}} y la diferencia {{difference}}. Registra una conciliación nueva para revisarla.",
     "historyLine": "Real {{observed}} · calculado {{calculated}} · diferencia {{difference}}",
     "statuses": {
       "open": "Abierta",

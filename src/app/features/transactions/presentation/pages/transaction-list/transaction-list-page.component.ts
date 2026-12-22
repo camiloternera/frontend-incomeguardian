@@ -75,6 +75,7 @@ import {
   SelectedTransaction,
 } from '../../components/bulk-categorize-bar/bulk-categorize-bar.component';
 import { StoredDraftsComponent } from '../../components/stored-drafts/stored-drafts.component';
+import { UnconfirmedSubmissionComponent } from '../../components/unconfirmed-submission/unconfirmed-submission.component';
 
 /** Texto ya resuelto para la fila de un movimiento. */
 interface TransactionRow {
@@ -167,6 +168,7 @@ function capitalized(text: string, locale: string): string {
     PeriodOverlaysComponent,
     BulkCategorizeBarComponent,
     StoredDraftsComponent,
+    UnconfirmedSubmissionComponent,
     LucideZap,
     LucideArrowDownLeft,
     LucideArrowRightLeft,

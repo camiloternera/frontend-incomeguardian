@@ -27,6 +27,7 @@ export function sampleReconciliation(overrides: Partial<Reconciliation> = {}): R
     intervalEnd: '2026-12-20',
     accountBalance: 1_020_000,
     canComplete: false,
+    noLongerMatches: false,
     ...overrides,
   };
 }

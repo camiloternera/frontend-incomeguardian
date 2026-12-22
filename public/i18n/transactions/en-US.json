@@ -440,7 +440,18 @@
     },
     "makeRecurring": "Make recurring"
   },
+  "unconfirmed": {
+    "title": "{{type}} of {{amount}}: we don't know if it was saved",
+    "hint": "You sent it and we got no response. Finishing it won't duplicate it: if it was already saved, we use that one.",
+    "finish": "Finish recording",
+    "finishing": "Recording…",
+    "dismiss": "Dismiss notice",
+    "stillUnknown": "Still no response. Check your connection and try again.",
+    "retryHere": "We got no response and don't know if it was saved. Check your connection and save it again: it won't be duplicated."
+  },
   "delete": {
+    "withInstallments": "Its {{count}} installments are also deleted, including those from past months.",
+    "linked": "If it came from a recurring transaction, that date becomes pending again. If the account was already reconciled for that date, it may no longer match.",
     "question": "Delete “{{name}}”?",
     "warning": "This can’t be undone: it leaves your history, balances, budgets and Summary. If it was a mistake, you’ll need to record it again.",
     "cancel": "Cancel",

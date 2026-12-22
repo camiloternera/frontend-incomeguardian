@@ -229,10 +229,11 @@ describe('CardFinancingHttpRepository (phase 07)', () => {
         amortizationMethod: 'fixedPayment',
         includedInOpeningBalance: true,
         pendingBilledInterest: 1200,
-      })
+      }, 'debt-key')
       .subscribe((value) => (result = value));
 
     const request = http.expectOne(`${URL}/9/preexisting-debts`);
+    expect(request.request.headers.get('Idempotency-Key')).toBe('debt-key');
     expect(request.request.body).toEqual({
       description: 'Nevera',
       categoryId: 3,
@@ -304,9 +305,10 @@ describe('CardFinancingHttpRepository (phase 07)', () => {
 
     let result: unknown;
     repository
-      .applyPrepayment(9, 41, { kind: 'installments', installments: 2, source: { kind: 'account', fromAccountId: 4 } })
+      .applyPrepayment(9, 41, { kind: 'installments', installments: 2, source: { kind: 'account', fromAccountId: 4 } }, 'prepay-key')
       .subscribe((value) => (result = value));
     const apply = http.expectOne(`${URL}/9/purchases/41/prepayments`);
+    expect(apply.request.headers.get('Idempotency-Key')).toBe('prepay-key');
     expect(apply.request.body).toEqual({ kind: 'installments', installments: 2, fromAccountId: 4 });
     apply.flush(
       ok({

@@ -135,9 +135,9 @@ export class ListOccurrencesUseCase {
 export class ListUpcomingOccurrencesUseCase {
   private readonly repository = inject(RecurrenceRepository);
 
-  /** Las pendientes de los próximos 30 días y todas las vencidas, en el orden en que llegan del backend. */
-  execute(accountId?: number): Observable<RecurringOccurrence[]> {
-    const query: OccurrenceQuery = { status: 'pending', days: UPCOMING_DAYS };
+  /** Las pendientes de los próximos `days` días y todas las vencidas, en el orden en que llegan del backend. */
+  execute(accountId?: number, days = UPCOMING_DAYS): Observable<RecurringOccurrence[]> {
+    const query: OccurrenceQuery = { status: 'pending', days };
 
     return this.repository.occurrences(accountId === undefined ? query : { ...query, accountId });
   }

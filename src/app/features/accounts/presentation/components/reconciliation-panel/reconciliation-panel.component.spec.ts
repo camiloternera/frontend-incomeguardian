@@ -157,4 +157,19 @@ describe('ReconciliationPanelComponent', () => {
     expect(query('reconciliation-start')).toBeNull();
     expect(query('reconciliation-history-item')).not.toBeNull();
   });
+
+  it('warns that a completed reconciliation no longer matches without changing its result', async () => {
+    fake.items = [
+      sampleReconciliation({
+        status: 'completed',
+        noLongerMatches: true,
+        currentCalculatedBalance: 1_250_000,
+        currentDifference: -200_000,
+      }),
+    ];
+    await render();
+
+    expect(query('reconciliation-history-item')?.textContent).toContain('1,050,000');
+    expect(query('reconciliation-no-longer-matches')?.textContent).toContain('200,000');
+  });
 });

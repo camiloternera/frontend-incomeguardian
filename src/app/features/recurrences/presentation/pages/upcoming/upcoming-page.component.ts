@@ -1,4 +1,12 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -14,6 +22,7 @@ import {
   OccurrenceConfirmation,
   RecurrenceAccountOption,
   RecurringOccurrence,
+  RECURRING_REMINDER_MAX_DAYS,
   UPCOMING_DAYS,
 } from '../../../domain/recurrence';
 import { RecurrenceError } from '../../../domain/recurrence-error';
@@ -53,9 +62,10 @@ export class UpcomingPageComponent {
   private readonly transloco = inject(TranslocoService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly theme = inject(ThemeService).theme;
-  protected readonly days = UPCOMING_DAYS;
   protected readonly status = signal<'loading' | 'ready' | 'error'>('loading');
   protected readonly loadError = signal('');
   protected readonly items = signal<RecurringOccurrence[]>([]);
@@ -68,6 +78,13 @@ export class UpcomingPageComponent {
     {
       initialValue: null,
     },
+  );
+  /**
+   * Días de la lista. Desde un pendiente se mira tan lejos como llega el recordatorio más anticipado, para que la
+   * ocurrencia enlazada siempre aparezca.
+   */
+  protected readonly days = computed(() =>
+    this.highlighted() === null ? UPCOMING_DAYS : RECURRING_REMINDER_MAX_DAYS,
   );
   protected readonly accountControl = new FormControl<number | null>(null);
 
@@ -105,10 +122,13 @@ export class UpcomingPageComponent {
 
   protected load(account = this.accountControl.value): void {
     this.status.set('loading');
-    this.listUpcoming.execute(account ?? undefined).subscribe({
+    const target = parseId(this.route.snapshot.queryParamMap.get('occurrence'));
+    const days = target === null ? UPCOMING_DAYS : RECURRING_REMINDER_MAX_DAYS;
+    this.listUpcoming.execute(account ?? undefined, days).subscribe({
       next: (items) => {
         this.items.set(items);
         this.status.set('ready');
+        this.scrollTo(target);
       },
       error: (error: unknown) => {
         this.loadError.set(
@@ -119,6 +139,21 @@ export class UpcomingPageComponent {
         this.status.set('error');
       },
     });
+  }
+
+  /** Lleva a la vista la ocurrencia que se abrió desde un pendiente. */
+  private scrollTo(occurrenceId: number | null): void {
+    if (occurrenceId === null) {
+      return;
+    }
+
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector(`[data-occurrence-id="${occurrenceId}"]`)
+          ?.scrollIntoView?.({ block: 'center' }),
+      { injector: this.injector },
+    );
   }
 
   /** Tras confirmar se recarga: la ocurrencia sale de los pendientes y se avisa con el enlace al movimiento. */

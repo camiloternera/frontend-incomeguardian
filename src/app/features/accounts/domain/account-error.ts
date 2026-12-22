@@ -119,6 +119,8 @@ export const AccountErrorCode = {
   TransactionNotFound: 'TRANSACTION_NOT_FOUND',
   TransactionGmfManaged: 'TRANSACTION_GMF_MANAGED',
   IdempotencyConflict: 'TRANSACTION_IDEMPOTENCY_CONFLICT',
+  /** Fase 10.1: el primer envío de esta misma operación sí quedó guardado. */
+  OperationAlreadyRecorded: 'OPERATION_ALREADY_RECORDED',
   /** Fase 10: conciliación manual. */
   ReconciliationBalanceInvalid: 'RECONCILIATION_BALANCE_INVALID',
   ReconciliationDateInvalid: 'RECONCILIATION_DATE_INVALID',
