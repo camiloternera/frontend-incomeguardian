@@ -235,6 +235,61 @@ describe('TransactionHttpRepository', () => {
     request.flush(ok(LEGACY_DTO), { status: 201, statusText: 'Created' });
   });
 
+  describe('GMF (phase 09)', () => {
+    it('sends the GMF confirmation with its amount only when confirmed', () => {
+      repository
+        .create({ type: 'expense', amount: 45000, date: '2026-11-01T15:00:00.000Z', fromAccountId: 2, categoryId: null, description: null, gmf: { status: 'confirmed', amount: 180 } })
+        .subscribe();
+      const confirmed = http.expectOne(URL);
+      expect(confirmed.request.body.gmf).toEqual({ status: 'confirmed', amount: 180 });
+      confirmed.flush(ok(LEGACY_DTO), { status: 201, statusText: 'Created' });
+
+      repository
+        .create({ type: 'expense', amount: 45000, date: '2026-11-01T15:00:00.000Z', fromAccountId: 2, categoryId: null, description: null, gmf: { status: 'notCharged', amount: null } })
+        .subscribe();
+      const notCharged = http.expectOne(URL);
+      expect(notCharged.request.body.gmf).toEqual({ status: 'notCharged' });
+      notCharged.flush(ok(LEGACY_DTO), { status: 201, statusText: 'Created' });
+    });
+
+    it('sends the charge action of an edit', () => {
+      repository
+        .update(9, { type: 'expense', amount: 50000, date: '2026-11-01T15:00:00.000Z', fromAccountId: 2, categoryId: null, description: null, gmfChargeAction: 'keep' })
+        .subscribe();
+      const request = http.expectOne(`${URL}/9`);
+      expect(request.request.body.gmfChargeAction).toBe('keep');
+      request.flush(ok(LEGACY_DTO));
+    });
+
+    it('sends the charge action of a delete as a query parameter, only when given', () => {
+      repository.remove(9, 'detach').subscribe();
+      const withAction = http.expectOne((req) => req.method === 'DELETE' && req.url === `${URL}/9`);
+      expect(withAction.request.params.get('gmfCharge')).toBe('detach');
+      withAction.flush(ok(true));
+
+      repository.remove(9).subscribe();
+      const without = http.expectOne((req) => req.method === 'DELETE' && req.url === `${URL}/9`);
+      expect(without.request.params.has('gmfCharge')).toBe(false);
+      without.flush(ok(true));
+    });
+
+    it('maps the tax nature and the confirmed GMF of a movement', () => {
+      let result: { taxNature?: string | null; gmfConfirmedAmount?: number | null; gmfChargeTransactionId?: number | null } | undefined;
+      repository.get(9).subscribe((value) => (result = value));
+      http.expectOne(`${URL}/9`).flush(ok({ ...LEGACY_DTO, taxNature: 'gmfCharge', gmfConfirmedAmount: 180, gmfChargeTransactionId: 10 }));
+
+      expect(result).toMatchObject({ taxNature: 'gmfCharge', gmfConfirmedAmount: 180, gmfChargeTransactionId: 10 });
+    });
+
+    it('drops a tax nature the app does not know', () => {
+      let result: { taxNature?: string | null } | undefined;
+      repository.get(9).subscribe((value) => (result = value));
+      http.expectOne(`${URL}/9`).flush(ok({ ...LEGACY_DTO, taxNature: 'vat' }));
+
+      expect(result!.taxNature ?? null).toBeNull();
+    });
+  });
+
   it('sends both accounts for a transfer and never the destination amount', () => {
     let result: unknown;
     repository

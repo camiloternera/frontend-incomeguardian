@@ -262,4 +262,35 @@ describe('LowAmountPageComponent', () => {
 
     expect(query(element, 'low-amount-not-found')).toBeTruthy();
   });
+
+  it('shows the 65 UVT tax exemption apart from the operational limit, with unknown values as incomplete', async () => {
+    products.statusResult = sampleLowAmountStatus({
+      gmf: {
+        treatment: 'lowAmountSpecialExemption',
+        operationalDebits: 10000000,
+        taxEligibleDebits: null,
+        gmfCharged: 0,
+        estimatedGmf: 0,
+        specialExemptionLimit: 3404310,
+        specialExemptionRemaining: null,
+        operationalRemaining: 1024727,
+        isComplete: false,
+      },
+    });
+    const { element } = await open();
+
+    expect(text(query(element, 'low-amount-gmf-treatment'))).toBe('Special low-amount exemption');
+    expect(text(query(element, 'low-amount-gmf-limit'))).toMatch(/3,404,310/);
+    expect(text(query(element, 'low-amount-gmf-eligible'))).toBe('Incomplete information');
+    expect(text(query(element, 'low-amount-gmf-remaining'))).toBe('Incomplete information');
+    expect(text(query(element, 'low-amount-gmf-operational'))).toMatch(/1,024,727/);
+    expect(query(element, 'low-amount-gmf-incomplete')).toBeTruthy();
+    expect(query(element, 'breakdown-taxes')).toBeTruthy();
+  });
+
+  it('hides the GMF block when the backend does not send it', async () => {
+    const { element } = await open();
+
+    expect(query(element, 'low-amount-gmf')).toBeNull();
+  });
 });

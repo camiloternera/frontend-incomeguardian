@@ -36,6 +36,8 @@ export interface RecentMovement {
   isCardAdvance: boolean;
   /** Gasto con la comisión del banco por un avance. */
   isAdvanceFee: boolean;
+  /** Movimiento tributario (fase 09): cobro o reintegro del GMF. */
+  taxNature: 'gmfCharge' | 'gmfRefund' | null;
   /** Cuotas de una compra con tarjeta; 1 en cualquier otro movimiento. */
   installments: number;
   fromAccountName: string | null;

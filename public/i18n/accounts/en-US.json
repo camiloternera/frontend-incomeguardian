@@ -247,7 +247,35 @@
     "LOW_AMOUNT_PRIOR_DEBITS_UNKNOWN": "IncomeGuardian has information from the account opening this month: record the earlier debits from your bank to complete the total.",
     "LOW_AMOUNT_DUPLICATE_INSTITUTION": "You have another low-amount deposit at the same institution; the rule allows one per holder at each institution. Check the classification.",
     "LOW_AMOUNT_EXEMPT_RESOURCES_ESTIMATED": "The account received exempt resources (subsidies, low-amount credits or deposit insurance): the amounts are estimated.",
-    "LOW_AMOUNT_EXCHANGE_RATE_UNAVAILABLE": "No exchange rate is available for the date: the balance impact could not be estimated."
+    "LOW_AMOUNT_EXCHANGE_RATE_UNAVAILABLE": "No exchange rate is available for the date: the balance impact could not be estimated.",
+    "GMF_STATUS_INVALID": "The GMF status is not valid.",
+    "GMF_AMOUNT_INVALID": "The GMF amount is not valid.",
+    "GMF_NOT_APPLICABLE": "This transaction does not generate GMF.",
+    "GMF_CHARGE_HAS_REFUNDS": "The charge has refunds: delete them first.",
+    "GMF_CHARGE_ACCOUNT_MISMATCH": "The refund must go to the charge account.",
+    "GMF_CHARGE_NOT_FOUND": "We could not find that GMF charge.",
+    "GMF_CHARGE_HAS_SOURCE": "That charge belongs to a transaction: manage it from the transaction.",
+    "GMF_REFUND_EXCEEDS_CHARGE": "Refunds exceed the confirmed charge.",
+    "GMF_REFUND_NOT_FOUND": "We could not find that refund.",
+    "GMF_NOTE_TOO_LONG": "The note is too long.",
+    "GMF_HOLDER_NAME_INVALID": "Enter a valid holder name.",
+    "GMF_HOLDER_KIND_INVALID": "The holder type is not valid.",
+    "GMF_HOLDER_ALREADY_EXISTS": "A holder with that name already exists.",
+    "GMF_HOLDER_SELF_EXISTS": "A holder is already marked as you.",
+    "GMF_HOLDER_NOT_FOUND": "We could not find that holder.",
+    "GMF_HOLDER_IN_USE": "The holder is assigned to accounts: change it before deleting.",
+    "GMF_TREATMENT_INVALID": "The tax treatment is not valid.",
+    "GMF_TREATMENT_DATE_INVALID": "The effective date is not valid.",
+    "GMF_TREATMENT_NOT_ELIGIBLE": "The account product does not allow that treatment.",
+    "GMF_INSTITUTION_REQUIRED": "The exemption needs the account financial institution.",
+    "GMF_MARKED_ACCOUNT_CONFLICT": "The holder already has another marked account on those dates.",
+    "GMF_OPERATING_MODE_CONFLICT": "The holder already uses another exemption mode on those dates.",
+    "GMF_BASELINE_INVALID": "The prior amount is not valid.",
+    "GMF_BASELINE_NOT_FOUND": "There is no prior amount for that month.",
+    "GMF_OPERATION_EXEMPTION_INVALID": "The operation exemption is not valid.",
+    "TRANSACTION_NOT_FOUND": "We could not find that transaction.",
+    "TRANSACTION_GMF_MANAGED": "That transaction is managed by GMF: change it from the GMF page.",
+    "TRANSACTION_IDEMPOTENCY_CONFLICT": "That operation was already recorded with other data."
   },
   "statement": {
     "breadcrumb": "Breadcrumb",
@@ -701,7 +729,8 @@
         "expenses": "Expenses",
         "transfers": "Transfers",
         "cardPayments": "Card payments",
-        "charges": "Charges and fees"
+        "charges": "Charges and fees",
+        "taxes": "GMF tax"
       }
     },
     "baseline": {
@@ -741,7 +770,9 @@
         "transfer": "Transfer",
         "cardPayment": "Card payment",
         "charge": "Charge",
-        "income": "Income"
+        "income": "Income",
+        "tax": "GMF tax",
+        "taxRefund": "GMF refund"
       },
       "countsYes": "Yes, it counts",
       "countsNo": "Does not count",
@@ -787,6 +818,290 @@
         "product": "Choose the new product.",
         "date": "Choose the effective date."
       }
+    },
+    "gmf": {
+      "title": "GMF tax exemption (65 UVT)",
+      "helpLabel": "Which limit is this?",
+      "help": "The special GMF exemption of low-amount deposits is a tax limit separate from the deposit operational debit limit (210.50 UVT). Each one is tracked on its own.",
+      "independent": "This limit is independent from the deposit operational capacity.",
+      "treatment": "Treatment",
+      "taxLimit": "Exemption limit (65 UVT)",
+      "taxEligible": "Debits using the exemption",
+      "taxRemaining": "Exemption available",
+      "charged": "Confirmed GMF",
+      "estimated": "Estimated GMF (not an expense)",
+      "operationalRemaining": "Operational capacity available",
+      "incomplete": "Incomplete information: check the treatment and parameters."
+    }
+  },
+  "gmf": {
+    "title": "GMF (4×1000)",
+    "breadcrumb": "GMF",
+    "openLink": "View GMF (4×1000)",
+    "subtitle": "Estimated, confirmed and refunded financial transactions tax for the month.",
+    "loading": "Loading GMF…",
+    "monthNav": "Change month",
+    "previous": "Previous month",
+    "next": "Next month",
+    "disclaimer": "These figures are informational estimates computed from the data you recorded. They are not tax advice: always check your statement or your bank.",
+    "unknownValue": "Incomplete information",
+    "alertsTitle": "Warnings",
+    "incompleteTitle": "Incomplete information",
+    "save": "Save",
+    "cancel": "Cancel",
+    "edit": "Edit",
+    "delete": "Delete",
+    "note": "Note (optional)",
+    "account": "Account",
+    "amount": "Amount",
+    "date": "Date",
+    "help": {
+      "whatLabel": "What is the 4×1000?",
+      "what": "GMF (4×1000) is a tax of 4 pesos per 1,000 debited from financial accounts. The app estimates it with the current rate and UVT; the real amount is what your bank charges.",
+      "estimatedVsConfirmedLabel": "Estimated or confirmed?",
+      "estimatedVsConfirmed": "The estimate is computed by the app and is not an expense. Confirmed is what you recorded as charged by the bank; only that affects balances and spending.",
+      "exemptionsLabel": "What are 350 UVT and 65 UVT?",
+      "exemptions": "The law provides a monthly exemption of up to 350 UVT on one marked account per holder, and a special 65 UVT exemption for low-amount deposits. They are independent limits; the app only shows how much you used according to your records.",
+      "refundsLabel": "What is a refund?",
+      "refunds": "Some banks return GMF charged in excess. A refund lowers the net tax cost; it is not income.",
+      "holdersLabel": "Why holders?",
+      "holders": "Exemptions are computed per holder. A name or alias is enough: the app never asks for ID documents.",
+      "treatmentLabel": "What is the tax treatment?",
+      "treatment": "It states whether the account pays GMF and which exemption it claims from a date. If you do not record it, GMF stays unknown (never zero)."
+    },
+    "alerts": {
+      "GMF_PARAMETERS_MISSING": "Current GMF parameters (rate or UVT) are missing.",
+      "GMF_TREATMENT_UNKNOWN": "Some accounts have no tax treatment recorded.",
+      "GMF_OTHER_ENTITIES_UNKNOWN": "Withdrawals at the holder other institutions are unknown.",
+      "GMF_PRIOR_WITHDRAWALS_UNKNOWN": "Earlier withdrawals this month are unknown: record the prior amount.",
+      "GMF_FOREIGN_CURRENCY": "Some accounts are in another currency: their GMF is not estimated.",
+      "GMF_ACCOUNT_NOT_MARKED": "An account claims the general exemption but is not marked.",
+      "GMF_PRODUCT_NOT_ELIGIBLE": "An account product does not allow the recorded exemption.",
+      "GMF_PENDING_CONFIRMATIONS": "Some GMF charges are pending confirmation with your statement.",
+      "GMF_MARKED_ACCOUNT_INCONSISTENCY": "The bank marked more than one exempt account for the same holder (inconsistency recorded)."
+    },
+    "reasons": {
+      "treatmentUnknown": "The account tax treatment has not been recorded.",
+      "parametersMissing": "Current parameters (rate or UVT) are missing.",
+      "foreignCurrency": "The account is not in pesos: no GMF is estimated.",
+      "bucketIncomplete": "The month accumulated amount is incomplete.",
+      "notMarked": "The account is not marked as exempt with the bank.",
+      "productNotEligibleForGeneral": "The product does not allow the general exemption.",
+      "productNotEligibleForSpecial": "The product does not allow the special low-amount exemption.",
+      "holderUnknown": "The holder is unknown.",
+      "institutionUnknown": "The financial institution is unknown.",
+      "markingUnknown": "It is unknown whether the account is marked.",
+      "operatingModeUnknown": "It is unknown whether one marked account or the holder consolidated mode is used.",
+      "notSoleHolder": "The account has more than one holder.",
+      "notNaturalPerson": "The holder is not a natural person.",
+      "otherEntitiesUnknown": "Withdrawals at the holder other institutions are unknown.",
+      "priorWithdrawalsUnknown": "Earlier withdrawals this month are unknown."
+    },
+    "status": {
+      "estimated": "Estimated",
+      "exempt": "Exempt",
+      "notApplicable": "Not applicable",
+      "unknown": "Unknown",
+      "includedInBaseline": "In the prior amount"
+    },
+    "confirmation": {
+      "pending": "Pending confirmation",
+      "confirmed": "Confirmed",
+      "notCharged": "Not charged",
+      "difference": "Difference {{amount}}"
+    },
+    "totals": {
+      "title": "Month totals",
+      "estimated": "Estimated GMF",
+      "estimatedHint": "Computed by the app; not an expense.",
+      "confirmed": "Confirmed GMF",
+      "confirmedHint": "Recorded as charged; an expense.",
+      "difference": "Confirmed difference",
+      "refundsReceived": "Refunds received",
+      "refundsExpected": "Plus {{amount}} expected",
+      "netTaxCost": "Net tax cost",
+      "pending": "To confirm",
+      "pendingCount": "{{count}} transactions",
+      "pendingCountOne": "1 transaction",
+      "unknownCount": "{{count}} not estimated (incomplete information)"
+    },
+    "buckets": {
+      "title": "Exemptions",
+      "empty": "No accounts with an exemption this month.",
+      "kind": {
+        "general": "General exemption ({{uvt}} UVT)",
+        "lowAmountSpecial": "Special low-amount exemption ({{uvt}} UVT)"
+      },
+      "unknownHolder": "Holder not recorded",
+      "limit": "Limit",
+      "baseline": "Prior amount",
+      "recorded": "Recorded in the app",
+      "accumulated": "Used this month",
+      "remaining": "Available",
+      "taxable": "Taxable base",
+      "estimated": "Estimated GMF",
+      "incomplete": "Incomplete information:"
+    },
+    "baseline": {
+      "add": "Record prior amount",
+      "edit": "Edit prior amount",
+      "remove": "Remove prior amount",
+      "amount": "Withdrawals this month before using the app",
+      "referenceDate": "Covers up to",
+      "note": "Note",
+      "hint": "Use this if you had withdrawals this month before recording them in the app.",
+      "invalid": "Enter a valid amount, zero or more.",
+      "coveredUntil": "The prior amount covers up to {{date}}."
+    },
+    "movements": {
+      "title": "Month transactions",
+      "empty": "No transactions with GMF this month.",
+      "noDescription": "No description",
+      "upTo": "Up to {{amount}}",
+      "covered": "Covered by exemption: {{amount}}.",
+      "taxable": "Taxable base: {{amount}}."
+    },
+    "confirm": {
+      "open": "Confirm with statement",
+      "correct": "Correct confirmation",
+      "amount": "GMF charged",
+      "hint": "Enter the exact amount shown on your statement.",
+      "save": "Confirm",
+      "notCharged": "Not charged",
+      "pending": "Leave pending",
+      "amountInvalid": "Enter a valid amount greater than zero."
+    },
+    "exemption": {
+      "open": "Declare exemption",
+      "remove": "Remove exemption",
+      "kind": "Exemption type",
+      "kinds": {
+        "managerCheck": "Manager check",
+        "severance": "Severance (cesantías)",
+        "otherLegal": "Other legal exemption"
+      },
+      "reference": "Legal reference",
+      "referenceRequired": "Enter the legal reference for the exemption.",
+      "hint": "Only for operations exempted by law; note the rule that supports it.",
+      "declared": "Declared exemption: {{kind}}."
+    },
+    "charges": {
+      "title": "GMF charges",
+      "hint": "Record here a bank charge that does not match a transaction in the app.",
+      "add": "Record charge",
+      "standalone": "No transaction",
+      "invalid": "Fill in the account, an amount greater than zero and the date."
+    },
+    "refunds": {
+      "title": "Refunds",
+      "add": "Record refund",
+      "charge": "Charge refunded",
+      "noCharge": "No linked charge",
+      "account": "Receiving account",
+      "statusLabel": "Status",
+      "status": {
+        "expected": "Expected",
+        "received": "Received"
+      },
+      "formHint": "A received refund enters the account and lowers the net cost; it is not income.",
+      "invalid": "Fill in the account, an amount greater than zero and the date."
+    },
+    "parameters": {
+      "title": "Applied parameters",
+      "rate": "Rate",
+      "uvt": "UVT value",
+      "general": "General limit ({{uvt}} UVT)",
+      "special": "Special limit ({{uvt}} UVT)",
+      "missing": "Missing parameters: {{codes}}.",
+      "source": "Source"
+    },
+    "holders": {
+      "title": "Holders",
+      "add": "Add holder",
+      "addInline": "Create a holder",
+      "name": "Name or alias",
+      "nameRequired": "Enter the holder name or alias.",
+      "privacy": "Do not enter ID numbers.",
+      "isSelf": "This is me",
+      "self": "{{name}} (me)",
+      "registeredLabel": "Are all their exempt accounts in the app?",
+      "registered": {
+        "yes": "All their exempt accounts are recorded",
+        "no": "They have exempt accounts outside the app",
+        "unknown": "Unknown whether they have other exempt accounts"
+      }
+    },
+    "pending": {
+      "title": "Pending confirmation (12 months)",
+      "summary": "{{count}} transactions · {{amount}} estimated",
+      "summaryOne": "1 transaction · {{amount}} estimated"
+    },
+    "notices": {
+      "confirmed": "GMF confirmed.",
+      "notCharged": "Marked as not charged.",
+      "pending": "Marked as pending.",
+      "exemptionSaved": "Exemption saved.",
+      "exemptionRemoved": "Exemption removed.",
+      "baselineSaved": "Prior amount saved.",
+      "baselineRemoved": "Prior amount removed.",
+      "chargeCreated": "Charge recorded.",
+      "chargeRemoved": "Charge deleted.",
+      "refundSaved": "Refund saved.",
+      "refundRemoved": "Refund deleted.",
+      "holderSaved": "Holder saved.",
+      "holderRemoved": "Holder deleted."
+    },
+    "treatments": {
+      "notApplicable": "GMF not applicable",
+      "taxed": "Taxed (no exemption)",
+      "generalExemption": "General exemption",
+      "lowAmountSpecialExemption": "Special low-amount exemption",
+      "lowAmountSpecialAndGeneral": "Low amount + general exemption",
+      "unknown": "Unknown"
+    },
+    "treatmentHints": {
+      "notApplicable": "The account is not subject to GMF (for example, cash).",
+      "taxed": "Every debit pays GMF.",
+      "generalExemption": "Claims the monthly 350 UVT exemption; needs a marked account or consolidated mode.",
+      "lowAmountSpecialExemption": "Claims the 65 UVT exemption of low-amount deposits.",
+      "lowAmountSpecialAndGeneral": "The special exemption first, then the general one.",
+      "unknown": "No data: GMF will stay unknown."
+    },
+    "markings": {
+      "marked": "Marked",
+      "notMarked": "Not marked",
+      "unknown": "Unknown"
+    },
+    "modes": {
+      "singleMarkedAccount": "One marked account",
+      "consolidatedByHolder": "Consolidated by holder",
+      "unknown": "Unknown"
+    },
+    "thresholds": {
+      "excessOnly": "Only the excess over the limit pays",
+      "wholeOperation": "The whole operation pays once over the limit"
+    },
+    "treatment": {
+      "title": "Tax treatment (GMF)",
+      "nameNeverDecides": "The account name never decides its treatment.",
+      "label": "Treatment",
+      "holder": "Holder",
+      "marking": "Marking",
+      "mode": "Mode",
+      "threshold": "Over the limit",
+      "since": "Since",
+      "soleHolder": "Sole holder",
+      "effectiveFrom": "Effective date",
+      "effectiveHint": "Empty: from the account opening. Earlier periods are kept.",
+      "set": "Record treatment",
+      "change": "Change treatment",
+      "history": "History",
+      "ongoing": "current",
+      "unknownCurrent": "Treatment not recorded: this account GMF is unknown.",
+      "loadError": "The tax treatment could not be loaded.",
+      "saved": "Treatment saved.",
+      "bankInconsistency": "The bank really has more than one account marked: record it as a bank inconsistency.",
+      "inconsistencyBadge": "bank inconsistency"
     }
   }
 }

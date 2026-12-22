@@ -293,7 +293,8 @@
       "previousInstallments": "Later installments of financed purchases",
       "newInstallments": "First installment of new purchases",
       "advanceInstallments": "Principal of cash advances and debt transfers",
-      "other": "Other"
+      "other": "Other",
+      "taxes": "Taxes (confirmed GMF)"
     },
     "alerts": {
       "label": "Budget alerts",

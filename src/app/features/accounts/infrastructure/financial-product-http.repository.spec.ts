@@ -237,7 +237,7 @@ describe('FinancialProductHttpRepository', () => {
     expect(result!.balance!.exceededDuringMonth).toBe(true);
     // Un nivel desconocido no se inventa: el uso queda como no disponible.
     expect(result!.debits!.usage).toBeNull();
-    expect(result!.debits!.breakdown).toEqual({ expenses: 0, transfers: 0, cardPayments: 0, charges: 0 });
+    expect(result!.debits!.breakdown).toEqual({ expenses: 0, transfers: 0, cardPayments: 0, charges: 0, taxes: 0 });
     expect(result!.estimateReasons).toEqual(['incompleteInformation']);
     expect(result!.informationStatus).toBe('incomplete');
     expect(result!.movements).toEqual([
@@ -254,6 +254,32 @@ describe('FinancialProductHttpRepository', () => {
       },
     ]);
     expect(result!.alerts).toEqual([{ code: 'LOW_AMOUNT_BALANCE_EXCEEDED', limit: 'balance', level: 'exceeded', message: 'Saldo superado' }]);
+    expect(result!.gmf).toBeNull();
+  });
+
+  it('maps the GMF block keeping unknown values as null', () => {
+    let result: LowAmountStatus | undefined;
+    repository.lowAmount(12).subscribe((value) => (result = value));
+    http.expectOne(`${API}/accounts/12/low-amount`).flush(
+      ok({
+        ...STATUS_DTO,
+        debits: { ...STATUS_DTO.debits!, breakdown: { expenses: 1, transfers: 2, cardPayments: 3, charges: 4, taxes: 400 } },
+        gmf: { treatment: 'lowAmountSpecialExemption', gmfCharged: 400, estimatedGmf: 0, specialExemptionLimit: 3404310, isComplete: false },
+      }),
+    );
+
+    expect(result!.debits!.breakdown.taxes).toBe(400);
+    expect(result!.gmf).toEqual({
+      treatment: 'lowAmountSpecialExemption',
+      operationalDebits: null,
+      taxEligibleDebits: null,
+      gmfCharged: 400,
+      estimatedGmf: 0,
+      specialExemptionLimit: 3404310,
+      specialExemptionRemaining: null,
+      operationalRemaining: null,
+      isComplete: false,
+    });
   });
 
   it('asks the current month without query parameters', () => {

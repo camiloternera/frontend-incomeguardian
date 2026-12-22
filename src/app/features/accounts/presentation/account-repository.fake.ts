@@ -9,6 +9,8 @@ import { CardFinancingRepository, FinancingCategoryRepository } from '../domain/
 import { FakeCardFinancingRepository, FakeFinancingCategoryRepository } from './card-financing-repository.fake';
 import { FinancialProductRepository } from '../domain/financial-product.repository';
 import { FakeFinancialProductRepository } from './financial-product-repository.fake';
+import { GmfRepository } from '../domain/gmf.repository';
+import { FakeGmfRepository } from './gmf-repository.fake';
 import { CardMonth } from '../domain/credit-card-calendar';
 
 /** Repositorio en memoria para los tests de presentation; `failWith` fuerza el siguiente error. */
@@ -275,6 +277,7 @@ export function fakeAccountsRoutes(
   financing: FakeCardFinancingRepository = new FakeCardFinancingRepository(),
   categories: FakeFinancingCategoryRepository = new FakeFinancingCategoryRepository(),
   products: FakeFinancialProductRepository = new FakeFinancialProductRepository(),
+  gmf: FakeGmfRepository = new FakeGmfRepository(),
 ): Routes {
   const [root] = accountsRoutes;
 
@@ -291,6 +294,7 @@ export function fakeAccountsRoutes(
             { provide: CardFinancingRepository, useValue: financing },
             { provide: FinancingCategoryRepository, useValue: categories },
             { provide: FinancialProductRepository, useValue: products },
+            { provide: GmfRepository, useValue: gmf },
           ],
         },
       ],

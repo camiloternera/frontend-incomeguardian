@@ -28,6 +28,7 @@ import {
   UNCATEGORIZED_FILTER,
   isTransactionType,
   toInstallmentInterestStatus,
+  GmfChargeAction,
 } from '../domain/transaction';
 import { TransactionError, isTransactionErrorCode } from '../domain/transaction-error';
 import {
@@ -194,6 +195,10 @@ function toTransaction(dto: TransactionDto): Transaction {
     ...(dto.financing ? { financing: toTransactionFinancing(dto.financing) } : {}),
     ...(dto.isPreexistingDebt ? { isPreexistingDebt: true } : {}),
     ...(dto.hasPrepayments ? { hasPrepayments: true } : {}),
+    // Fase 09: solo si el backend los informa.
+    ...(dto.taxNature === 'gmfCharge' || dto.taxNature === 'gmfRefund' ? { taxNature: dto.taxNature } : {}),
+    ...(dto.gmfChargeTransactionId != null ? { gmfChargeTransactionId: dto.gmfChargeTransactionId } : {}),
+    ...(dto.gmfConfirmedAmount != null ? { gmfConfirmedAmount: dto.gmfConfirmedAmount } : {}),
   };
 }
 
@@ -254,6 +259,15 @@ function toRequest(draft: TransactionDraft): TransactionRequestDto {
   // Fase 07: la financiación solo aplica cuando aplica la tasa (compra a cuotas o avance).
   if (rateApplies) {
     Object.assign(body, toFinancingFields(draft.financing));
+  }
+  // Fase 09: la confirmación del GMF solo viaja si se eligió; el importe solo en `confirmed`.
+  if (draft.gmf) {
+    body.gmf = draft.gmf.status === 'confirmed' && draft.gmf.amount != null
+      ? { status: draft.gmf.status, amount: draft.gmf.amount }
+      : { status: draft.gmf.status };
+  }
+  if (draft.gmfChargeAction) {
+    body.gmfChargeAction = draft.gmfChargeAction;
   }
 
   return body;
@@ -510,9 +524,11 @@ export class TransactionHttpRepository extends TransactionRepository {
       .pipe(unwrap(), map(toTransaction), toErrors(this.transloco));
   }
 
-  remove(id: number): Observable<void> {
+  remove(id: number, gmfCharge?: GmfChargeAction | null): Observable<void> {
+    const options = gmfCharge ? { params: new HttpParams().set('gmfCharge', gmfCharge) } : {};
+
     return this.http
-      .delete<ApiResponse<boolean>>(`${this.baseUrl}/${id}`)
+      .delete<ApiResponse<boolean>>(`${this.baseUrl}/${id}`, options)
       .pipe(unwrap(), map(() => undefined), toErrors(this.transloco));
   }
 

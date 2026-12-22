@@ -1,0 +1,699 @@
+@let btn =
+  'inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-border bg-transparent px-4 text-[14px] font-bold text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60';
+@let primary =
+  'inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-accent bg-ig-accent px-5 text-[14px] font-bold text-ig-on-accent focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60';
+@let field =
+  'min-h-11 rounded-lg border border-ig-border bg-ig-canvas px-3 text-[16px] text-ig-text outline-none focus-visible:border-ig-accent focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 lg:text-[14px]';
+@let card = 'flex flex-col gap-4 rounded-lg border border-ig-border bg-ig-surface px-4 py-4 sm:px-6';
+
+<div *transloco="let t" data-testid="gmf-page" [attr.data-theme]="theme()">
+  <div class="mx-auto flex w-full max-w-[1120px] flex-col gap-6 px-4 pb-10 pt-6 sm:gap-8 sm:px-8 sm:pt-8">
+    <nav class="text-[13px] text-ig-muted" [attr.aria-label]="t('accounts.statement.breadcrumb')">
+      <a class="text-ig-muted underline-offset-2 hover:text-ig-text" routerLink="/accounts">{{ t('accounts.list.title') }}</a>
+      <span aria-hidden="true"> / </span>{{ t('accounts.gmf.breadcrumb') }}
+    </nav>
+
+    <p class="sr-only" role="status" aria-live="polite">{{ notice() }}</p>
+
+    @switch (status()) {
+      @case ('loading') {
+        <p class="m-0 text-[14px] text-ig-muted" role="status">{{ t('accounts.gmf.loading') }}</p>
+      }
+
+      @case ('error') {
+        <div class="flex flex-col items-start gap-4 rounded-lg border border-ig-border bg-ig-surface px-6 py-8">
+          <p data-testid="gmf-load-error" class="m-0 text-[14px]" role="alert">{{ loadError() }}</p>
+          <button data-testid="gmf-retry" [class]="btn" type="button" (click)="load()">{{ t('accounts.list.retry') }}</button>
+        </div>
+      }
+
+      @default {
+        @if (data(); as d) {
+          <header class="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+            <div class="flex min-w-0 flex-col gap-2">
+              <h1 class="m-0 inline-flex flex-wrap items-center gap-2 text-[28px] font-bold leading-[1.05] tracking-[-0.03em] sm:text-[34px]">
+                {{ t('accounts.gmf.title') }}
+                <app-info-tooltip [text]="t('accounts.gmf.help.what')" [label]="t('accounts.gmf.help.whatLabel')" />
+              </h1>
+              <p class="m-0 text-[15px] text-ig-muted">{{ t('accounts.gmf.subtitle') }}</p>
+            </div>
+            <div class="flex items-center rounded-lg border border-ig-border bg-ig-surface p-1" role="group" [attr.aria-label]="t('accounts.gmf.monthNav')">
+              <button
+                data-testid="gmf-previous"
+                class="inline-grid size-11 place-items-center rounded-md border-0 bg-transparent text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:text-ig-muted disabled:opacity-50"
+                type="button"
+                [disabled]="isChangingMonth()"
+                [attr.aria-label]="t('accounts.gmf.previous')"
+                (click)="goTo(-1)"
+              >
+                <svg lucideChevronLeft [size]="18" aria-hidden="true"></svg>
+              </button>
+              <span data-testid="gmf-month" class="min-w-[150px] px-2 text-center text-[14px] font-bold capitalize" aria-live="polite">{{
+                monthDate({ year: d.year, month: d.month }) | date: 'MMMM y' : 'UTC' : locale()
+              }}</span>
+              <button
+                data-testid="gmf-next"
+                class="inline-grid size-11 place-items-center rounded-md border-0 bg-transparent text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:text-ig-muted disabled:opacity-50"
+                type="button"
+                [disabled]="!canGoNext() || isChangingMonth()"
+                [attr.aria-label]="t('accounts.gmf.next')"
+                (click)="goTo(1)"
+              >
+                <svg lucideChevronRight [size]="18" aria-hidden="true"></svg>
+              </button>
+            </div>
+          </header>
+
+          <p data-testid="gmf-disclaimer" class="m-0 rounded-lg border border-ig-border bg-ig-surface px-4 py-3 text-[13px] leading-snug text-ig-muted" role="note">
+            {{ t('accounts.gmf.disclaimer') }}
+          </p>
+
+          @if (errorFor('month'); as message) {
+            <p data-testid="gmf-month-error" class="m-0 text-[13px]" role="alert">{{ message }}</p>
+          }
+
+          @if (d.alerts.length || !d.isComplete) {
+            <section data-testid="gmf-alerts" class="flex flex-col gap-2 rounded-lg border border-ig-warning px-4 py-3" aria-labelledby="gmf-alerts-title">
+              <h2 id="gmf-alerts-title" class="m-0 inline-flex items-center gap-2 text-[15px] font-bold">
+                <svg lucideTriangleAlert [size]="16" class="text-ig-warning" aria-hidden="true"></svg>
+                {{ d.isComplete ? t('accounts.gmf.alertsTitle') : t('accounts.gmf.incompleteTitle') }}
+              </h2>
+              <ul class="m-0 flex list-none flex-col gap-1 p-0 text-[13px]">
+                @for (alert of d.alerts; track alert.code) {
+                  <li [attr.data-testid]="'gmf-alert-' + alert.code">{{ alertText(alert) }}</li>
+                }
+              </ul>
+            </section>
+          }
+
+          <!-- Totales del mes: el estimado se muestra aparte y no es gasto -->
+          <section data-testid="gmf-totals" [class]="card" aria-labelledby="gmf-totals-title">
+            <h2 id="gmf-totals-title" class="m-0 inline-flex items-center gap-2 text-[18px] font-bold">
+              {{ t('accounts.gmf.totals.title') }}
+              <app-info-tooltip [text]="t('accounts.gmf.help.estimatedVsConfirmed')" [label]="t('accounts.gmf.help.estimatedVsConfirmedLabel')" />
+            </h2>
+            <dl class="m-0 grid grid-cols-1 gap-x-8 gap-y-3 tabular-nums sm:grid-cols-2 lg:grid-cols-3">
+              <div class="flex flex-col gap-0.5">
+                <dt class="text-[13px] text-ig-muted">{{ t('accounts.gmf.totals.estimated') }}</dt>
+                <dd data-testid="gmf-total-estimated" class="m-0 text-[20px] font-bold">
+                  {{ d.totals.estimatedGmf | money: currency : moneyDigits(currency, d.totals.estimatedGmf) : locale() }}
+                </dd>
+                <dd class="m-0 text-[12px] text-ig-muted">{{ t('accounts.gmf.totals.estimatedHint') }}</dd>
+              </div>
+              <div class="flex flex-col gap-0.5">
+                <dt class="text-[13px] text-ig-muted">{{ t('accounts.gmf.totals.confirmed') }}</dt>
+                <dd data-testid="gmf-total-confirmed" class="m-0 text-[20px] font-bold">
+                  {{ d.totals.confirmedGmf | money: currency : moneyDigits(currency, d.totals.confirmedGmf) : locale() }}
+                </dd>
+                <dd class="m-0 text-[12px] text-ig-muted">{{ t('accounts.gmf.totals.confirmedHint') }}</dd>
+              </div>
+              <div class="flex flex-col gap-0.5">
+                <dt class="text-[13px] text-ig-muted">{{ t('accounts.gmf.totals.difference') }}</dt>
+                <dd data-testid="gmf-total-difference" class="m-0 text-[20px] font-bold">
+                  {{ d.totals.confirmedDifference | money: currency : moneyDigits(currency, d.totals.confirmedDifference) : locale() }}
+                </dd>
+              </div>
+              <div class="flex flex-col gap-0.5">
+                <dt class="text-[13px] text-ig-muted">{{ t('accounts.gmf.totals.refundsReceived') }}</dt>
+                <dd data-testid="gmf-total-refunds" class="m-0 text-[20px] font-bold">
+                  {{ d.totals.refundsReceived | money: currency : moneyDigits(currency, d.totals.refundsReceived) : locale() }}
+                </dd>
+                @if (d.totals.refundsExpected > 0) {
+                  <dd class="m-0 text-[12px] text-ig-muted">
+                    {{ t('accounts.gmf.totals.refundsExpected', { amount: (d.totals.refundsExpected | money: currency : moneyDigits(currency, d.totals.refundsExpected) : locale()) }) }}
+                  </dd>
+                }
+              </div>
+              <div class="flex flex-col gap-0.5">
+                <dt class="text-[13px] text-ig-muted">{{ t('accounts.gmf.totals.netTaxCost') }}</dt>
+                <dd data-testid="gmf-total-net" class="m-0 text-[20px] font-bold">
+                  {{ d.totals.netTaxCost | money: currency : moneyDigits(currency, d.totals.netTaxCost) : locale() }}
+                </dd>
+              </div>
+              <div class="flex flex-col gap-0.5">
+                <dt class="text-[13px] text-ig-muted">{{ t('accounts.gmf.totals.pending') }}</dt>
+                <dd data-testid="gmf-total-pending" class="m-0 text-[20px] font-bold">{{ t(d.totals.pendingCount === 1 ? 'accounts.gmf.totals.pendingCountOne' : 'accounts.gmf.totals.pendingCount', { count: d.totals.pendingCount }) }}</dd>
+                @if (d.totals.unknownCount > 0) {
+                  <dd data-testid="gmf-total-unknown" class="m-0 text-[12px] font-bold">{{ t('accounts.gmf.totals.unknownCount', { count: d.totals.unknownCount }) }}</dd>
+                }
+              </div>
+            </dl>
+          </section>
+
+          <!-- Bolsas de exención -->
+          <section data-testid="gmf-buckets" class="flex flex-col gap-4" aria-labelledby="gmf-buckets-title">
+            <h2 id="gmf-buckets-title" class="m-0 inline-flex items-center gap-2 text-[18px] font-bold">
+              {{ t('accounts.gmf.buckets.title') }}
+              <app-info-tooltip [text]="t('accounts.gmf.help.exemptions')" [label]="t('accounts.gmf.help.exemptionsLabel')" />
+            </h2>
+            @if (!d.buckets.length) {
+              <p data-testid="gmf-no-buckets" class="m-0 rounded-lg border border-dashed border-ig-border px-4 py-3 text-[14px] text-ig-muted">
+                {{ t('accounts.gmf.buckets.empty') }}
+              </p>
+            }
+            <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              @for (bucket of d.buckets; track bucketKey(bucket)) {
+                @let key = bucketKey(bucket);
+                <article [attr.data-testid]="'gmf-bucket-' + key" [class]="card">
+                  <div class="flex flex-col gap-1">
+                    <h3 class="m-0 text-[15px] font-bold">
+                      {{ t('accounts.gmf.buckets.kind.' + bucket.kind, { uvt: (bucket.limitUvt ?? '—') }) }}
+                    </h3>
+                    <p class="m-0 text-[13px] text-ig-muted">
+                      {{ bucket.holderName ?? t('accounts.gmf.buckets.unknownHolder') }}
+                      @if (bucket.institutionName) {
+                        · {{ bucket.institutionName }}
+                      }
+                    </p>
+                  </div>
+                  <dl class="m-0 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-[13px] tabular-nums">
+                    <dt class="text-ig-muted">{{ t('accounts.gmf.buckets.limit') }}</dt>
+                    <dd class="m-0 text-right font-bold" [attr.data-testid]="'gmf-bucket-limit-' + key">
+                      @if (bucket.limit !== null) {
+                        {{ bucket.limit | money: currency : moneyDigits(currency, bucket.limit) : locale() }}
+                      } @else {
+                        {{ t('accounts.gmf.unknownValue') }}
+                      }
+                    </dd>
+                    <dt class="text-ig-muted">{{ t('accounts.gmf.buckets.baseline') }}</dt>
+                    <dd class="m-0 text-right">{{ bucket.baselineAmount | money: currency : moneyDigits(currency, bucket.baselineAmount) : locale() }}</dd>
+                    <dt class="text-ig-muted">{{ t('accounts.gmf.buckets.recorded') }}</dt>
+                    <dd class="m-0 text-right">{{ bucket.recordedEligible | money: currency : moneyDigits(currency, bucket.recordedEligible) : locale() }}</dd>
+                    <dt class="text-ig-muted">{{ t('accounts.gmf.buckets.accumulated') }}</dt>
+                    <dd class="m-0 text-right font-bold" [attr.data-testid]="'gmf-bucket-accumulated-' + key">
+                      {{ bucket.accumulated | money: currency : moneyDigits(currency, bucket.accumulated) : locale() }}
+                    </dd>
+                    <dt class="text-ig-muted">{{ t('accounts.gmf.buckets.remaining') }}</dt>
+                    <dd class="m-0 text-right font-bold" [attr.data-testid]="'gmf-bucket-remaining-' + key">
+                      @if (bucket.remaining !== null) {
+                        {{ bucket.remaining | money: currency : moneyDigits(currency, bucket.remaining) : locale() }}
+                      } @else {
+                        {{ t('accounts.gmf.unknownValue') }}
+                      }
+                    </dd>
+                    <dt class="text-ig-muted">{{ t('accounts.gmf.buckets.taxable') }}</dt>
+                    <dd class="m-0 text-right">{{ bucket.taxableAmount | money: currency : moneyDigits(currency, bucket.taxableAmount) : locale() }}</dd>
+                    <dt class="text-ig-muted">{{ t('accounts.gmf.buckets.estimated') }}</dt>
+                    <dd class="m-0 text-right">{{ bucket.estimatedGmf | money: currency : moneyDigits(currency, bucket.estimatedGmf) : locale() }}</dd>
+                  </dl>
+                  @if (bucket.limit !== null && bucket.limit > 0) {
+                    <div class="h-2 overflow-hidden rounded-full bg-ig-surface-raised" aria-hidden="true">
+                      <div class="h-full bg-ig-accent" [style.width.%]="(bucket.exemptionUsed / bucket.limit) * 100 > 100 ? 100 : (bucket.exemptionUsed / bucket.limit) * 100"></div>
+                    </div>
+                  }
+                  @if (!bucket.isComplete) {
+                    <ul [attr.data-testid]="'gmf-bucket-incomplete-' + key" class="m-0 flex list-none flex-col gap-1 border-l-2 border-ig-warning p-0 pl-3 text-[12px]">
+                      <li class="font-bold">{{ t('accounts.gmf.buckets.incomplete') }}</li>
+                      @for (reason of bucket.incompleteReasons; track reason) {
+                        <li>{{ reasonText(reason) }}</li>
+                      }
+                    </ul>
+                  }
+                  @if (bucket.baselineReferenceDate) {
+                    <p class="m-0 text-[12px] text-ig-muted">
+                      {{ t('accounts.gmf.baseline.coveredUntil', { date: (bucket.baselineReferenceDate | date: 'mediumDate' : 'UTC' : locale()) }) }}
+                    </p>
+                  }
+
+                  @if (editingBaseline() === key) {
+                    <form class="flex flex-col gap-3 border-t border-ig-border pt-3" [formGroup]="baselineForm" (ngSubmit)="submitBaseline(bucket)">
+                      <p class="m-0 text-[12px] text-ig-muted">{{ t('accounts.gmf.baseline.hint') }}</p>
+                      <div class="flex flex-col gap-1">
+                        <label for="gmf-baseline-amount" class="text-[13px]">{{ t('accounts.gmf.baseline.amount') }}</label>
+                        <input id="gmf-baseline-amount" data-testid="gmf-baseline-amount" [class]="field" formControlName="amount" appMoneyInput type="text" inputmode="decimal" autocomplete="off" />
+                      </div>
+                      @if (baselineRange(); as range) {
+                        <div class="flex flex-col gap-1">
+                          <label for="gmf-baseline-date" class="text-[13px]">{{ t('accounts.gmf.baseline.referenceDate') }}</label>
+                          <app-date-picker data-testid="gmf-baseline-date" inputId="gmf-baseline-date" formControlName="referenceDate" [today]="today" [min]="range.min" [max]="range.max" />
+                        </div>
+                      }
+                      <div class="flex flex-col gap-1">
+                        <label for="gmf-baseline-note" class="text-[13px]">{{ t('accounts.gmf.note') }}</label>
+                        <input id="gmf-baseline-note" data-testid="gmf-baseline-note" [class]="field" formControlName="note" type="text" autocomplete="off" [maxlength]="noteMax" />
+                      </div>
+                      @if (errorFor('baseline-' + key); as message) {
+                        <p data-testid="gmf-baseline-error" class="m-0 text-[13px]" role="alert">{{ message }}</p>
+                      }
+                      <div class="flex flex-wrap gap-2">
+                        <button data-testid="gmf-baseline-save" [class]="primary" type="submit" [disabled]="busy() !== null">{{ t('accounts.gmf.save') }}</button>
+                        <button [class]="btn" type="button" (click)="closeForms()">{{ t('accounts.gmf.cancel') }}</button>
+                      </div>
+                    </form>
+                  } @else {
+                    <div class="flex flex-wrap gap-2">
+                      <button [attr.data-testid]="'gmf-baseline-edit-' + key" [class]="btn" type="button" (click)="openBaseline(bucket)">
+                        {{ bucket.baselineAmount > 0 ? t('accounts.gmf.baseline.edit') : t('accounts.gmf.baseline.add') }}
+                      </button>
+                      @if (bucket.baselineReferenceDate) {
+                        <button [attr.data-testid]="'gmf-baseline-delete-' + key" [class]="btn" type="button" [disabled]="busy() !== null" (click)="removeBaseline(bucket)">
+                          {{ t('accounts.gmf.baseline.remove') }}
+                        </button>
+                      }
+                    </div>
+                    @if (errorFor('baseline-' + key); as message) {
+                      <p class="m-0 text-[13px]" role="alert">{{ message }}</p>
+                    }
+                  }
+                </article>
+              }
+            </div>
+          </section>
+
+          <!-- Movimientos con su estimación y su conciliación -->
+          <section data-testid="gmf-movements" class="flex flex-col gap-3" aria-labelledby="gmf-movements-title">
+            <h2 id="gmf-movements-title" class="m-0 text-[18px] font-bold">{{ t('accounts.gmf.movements.title') }}</h2>
+            @if (!d.movements.length) {
+              <p class="m-0 rounded-lg border border-dashed border-ig-border px-4 py-3 text-[14px] text-ig-muted">{{ t('accounts.gmf.movements.empty') }}</p>
+            } @else {
+              <ul class="m-0 flex list-none flex-col gap-3 p-0">
+                @for (movement of d.movements; track movement.transactionId) {
+                  @let id = movement.transactionId;
+                  <li [attr.data-testid]="'gmf-movement-' + id" [attr.data-status]="movement.status" class="flex flex-col gap-3 rounded-lg border border-ig-border bg-ig-surface px-4 py-3 text-[13px]">
+                    <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+                      <div class="flex min-w-0 flex-col gap-0.5">
+                        <p class="m-0 font-bold">{{ movementName(movement) }}</p>
+                        <p class="m-0 text-ig-muted">
+                          {{ movement.date | date: 'mediumDate' : 'UTC' : locale() }} · {{ movement.accountName ?? '—' }} ·
+                          {{ movement.operationAmount | money: currency : moneyDigits(currency, movement.operationAmount) : locale() }}
+                        </p>
+                      </div>
+                      <div class="flex flex-col items-end gap-0.5 tabular-nums">
+                        <span class="text-[12px] text-ig-muted">{{ t('accounts.gmf.status.' + movement.status) }}</span>
+                        <span class="text-[15px] font-bold" [attr.data-testid]="'gmf-movement-estimate-' + id">
+                          @if (movement.estimatedGmf !== null) {
+                            {{ movement.estimatedGmf | money: currency : moneyDigits(currency, movement.estimatedGmf) : locale() }}
+                          } @else if (movement.status === 'unknown') {
+                            {{ t('accounts.gmf.unknownValue') }}
+                          } @else {
+                            —
+                          }
+                        </span>
+                        @if (movement.status === 'unknown' && movement.upperBound !== null) {
+                          <span class="text-[12px] text-ig-muted">{{ t('accounts.gmf.movements.upTo', { amount: (movement.upperBound | money: currency : moneyDigits(currency, movement.upperBound) : locale()) }) }}</span>
+                        }
+                      </div>
+                    </div>
+
+                    @if (movement.coveredByExemption > 0 || movement.taxableAmount !== null) {
+                      <p class="m-0 text-[12px] text-ig-muted tabular-nums">
+                        @if (movement.coveredByExemption > 0) {
+                          {{ t('accounts.gmf.movements.covered', { amount: (movement.coveredByExemption | money: currency : moneyDigits(currency, movement.coveredByExemption) : locale()) }) }}
+                        }
+                        @if (movement.taxableAmount !== null) {
+                          {{ t('accounts.gmf.movements.taxable', { amount: (movement.taxableAmount | money: currency : moneyDigits(currency, movement.taxableAmount) : locale()) }) }}
+                        }
+                      </p>
+                    }
+                    @if (movement.reasons.length) {
+                      <ul class="m-0 flex list-none flex-col gap-0.5 p-0 text-[12px] text-ig-muted">
+                        @for (reason of movement.reasons; track reason) {
+                          <li>{{ reasonText(reason) }}</li>
+                        }
+                      </ul>
+                    }
+
+                    @if (movement.status === 'estimated' || movement.status === 'unknown' || movement.confirmation.status !== 'pending') {
+                    <p class="m-0 text-[13px]" [attr.data-testid]="'gmf-movement-confirmation-' + id">
+                      <span class="font-bold">{{ t('accounts.gmf.confirmation.' + movement.confirmation.status) }}</span>
+                      @if (movement.confirmation.amount !== null) {
+                        · {{ movement.confirmation.amount | money: currency : moneyDigits(currency, movement.confirmation.amount) : locale() }}
+                      }
+                      @if (movement.confirmation.difference !== null && movement.confirmation.difference !== 0) {
+                        · {{ t('accounts.gmf.confirmation.difference', { amount: (movement.confirmation.difference | money: currency : moneyDigits(currency, movement.confirmation.difference) : locale()) }) }}
+                      }
+                    </p>
+                    }
+                    @if (movement.declaredExemption) {
+                      <p class="m-0 text-[12px] text-ig-muted">{{ t('accounts.gmf.exemption.declared', { kind: t('accounts.gmf.exemption.kinds.' + movement.declaredExemption) }) }}</p>
+                    }
+
+                    @if (confirming() === id) {
+                      <form class="flex flex-col gap-3 border-t border-ig-border pt-3" [formGroup]="confirmForm" (ngSubmit)="submitConfirm(movement)">
+                        <div class="flex flex-col gap-1">
+                          <label [for]="'gmf-confirm-amount-' + id" class="text-[13px]">{{ t('accounts.gmf.confirm.amount') }}</label>
+                          <input [id]="'gmf-confirm-amount-' + id" [attr.data-testid]="'gmf-confirm-amount-' + id" [class]="field" formControlName="amount" appMoneyInput type="text" inputmode="decimal" autocomplete="off" />
+                          <p class="m-0 text-[12px] text-ig-muted">{{ t('accounts.gmf.confirm.hint') }}</p>
+                        </div>
+                        <div class="flex flex-col gap-1">
+                          <label [for]="'gmf-confirm-note-' + id" class="text-[13px]">{{ t('accounts.gmf.note') }}</label>
+                          <input [id]="'gmf-confirm-note-' + id" [class]="field" formControlName="note" type="text" autocomplete="off" [maxlength]="noteMax" />
+                        </div>
+                        @if (errorFor('confirm-' + id); as message) {
+                          <p [attr.data-testid]="'gmf-confirm-error-' + id" class="m-0 text-[13px]" role="alert">{{ message }}</p>
+                        }
+                        <div class="flex flex-wrap gap-2">
+                          <button [attr.data-testid]="'gmf-confirm-save-' + id" [class]="primary" type="submit" [disabled]="busy() !== null">{{ t('accounts.gmf.confirm.save') }}</button>
+                          <button [class]="btn" type="button" (click)="closeForms()">{{ t('accounts.gmf.cancel') }}</button>
+                        </div>
+                      </form>
+                    } @else if (exempting() === id) {
+                      <form class="flex flex-col gap-3 border-t border-ig-border pt-3" [formGroup]="exemptionForm" (ngSubmit)="submitExemption(movement)">
+                        <p class="m-0 text-[12px] text-ig-muted">{{ t('accounts.gmf.exemption.hint') }}</p>
+                        <div class="flex flex-col gap-1">
+                          <label [for]="'gmf-exemption-kind-' + id" class="text-[13px]">{{ t('accounts.gmf.exemption.kind') }}</label>
+                          <select [id]="'gmf-exemption-kind-' + id" [attr.data-testid]="'gmf-exemption-kind-' + id" [class]="field" formControlName="kind">
+                            @for (kind of exemptionKinds; track kind) {
+                              <option [ngValue]="kind">{{ t('accounts.gmf.exemption.kinds.' + kind) }}</option>
+                            }
+                          </select>
+                        </div>
+                        <div class="flex flex-col gap-1">
+                          <label [for]="'gmf-exemption-reference-' + id" class="text-[13px]">{{ t('accounts.gmf.exemption.reference') }}</label>
+                          <input [id]="'gmf-exemption-reference-' + id" [attr.data-testid]="'gmf-exemption-reference-' + id" [class]="field" formControlName="legalReference" type="text" autocomplete="off" [maxlength]="referenceMax" />
+                        </div>
+                        @if (errorFor('exemption-' + id); as message) {
+                          <p [attr.data-testid]="'gmf-exemption-error-' + id" class="m-0 text-[13px]" role="alert">{{ message }}</p>
+                        }
+                        <div class="flex flex-wrap gap-2">
+                          <button [attr.data-testid]="'gmf-exemption-save-' + id" [class]="primary" type="submit" [disabled]="busy() !== null">{{ t('accounts.gmf.save') }}</button>
+                          <button [class]="btn" type="button" (click)="closeForms()">{{ t('accounts.gmf.cancel') }}</button>
+                        </div>
+                      </form>
+                    } @else {
+                      <div class="flex flex-wrap gap-2">
+                        @if (movement.status !== 'notApplicable' && movement.status !== 'includedInBaseline') {
+                          <button [attr.data-testid]="'gmf-confirm-' + id" [class]="btn" type="button" (click)="openConfirm(movement)">
+                            {{ movement.confirmation.status === 'confirmed' ? t('accounts.gmf.confirm.correct') : t('accounts.gmf.confirm.open') }}
+                          </button>
+                          @if (movement.confirmation.status !== 'notCharged') {
+                            <button [attr.data-testid]="'gmf-not-charged-' + id" [class]="btn" type="button" [disabled]="busy() !== null" (click)="markNotCharged(movement)">
+                              {{ t('accounts.gmf.confirm.notCharged') }}
+                            </button>
+                          }
+                          @if (movement.confirmation.status !== 'pending') {
+                            <button [attr.data-testid]="'gmf-pending-' + id" [class]="btn" type="button" [disabled]="busy() !== null" (click)="markPending(movement)">
+                              {{ t('accounts.gmf.confirm.pending') }}
+                            </button>
+                          }
+                        }
+                        @if (movement.declaredExemption) {
+                          <button [attr.data-testid]="'gmf-exemption-remove-' + id" [class]="btn" type="button" [disabled]="busy() !== null" (click)="removeExemption(movement)">
+                            {{ t('accounts.gmf.exemption.remove') }}
+                          </button>
+                        } @else if (movement.status !== 'notApplicable') {
+                          <button [attr.data-testid]="'gmf-exemption-' + id" [class]="btn" type="button" (click)="openExemption(movement)">{{ t('accounts.gmf.exemption.open') }}</button>
+                        }
+                      </div>
+                      @if (errorFor('confirm-' + id) ?? errorFor('exemption-' + id); as message) {
+                        <p [attr.data-testid]="'gmf-action-error-' + id" class="m-0 text-[13px]" role="alert">{{ message }}</p>
+                      }
+                    }
+                  </li>
+                }
+              </ul>
+            }
+          </section>
+
+          <!-- Cobros sin movimiento original y reintegros -->
+          <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <section data-testid="gmf-charges" [class]="card" aria-labelledby="gmf-charges-title">
+              <h2 id="gmf-charges-title" class="m-0 text-[18px] font-bold">{{ t('accounts.gmf.charges.title') }}</h2>
+              <p class="m-0 text-[13px] text-ig-muted">{{ t('accounts.gmf.charges.hint') }}</p>
+              <ul class="m-0 flex list-none flex-col gap-2 p-0 text-[13px]">
+                @for (charge of d.charges; track charge.id) {
+                  <li [attr.data-testid]="'gmf-charge-' + charge.id" class="flex flex-wrap items-center justify-between gap-2 border-b border-ig-border pb-2 tabular-nums">
+                    <span>
+                      {{ charge.date | date: 'mediumDate' : 'UTC' : locale() }} · {{ charge.accountName ?? '—' }} ·
+                      <span class="font-bold">{{ t('accounts.gmf.confirmation.' + charge.status) }}</span>
+                      @if (charge.amount !== null) {
+                        {{ charge.amount | money: currency : moneyDigits(currency, charge.amount) : locale() }}
+                      }
+                      @if (charge.sourceTransactionId === null) {
+                        <span class="ml-1 rounded-full border border-dashed border-ig-border px-1.5 text-[11px] text-ig-muted">{{ t('accounts.gmf.charges.standalone') }}</span>
+                      }
+                    </span>
+                    @if (charge.sourceTransactionId === null) {
+                      <button [attr.data-testid]="'gmf-charge-delete-' + charge.id" [class]="btn" type="button" [disabled]="busy() !== null" (click)="removeCharge(charge.id)">
+                        {{ t('accounts.gmf.delete') }}
+                      </button>
+                    }
+                    @if (errorFor('charge-' + charge.id); as message) {
+                      <p class="m-0 w-full text-[13px]" role="alert">{{ message }}</p>
+                    }
+                  </li>
+                }
+              </ul>
+              @if (showChargeForm()) {
+                <form class="flex flex-col gap-3 border-t border-ig-border pt-3" [formGroup]="chargeForm" (ngSubmit)="submitCharge()">
+                  <div class="flex flex-col gap-1">
+                    <label for="gmf-charge-account" class="text-[13px]">{{ t('accounts.gmf.account') }}</label>
+                    <select id="gmf-charge-account" data-testid="gmf-charge-account" [class]="field" formControlName="accountId">
+                      @for (account of depositAccounts(); track account.id) {
+                        <option [ngValue]="account.id">{{ account.name }}</option>
+                      }
+                    </select>
+                  </div>
+                  <div class="flex flex-col gap-1">
+                    <label for="gmf-charge-amount" class="text-[13px]">{{ t('accounts.gmf.amount') }}</label>
+                    <input id="gmf-charge-amount" data-testid="gmf-charge-amount" [class]="field" formControlName="amount" appMoneyInput type="text" inputmode="decimal" autocomplete="off" />
+                  </div>
+                  <div class="flex flex-col gap-1">
+                    <label for="gmf-charge-date" class="text-[13px]">{{ t('accounts.gmf.date') }}</label>
+                    <app-date-picker data-testid="gmf-charge-date" inputId="gmf-charge-date" formControlName="date" [today]="today" [max]="today" />
+                  </div>
+                  <div class="flex flex-col gap-1">
+                    <label for="gmf-charge-note" class="text-[13px]">{{ t('accounts.gmf.note') }}</label>
+                    <input id="gmf-charge-note" [class]="field" formControlName="note" type="text" autocomplete="off" [maxlength]="noteMax" />
+                  </div>
+                  @if (errorFor('charge'); as message) {
+                    <p data-testid="gmf-charge-error" class="m-0 text-[13px]" role="alert">{{ message }}</p>
+                  }
+                  <div class="flex flex-wrap gap-2">
+                    <button data-testid="gmf-charge-save" [class]="primary" type="submit" [disabled]="busy() !== null">{{ t('accounts.gmf.save') }}</button>
+                    <button [class]="btn" type="button" (click)="closeForms()">{{ t('accounts.gmf.cancel') }}</button>
+                  </div>
+                </form>
+              } @else {
+                <button data-testid="gmf-charge-add" [class]="btn" type="button" (click)="openChargeForm()">{{ t('accounts.gmf.charges.add') }}</button>
+              }
+            </section>
+
+            <section data-testid="gmf-refunds" [class]="card" aria-labelledby="gmf-refunds-title">
+              <h2 id="gmf-refunds-title" class="m-0 inline-flex items-center gap-2 text-[18px] font-bold">
+                {{ t('accounts.gmf.refunds.title') }}
+                <app-info-tooltip [text]="t('accounts.gmf.help.refunds')" [label]="t('accounts.gmf.help.refundsLabel')" />
+              </h2>
+              <ul class="m-0 flex list-none flex-col gap-2 p-0 text-[13px]">
+                @for (refund of d.refunds; track refund.id) {
+                  <li [attr.data-testid]="'gmf-refund-' + refund.id" class="flex flex-wrap items-center justify-between gap-2 border-b border-ig-border pb-2 tabular-nums">
+                    <span>
+                      {{ refund.date | date: 'mediumDate' : 'UTC' : locale() }} · {{ refund.accountName ?? '—' }} ·
+                      <span class="font-bold">{{ t('accounts.gmf.refunds.status.' + refund.status) }}</span>
+                      {{ refund.amount | money: currency : moneyDigits(currency, refund.amount) : locale() }}
+                    </span>
+                    <span class="flex gap-2">
+                      <button [attr.data-testid]="'gmf-refund-edit-' + refund.id" [class]="btn" type="button" (click)="openRefund(refund)">{{ t('accounts.gmf.edit') }}</button>
+                      <button [attr.data-testid]="'gmf-refund-delete-' + refund.id" [class]="btn" type="button" [disabled]="busy() !== null" (click)="removeRefund(refund.id)">
+                        {{ t('accounts.gmf.delete') }}
+                      </button>
+                    </span>
+                    @if (errorFor('refund-' + refund.id); as message) {
+                      <p class="m-0 w-full text-[13px]" role="alert">{{ message }}</p>
+                    }
+                  </li>
+                }
+              </ul>
+              @if (refundEditing() !== null) {
+                <form class="flex flex-col gap-3 border-t border-ig-border pt-3" [formGroup]="refundForm" (ngSubmit)="submitRefund()">
+                  <div class="flex flex-col gap-1">
+                    <label for="gmf-refund-charge" class="text-[13px]">{{ t('accounts.gmf.refunds.charge') }}</label>
+                    <select id="gmf-refund-charge" data-testid="gmf-refund-charge" [class]="field" formControlName="gmfChargeId">
+                      <option [ngValue]="null">{{ t('accounts.gmf.refunds.noCharge') }}</option>
+                      @for (charge of confirmedCharges(); track charge.id) {
+                        <option [ngValue]="charge.id">
+                          {{ charge.date | date: 'mediumDate' : 'UTC' : locale() }} · {{ charge.accountName ?? '—' }} · {{ charge.amount ?? 0 | money: currency : moneyDigits(currency, charge.amount ?? 0) : locale() }}
+                        </option>
+                      }
+                    </select>
+                  </div>
+                  <div class="flex flex-col gap-1">
+                    <label for="gmf-refund-account" class="text-[13px]">{{ t('accounts.gmf.refunds.account') }}</label>
+                    <select id="gmf-refund-account" data-testid="gmf-refund-account" [class]="field" formControlName="accountId">
+                      @for (account of depositAccounts(); track account.id) {
+                        <option [ngValue]="account.id">{{ account.name }}</option>
+                      }
+                    </select>
+                  </div>
+                  <div class="flex flex-col gap-1">
+                    <label for="gmf-refund-amount" class="text-[13px]">{{ t('accounts.gmf.amount') }}</label>
+                    <input id="gmf-refund-amount" data-testid="gmf-refund-amount" [class]="field" formControlName="amount" appMoneyInput type="text" inputmode="decimal" autocomplete="off" />
+                  </div>
+                  <fieldset class="m-0 flex flex-wrap gap-2 border-0 p-0">
+                    <legend class="mb-1 p-0 text-[13px]">{{ t('accounts.gmf.refunds.statusLabel') }}</legend>
+                    @for (option of ['received', 'expected']; track option) {
+                      <label class="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-ig-border px-3 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ig-accent">
+                        <input type="radio" class="accent-ig-accent" formControlName="status" [value]="option" [attr.data-testid]="'gmf-refund-status-' + option" />
+                        {{ t('accounts.gmf.refunds.status.' + option) }}
+                      </label>
+                    }
+                  </fieldset>
+                  <div class="flex flex-col gap-1">
+                    <label for="gmf-refund-date" class="text-[13px]">{{ t('accounts.gmf.date') }}</label>
+                    <app-date-picker data-testid="gmf-refund-date" inputId="gmf-refund-date" formControlName="date" [today]="today" />
+                  </div>
+                  <div class="flex flex-col gap-1">
+                    <label for="gmf-refund-note" class="text-[13px]">{{ t('accounts.gmf.note') }}</label>
+                    <input id="gmf-refund-note" [class]="field" formControlName="note" type="text" autocomplete="off" [maxlength]="noteMax" />
+                  </div>
+                  <p class="m-0 text-[12px] text-ig-muted">{{ t('accounts.gmf.refunds.formHint') }}</p>
+                  @if (errorFor('refund'); as message) {
+                    <p data-testid="gmf-refund-error" class="m-0 text-[13px]" role="alert">{{ message }}</p>
+                  }
+                  <div class="flex flex-wrap gap-2">
+                    <button data-testid="gmf-refund-save" [class]="primary" type="submit" [disabled]="busy() !== null">{{ t('accounts.gmf.save') }}</button>
+                    <button [class]="btn" type="button" (click)="closeForms()">{{ t('accounts.gmf.cancel') }}</button>
+                  </div>
+                </form>
+              } @else {
+                <button data-testid="gmf-refund-add" [class]="btn" type="button" (click)="openRefund(null)">{{ t('accounts.gmf.refunds.add') }}</button>
+              }
+            </section>
+          </div>
+
+          <!-- Parámetros con su fuente -->
+          <section data-testid="gmf-parameters" [class]="card" aria-labelledby="gmf-parameters-title">
+            <h2 id="gmf-parameters-title" class="m-0 text-[18px] font-bold">{{ t('accounts.gmf.parameters.title') }}</h2>
+            @if (!d.parameters.available) {
+              <p data-testid="gmf-parameters-missing" class="m-0 border-l-2 border-ig-warning pl-3 text-[13px] font-bold">
+                {{ t('accounts.gmf.parameters.missing', { codes: d.parameters.missing.join(', ') }) }}
+              </p>
+            }
+            <dl class="m-0 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-[13px] tabular-nums sm:max-w-[520px]">
+              <dt class="text-ig-muted">{{ t('accounts.gmf.parameters.rate') }}</dt>
+              <dd class="m-0 text-right font-bold" data-testid="gmf-parameter-rate">
+                @if (d.parameters.rate !== null) {
+                  {{ d.parameters.rate * 1000 | number: '1.0-2' : locale() }} ‰
+                } @else {
+                  {{ t('accounts.gmf.unknownValue') }}
+                }
+              </dd>
+              <dt class="text-ig-muted">{{ t('accounts.gmf.parameters.uvt') }}</dt>
+              <dd class="m-0 text-right font-bold" data-testid="gmf-parameter-uvt">
+                @if (d.parameters.uvt !== null) {
+                  {{ d.parameters.uvt | money: currency : moneyDigits(currency, d.parameters.uvt) : locale() }}
+                } @else {
+                  {{ t('accounts.gmf.unknownValue') }}
+                }
+              </dd>
+              <dt class="text-ig-muted">{{ t('accounts.gmf.parameters.general', { uvt: (d.parameters.generalLimitUvt ?? '—') }) }}</dt>
+              <dd class="m-0 text-right font-bold" data-testid="gmf-parameter-general">
+                @if (d.parameters.generalLimit !== null) {
+                  {{ d.parameters.generalLimit | money: currency : moneyDigits(currency, d.parameters.generalLimit) : locale() }}
+                } @else {
+                  {{ t('accounts.gmf.unknownValue') }}
+                }
+              </dd>
+              <dt class="text-ig-muted">{{ t('accounts.gmf.parameters.special', { uvt: (d.parameters.specialLimitUvt ?? '—') }) }}</dt>
+              <dd class="m-0 text-right font-bold" data-testid="gmf-parameter-special">
+                @if (d.parameters.specialLimit !== null) {
+                  {{ d.parameters.specialLimit | money: currency : moneyDigits(currency, d.parameters.specialLimit) : locale() }}
+                } @else {
+                  {{ t('accounts.gmf.unknownValue') }}
+                }
+              </dd>
+            </dl>
+            @if (d.parameters.sources.length) {
+              <ul class="m-0 flex list-none flex-col gap-1 p-0 text-[12px] text-ig-muted">
+                @for (source of d.parameters.sources; track source.id) {
+                  <li>
+                    {{ source.code }}: {{ source.sourceReference }}
+                    @if (source.sourceUrl) {
+                      · <a class="text-ig-text underline-offset-2" [href]="source.sourceUrl" target="_blank" rel="noopener noreferrer">{{ t('accounts.gmf.parameters.source') }}</a>
+                    }
+                  </li>
+                }
+              </ul>
+            }
+          </section>
+
+          <!-- Titulares -->
+          <section data-testid="gmf-holders" [class]="card" aria-labelledby="gmf-holders-title">
+            <h2 id="gmf-holders-title" class="m-0 inline-flex items-center gap-2 text-[18px] font-bold">
+              {{ t('accounts.gmf.holders.title') }}
+              <app-info-tooltip [text]="t('accounts.gmf.help.holders')" [label]="t('accounts.gmf.help.holdersLabel')" />
+            </h2>
+            <ul class="m-0 flex list-none flex-col gap-2 p-0 text-[13px]">
+              @for (holder of d.holders; track holder.id) {
+                <li [attr.data-testid]="'gmf-holder-' + holder.id" class="flex flex-wrap items-center justify-between gap-2 border-b border-ig-border pb-2">
+                  <span>
+                    <span class="font-bold">{{ holderLabel(holder) }}</span>
+                    · {{ t('accounts.gmf.holders.registered.' + (holder.allExemptAccountsRegistered === true ? 'yes' : holder.allExemptAccountsRegistered === false ? 'no' : 'unknown')) }}
+                  </span>
+                  <span class="flex gap-2">
+                    <button [attr.data-testid]="'gmf-holder-edit-' + holder.id" [class]="btn" type="button" (click)="openHolder(holder)">{{ t('accounts.gmf.edit') }}</button>
+                    <button [attr.data-testid]="'gmf-holder-delete-' + holder.id" [class]="btn" type="button" [disabled]="busy() !== null" (click)="removeHolder(holder.id)">
+                      {{ t('accounts.gmf.delete') }}
+                    </button>
+                  </span>
+                  @if (errorFor('holder-' + holder.id); as message) {
+                    <p class="m-0 w-full text-[13px]" role="alert">{{ message }}</p>
+                  }
+                </li>
+              }
+            </ul>
+            @if (holderEditing() !== null) {
+              <form class="flex flex-col gap-3 border-t border-ig-border pt-3" [formGroup]="holderForm" (ngSubmit)="submitHolder()">
+                <div class="flex flex-col gap-1">
+                  <label for="gmf-holder-name" class="text-[13px]">{{ t('accounts.gmf.holders.name') }}</label>
+                  <input id="gmf-holder-name" data-testid="gmf-holder-name" [class]="field" formControlName="name" type="text" autocomplete="off" [maxlength]="holderNameMax" />
+                  <p class="m-0 text-[12px] text-ig-muted">{{ t('accounts.gmf.holders.privacy') }}</p>
+                </div>
+                <label class="inline-flex min-h-11 items-center gap-2 text-[13px]">
+                  <input type="checkbox" class="accent-ig-accent" formControlName="isSelf" data-testid="gmf-holder-self" />
+                  {{ t('accounts.gmf.holders.isSelf') }}
+                </label>
+                <div class="flex flex-col gap-1">
+                  <label for="gmf-holder-registered" class="text-[13px]">{{ t('accounts.gmf.holders.registeredLabel') }}</label>
+                  <select id="gmf-holder-registered" data-testid="gmf-holder-registered" [class]="field" formControlName="registered">
+                    @for (option of ['unknown', 'yes', 'no']; track option) {
+                      <option [ngValue]="option">{{ t('accounts.gmf.holders.registered.' + option) }}</option>
+                    }
+                  </select>
+                </div>
+                @if (errorFor('holder'); as message) {
+                  <p data-testid="gmf-holder-error" class="m-0 text-[13px]" role="alert">{{ message }}</p>
+                }
+                <div class="flex flex-wrap gap-2">
+                  <button data-testid="gmf-holder-save" [class]="primary" type="submit" [disabled]="busy() !== null">{{ t('accounts.gmf.save') }}</button>
+                  <button [class]="btn" type="button" (click)="closeForms()">{{ t('accounts.gmf.cancel') }}</button>
+                </div>
+              </form>
+            } @else {
+              <button data-testid="gmf-holder-add" [class]="btn" type="button" (click)="openHolder(null)">{{ t('accounts.gmf.holders.add') }}</button>
+            }
+          </section>
+
+          <!-- Pendientes de confirmar (12 meses) -->
+          @if (pending(); as p) {
+            <section data-testid="gmf-pending" [class]="card" aria-labelledby="gmf-pending-title">
+              <h2 id="gmf-pending-title" class="m-0 text-[18px] font-bold">{{ t('accounts.gmf.pending.title') }}</h2>
+              <p class="m-0 text-[13px] text-ig-muted tabular-nums">
+                {{ t(p.items.length === 1 ? 'accounts.gmf.pending.summaryOne' : 'accounts.gmf.pending.summary', { count: p.items.length, amount: (p.pendingEstimatedGmf | money: currency : moneyDigits(currency, p.pendingEstimatedGmf) : locale()) }) }}
+                @if (p.unknownCount > 0) {
+                  · {{ t('accounts.gmf.totals.unknownCount', { count: p.unknownCount }) }}
+                }
+              </p>
+              @if (p.items.length) {
+                <ul class="m-0 flex list-none flex-col gap-1 p-0 text-[13px] tabular-nums">
+                  @for (item of p.items; track item.transactionId) {
+                    <li [attr.data-testid]="'gmf-pending-' + item.transactionId" class="flex flex-wrap justify-between gap-2">
+                      <span>{{ item.date | date: 'mediumDate' : 'UTC' : locale() }} · {{ movementName(item) }} · {{ item.accountName ?? '—' }}</span>
+                      <span class="font-bold">
+                        @if (item.estimatedGmf !== null) {
+                          {{ item.estimatedGmf | money: currency : moneyDigits(currency, item.estimatedGmf) : locale() }}
+                        } @else {
+                          {{ t('accounts.gmf.unknownValue') }}
+                        }
+                      </span>
+                    </li>
+                  }
+                </ul>
+              }
+            </section>
+          }
+        }
+      }
+    }
+  </div>
+</div>

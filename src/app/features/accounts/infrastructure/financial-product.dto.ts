@@ -104,6 +104,20 @@ export interface DebitBreakdownDto {
   transfers: number;
   cardPayments: number;
   charges: number;
+  taxes?: number | null;
+}
+
+/** Fase 09: bloque `gmf` del estado de bajo monto. */
+export interface LowAmountGmfDto {
+  treatment: string;
+  operationalDebits?: number | null;
+  taxEligibleDebits?: number | null;
+  gmfCharged: number;
+  estimatedGmf: number;
+  specialExemptionLimit?: number | null;
+  specialExemptionRemaining?: number | null;
+  operationalRemaining?: number | null;
+  isComplete: boolean;
 }
 
 export interface LowAmountDebitsDto {
@@ -160,6 +174,7 @@ export interface LowAmountStatusDto {
   movements?: LowAmountMovementDto[] | null;
   baseline?: DebitBaselineDto | null;
   alerts?: LowAmountAlertDto[] | null;
+  gmf?: LowAmountGmfDto | null;
 }
 
 /** `lowAmount` de una cuenta en `GET /accounts`. */

@@ -112,7 +112,9 @@
       "received": "{{amount}} received",
       "installments": "{{count}} installments",
       "advance": "Card advance",
-      "advanceFee": "Advance fee"
+      "advanceFee": "Advance fee",
+      "gmfCharge": "GMF tax (4×1000)",
+      "gmfRefund": "GMF refund"
     },
     "cushionSheet": {
       "titleFirst": "Choose your cushion",
@@ -183,7 +185,8 @@
       "totalDebt": "Total debt",
       "cashFlow": "Cash flow",
       "cashFlowDetail": "In {{inflow}} · Out {{outflow}}",
-      "totalDebtEstimated": "Includes {{amount}} of unconfirmed estimated interest"
+      "totalDebtEstimated": "Includes {{amount}} of unconfirmed estimated interest",
+      "cashFlowTaxes": "Includes GMF {{taxes}} · refunds {{refunds}}"
     },
     "tooltips": {
       "open": "What {{name}} means",

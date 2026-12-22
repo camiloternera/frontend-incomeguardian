@@ -11,6 +11,14 @@
           {{ t('accounts.list.subtitle') }}
         </p>
       </div>
+      <div class="flex flex-wrap items-center gap-2">
+      <a
+        data-testid="open-gmf"
+        class="inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg border border-ig-border px-5 text-[14px] font-bold text-ig-text no-underline hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+        routerLink="gmf"
+      >
+        {{ t('accounts.gmf.openLink') }}
+      </a>
       <a
         data-testid="new-account"
         class="min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg border border-ig-accent bg-ig-accent px-5 text-[14px] font-bold text-ig-on-accent no-underline focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
@@ -20,6 +28,7 @@
         <svg lucidePlus [size]="18" aria-hidden="true"></svg>
         {{ t('accounts.list.create') }}
       </a>
+      </div>
     </header>
 
     <div

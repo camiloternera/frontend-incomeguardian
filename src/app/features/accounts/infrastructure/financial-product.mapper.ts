@@ -197,6 +197,7 @@ export function toLowAmountStatus(dto: LowAmountStatusDto): LowAmountStatus {
             transfers: debits.breakdown?.transfers ?? 0,
             cardPayments: debits.breakdown?.cardPayments ?? 0,
             charges: debits.breakdown?.charges ?? 0,
+            taxes: debits.breakdown?.taxes ?? 0,
           },
         }
       : null,
@@ -231,5 +232,18 @@ export function toLowAmountStatus(dto: LowAmountStatusDto): LowAmountStatus {
         }
       : null,
     alerts: (dto.alerts ?? []).map(toAlert),
+    gmf: dto.gmf
+      ? {
+          treatment: dto.gmf.treatment,
+          operationalDebits: dto.gmf.operationalDebits ?? null,
+          taxEligibleDebits: dto.gmf.taxEligibleDebits ?? null,
+          gmfCharged: dto.gmf.gmfCharged,
+          estimatedGmf: dto.gmf.estimatedGmf,
+          specialExemptionLimit: dto.gmf.specialExemptionLimit ?? null,
+          specialExemptionRemaining: dto.gmf.specialExemptionRemaining ?? null,
+          operationalRemaining: dto.gmf.operationalRemaining ?? null,
+          isComplete: dto.gmf.isComplete,
+        }
+      : null,
   };
 }

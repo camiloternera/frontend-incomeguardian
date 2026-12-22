@@ -261,6 +261,61 @@
                 </section>
               </div>
 
+              <!-- Fase 09: exención tributaria del GMF (65 UVT), independiente del límite operativo de débitos -->
+              @if (s.gmf; as g) {
+                <section data-testid="low-amount-gmf" class="flex flex-col gap-3 rounded-lg border border-ig-border bg-ig-surface px-4 py-4 sm:px-6" aria-labelledby="low-amount-gmf-title">
+                  <h2 id="low-amount-gmf-title" class="m-0 inline-flex items-center gap-2 text-[18px] font-bold">
+                    {{ t('accounts.lowAmount.gmf.title') }}
+                    <app-info-tooltip [text]="t('accounts.lowAmount.gmf.help')" [label]="t('accounts.lowAmount.gmf.helpLabel')" />
+                  </h2>
+                  <p class="m-0 text-[13px] text-ig-muted">{{ t('accounts.lowAmount.gmf.independent') }}</p>
+                  <dl class="m-0 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-[13px] tabular-nums sm:max-w-[560px]">
+                    <dt class="text-ig-muted">{{ t('accounts.lowAmount.gmf.treatment') }}</dt>
+                    <dd class="m-0 text-right font-bold" data-testid="low-amount-gmf-treatment">{{ t('accounts.gmf.treatments.' + gmfTreatment(g.treatment)) }}</dd>
+                    <dt class="text-ig-muted">{{ t('accounts.lowAmount.gmf.taxLimit') }}</dt>
+                    <dd class="m-0 text-right font-bold" data-testid="low-amount-gmf-limit">
+                      @if (g.specialExemptionLimit !== null) {
+                        {{ g.specialExemptionLimit | money: s.currency : moneyDigits(s.currency, g.specialExemptionLimit) : locale() }}
+                      } @else {
+                        {{ t('accounts.gmf.unknownValue') }}
+                      }
+                    </dd>
+                    <dt class="text-ig-muted">{{ t('accounts.lowAmount.gmf.taxEligible') }}</dt>
+                    <dd class="m-0 text-right" data-testid="low-amount-gmf-eligible">
+                      @if (g.taxEligibleDebits !== null) {
+                        {{ g.taxEligibleDebits | money: s.currency : moneyDigits(s.currency, g.taxEligibleDebits) : locale() }}
+                      } @else {
+                        {{ t('accounts.gmf.unknownValue') }}
+                      }
+                    </dd>
+                    <dt class="text-ig-muted">{{ t('accounts.lowAmount.gmf.taxRemaining') }}</dt>
+                    <dd class="m-0 text-right font-bold" data-testid="low-amount-gmf-remaining">
+                      @if (g.specialExemptionRemaining !== null) {
+                        {{ g.specialExemptionRemaining | money: s.currency : moneyDigits(s.currency, g.specialExemptionRemaining) : locale() }}
+                      } @else {
+                        {{ t('accounts.gmf.unknownValue') }}
+                      }
+                    </dd>
+                    <dt class="text-ig-muted">{{ t('accounts.lowAmount.gmf.charged') }}</dt>
+                    <dd class="m-0 text-right" data-testid="low-amount-gmf-charged">{{ g.gmfCharged | money: s.currency : moneyDigits(s.currency, g.gmfCharged) : locale() }}</dd>
+                    <dt class="text-ig-muted">{{ t('accounts.lowAmount.gmf.estimated') }}</dt>
+                    <dd class="m-0 text-right">{{ g.estimatedGmf | money: s.currency : moneyDigits(s.currency, g.estimatedGmf) : locale() }}</dd>
+                    <dt class="text-ig-muted">{{ t('accounts.lowAmount.gmf.operationalRemaining') }}</dt>
+                    <dd class="m-0 text-right" data-testid="low-amount-gmf-operational">
+                      @if (g.operationalRemaining !== null) {
+                        {{ g.operationalRemaining | money: s.currency : moneyDigits(s.currency, g.operationalRemaining) : locale() }}
+                      } @else {
+                        {{ t('accounts.gmf.unknownValue') }}
+                      }
+                    </dd>
+                  </dl>
+                  @if (!g.isComplete) {
+                    <p data-testid="low-amount-gmf-incomplete" class="m-0 border-l-2 border-ig-warning pl-3 text-[13px] font-bold">{{ t('accounts.lowAmount.gmf.incomplete') }}</p>
+                  }
+                  <a class="self-start text-[13px] text-ig-text underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-ig-accent" routerLink="/accounts/gmf">{{ t('accounts.gmf.openLink') }}</a>
+                </section>
+              }
+
               <!-- Completitud de la información y acumulado previo -->
               <section data-testid="information-section" class="flex flex-col gap-3 rounded-lg border border-ig-border px-4 py-4 sm:px-6" aria-labelledby="information-title">
                 <h2 id="information-title" class="m-0 inline-flex items-center gap-1 text-[16px] font-bold">

@@ -25,6 +25,9 @@ const loadFinancing = () =>
 const loadLowAmount = () =>
   import('./presentation/pages/low-amount/low-amount-page.component').then((m) => m.LowAmountPageComponent);
 
+/** El GMF (4×1000) de todas las cuentas en un mes (fase 09), con su mes en `?month=YYYY-MM`. */
+const loadGmf = () => import('./presentation/pages/gmf/gmf-page.component').then((m) => m.GmfPageComponent);
+
 export const accountsRoutes: Routes = [
   {
     path: '',
@@ -38,6 +41,7 @@ export const accountsRoutes: Routes = [
           { path: ':id/edit', loadComponent: loadPanel },
         ],
       },
+      { path: 'gmf', loadComponent: loadGmf },
       { path: ':id/statement', loadComponent: loadStatement },
       { path: ':id/financing', loadComponent: loadFinancing },
       { path: ':id/low-amount', loadComponent: loadLowAmount },

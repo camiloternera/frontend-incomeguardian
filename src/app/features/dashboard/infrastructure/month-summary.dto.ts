@@ -47,6 +47,8 @@ export interface CashFlowDto {
   toCushion: number;
   fromCushion: number;
   cardAdvances: number;
+  taxes?: number | null;
+  taxRefunds?: number | null;
   outflow: number;
   net: number;
   inflow: number;

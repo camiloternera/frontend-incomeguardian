@@ -301,6 +301,32 @@ describe('TransactionPanelComponent', () => {
     expect(fakes.transactions.lastUpdate).toMatchObject({ id: 2, draft: { amount: 2000 } });
   });
 
+  it('asks again for the GMF charge action after a rejected choice, so another option can be picked', async () => {
+    fakes.transactions.transactions.unshift(transaction(41, 'expense', 1000, { fromAccountId: 3, categoryId: 1, description: 'Pago' }));
+    const realUpdate = fakes.transactions.update.bind(fakes.transactions);
+    const update = vi
+      .spyOn(fakes.transactions, 'update')
+      .mockImplementationOnce(() => throwError(() => new TransactionError('Elige', TransactionErrorCode.GmfChargeActionRequired)))
+      .mockImplementationOnce(() => throwError(() => new TransactionError('Tiene reintegros', TransactionErrorCode.GmfChargeHasRefunds)))
+      .mockImplementationOnce(() => throwError(() => new TransactionError('Elige', TransactionErrorCode.GmfChargeActionRequired)))
+      .mockImplementation(realUpdate);
+    const { harness, element } = await open('/transactions/41/edit');
+    type(element, 'transaction-description', 'Pago editado');
+
+    submit(element);
+    await settle(harness);
+    query<HTMLButtonElement>(element, 'panel-gmf-remove')!.click();
+    await settle(harness);
+    // El backend rechazó «eliminar»: la decisión se olvida y el próximo guardado vuelve a preguntar.
+    expect(query(element, 'panel-gmf-keep')).toBeNull();
+    submit(element);
+    await settle(harness);
+    query<HTMLButtonElement>(element, 'panel-gmf-keep')!.click();
+    await settle(harness);
+
+    expect(update.mock.calls.map(([, draft]) => draft.gmfChargeAction ?? null)).toEqual([null, 'remove', null, 'keep']);
+  });
+
   it('review A4: preserves the stored amount when only the description changes', async () => {
     fakes.transactions.transactions.unshift(
       transaction(31, 'expense', 120.456, { fromAccountId: 8, categoryId: 1 }),

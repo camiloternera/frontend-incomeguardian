@@ -15,6 +15,8 @@ describe('Transaction filters review regressions', () => {
   let emissions: TransactionFilterValues[];
 
   beforeEach(async () => {
+    // Otra prueba del mismo worker puede dejar guardado otro idioma, y el bloque traducido no se renderizaría.
+    localStorage.clear();
     await TestBed.configureTestingModule({
       imports: [TransactionFiltersComponent, translocoTesting()],
     }).compileComponents();

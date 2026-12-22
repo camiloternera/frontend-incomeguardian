@@ -22,6 +22,7 @@ import {
   GetBudgetPlanImpactUseCase,
   GetCardReferenceRateUseCase,
   GetLowAmountImpactUseCase,
+  GetGmfPreviewUseCase,
 } from './application/transaction-use-cases';
 import {
   CardReferenceRateRepository,
@@ -31,10 +32,12 @@ import {
   TransactionBudgetImpactRepository,
   TransactionCategoryOptionsRepository,
   TransactionLowAmountImpactRepository,
+  TransactionGmfPreviewRepository,
   TransactionRepository,
 } from './domain/transaction.repository';
 import { TransactionBudgetImpactHttpRepository } from './infrastructure/transaction-budget-impact-http.repository';
 import { TransactionLowAmountImpactHttpRepository } from './infrastructure/transaction-low-amount-impact-http.repository';
+import { TransactionGmfPreviewHttpRepository } from './infrastructure/transaction-gmf-preview-http.repository';
 import {
   CardReferenceRateHttpRepository,
   ExchangeRateHttpRepository,
@@ -68,6 +71,7 @@ export const TRANSACTION_USE_CASES: Provider[] = [
   GetBudgetPlanImpactUseCase,
   GetCardReferenceRateUseCase,
   GetLowAmountImpactUseCase,
+  GetGmfPreviewUseCase,
 ];
 
 /**
@@ -84,6 +88,7 @@ export function provideTransactions(): Provider[] {
     { provide: TransactionBudgetImpactRepository, useClass: TransactionBudgetImpactHttpRepository },
     { provide: CardReferenceRateRepository, useClass: CardReferenceRateHttpRepository },
     { provide: TransactionLowAmountImpactRepository, useClass: TransactionLowAmountImpactHttpRepository },
+    { provide: TransactionGmfPreviewRepository, useClass: TransactionGmfPreviewHttpRepository },
     ...TRANSACTION_USE_CASES,
   ];
 }

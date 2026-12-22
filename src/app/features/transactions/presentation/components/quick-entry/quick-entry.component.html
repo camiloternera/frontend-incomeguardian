@@ -240,6 +240,9 @@
       <!-- Impacto en depósitos de bajo monto: informativo, nunca bloquea guardar -->
       <app-low-amount-impact [request]="lowAmountImpactRequest()" />
 
+      <!-- GMF (4×1000) estimado (fase 09): informativo; permite confirmar el cobro real al guardar -->
+      <app-gmf-preview idPrefix="quick-gmf" [request]="gmfPreviewRequest()" [(choice)]="gmfChoice" />
+
       @if (showNoInterestPrompt()) {
         <div
           data-testid="quick-no-interest-prompt"

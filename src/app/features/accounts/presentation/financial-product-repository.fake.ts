@@ -115,7 +115,7 @@ export function sampleLowAmountStatus(overrides: Partial<LowAmountStatus> = {}):
       total: 10000000,
       maximumMonthlyDebits: 11024727,
       usage: { limit: 11024727, used: 10000000, remaining: 1024727, excess: 0, usedPercent: 90.71, level: 'near' },
-      breakdown: { expenses: 4000000, transfers: 4500000, cardPayments: 500000, charges: 0 },
+      breakdown: { expenses: 4000000, transfers: 4500000, cardPayments: 500000, charges: 0, taxes: 0 },
     },
     movements: [
       {
@@ -143,6 +143,7 @@ export function sampleLowAmountStatus(overrides: Partial<LowAmountStatus> = {}):
     ],
     baseline: { id: 4, year: 2026, month: 12, amount: 1000000, referenceDate: '2026-12-05', note: null },
     alerts: [{ code: 'LOW_AMOUNT_DEBITS_NEAR', limit: 'debits', level: 'near', message: 'Debits near the limit' }],
+    gmf: null,
     ...overrides,
   };
 }

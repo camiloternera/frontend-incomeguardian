@@ -103,6 +103,8 @@ import {
   previewDestinationAmount,
   roundAwayFromZero,
   financingCardId,
+  GmfChargeAction,
+  TransactionGmfChoice,
 } from '../../../domain/transaction';
 import {
   ACCOUNT_ERROR_CODES,
@@ -128,6 +130,8 @@ import { BudgetPlanImpactRequest } from '../../../domain/budget-plan-impact';
 import { BudgetPlanImpactComponent } from '../budget-plan-impact/budget-plan-impact.component';
 import { LowAmountImpactRequest } from '../../../domain/low-amount-impact';
 import { LowAmountImpactComponent } from '../low-amount-impact/low-amount-impact.component';
+import { GmfPreviewComponent } from '../gmf-preview/gmf-preview.component';
+import { GmfPreviewRequest } from '../../../domain/gmf-preview';
 
 /** Estado de una lista de opciones que se carga aparte del formulario. */
 type OptionsStatus = 'loading' | 'ready' | 'error';
@@ -232,6 +236,7 @@ const TYPE_ORDER: readonly TransactionType[] = ['expense', 'income', 'transfer']
     ReopenPeriodButtonComponent,
     BudgetPlanImpactComponent,
     LowAmountImpactComponent,
+    GmfPreviewComponent,
   ],
   templateUrl: './transaction-panel.component.html',
 })
@@ -896,6 +901,33 @@ export class TransactionPanelComponent {
       excludeTransactionId: this.editing()?.id ?? null,
     };
   });
+
+  /**
+   * Fase 09: movimiento para la estimación del GMF (gastos y transferencias; un ingreso no es disposición). El backend
+   * decide si aplica según la cuenta. Nunca bloquea el guardado.
+   */
+  protected readonly gmfPreviewRequest = computed<GmfPreviewRequest | null>(() =>
+    this.type() === 'income' ? null : this.lowAmountImpactRequest(),
+  );
+  /** Fase 09: GMF que se confirma al guardar; null = no se toca (queda estimado o como estaba). */
+  protected readonly gmfChoice = signal<TransactionGmfChoice | null>(null);
+  /** Fase 09: GMF ya confirmado del movimiento que se edita, formateado; null si no tiene. */
+  protected readonly gmfConfirmedText = computed(() => {
+    const amount = this.editing()?.gmfConfirmedAmount;
+
+    return amount == null ? null : formatMoney(amount, 'COP', this.locale());
+  });
+  /** Fase 09: el backend pidió decidir qué pasa con el GMF confirmado del movimiento que se edita. */
+  protected readonly askingGmfAction = signal(false);
+  /** Fase 09: acción elegida para el GMF confirmado al editar; solo se envía tras la pregunta. */
+  private readonly gmfChargeAction = signal<GmfChargeAction | null>(null);
+
+  /** «Conservar» o «eliminar» el GMF confirmado: guarda de nuevo con esa decisión. */
+  protected chooseGmfAction(action: 'keep' | 'remove'): void {
+    this.gmfChargeAction.set(action);
+    this.askingGmfAction.set(false);
+    this.submit();
+  }
 
   /** Muestra todos los meses del impacto en el presupuesto, no solo los primeros. */
   protected readonly showAllBudgetImpact = signal(false);
@@ -1901,10 +1933,15 @@ export class TransactionPanelComponent {
   private draft(): TransactionDraft {
     const value = this.form.getRawValue();
     const editing = this.editing();
+    const gmf = this.type() === 'income' ? null : this.gmfChoice();
+    const gmfChargeAction = editing ? this.gmfChargeAction() : null;
     const base = {
       amount: editing && value.amount === this.filledAmountText ? editing.amount : parseAmount(value.amount),
       date: toUtcIso(value.date),
       description: value.description,
+      // Fase 09: solo viajan si se eligieron.
+      ...(gmf ? { gmf } : {}),
+      ...(gmfChargeAction ? { gmfChargeAction } : {}),
     };
 
     switch (this.type()) {
@@ -2054,6 +2091,18 @@ export class TransactionPanelComponent {
     // el mensaje lo explica y el próximo envío cuenta como un movimiento nuevo.
     if (code === TransactionErrorCode.IdempotencyConflict) {
       this.idempotencyKey = newIdempotencyKey();
+    }
+
+    // Fase 09: el movimiento tiene GMF confirmado; se pregunta qué hacer con el cobro y se vuelve a guardar.
+    if (code === TransactionErrorCode.GmfChargeActionRequired && this.editing()) {
+      this.askingGmfAction.set(true);
+      return;
+    }
+
+    // Si se rechazó el guardado con una acción ya elegida (p. ej. el cobro tiene reintegros), se olvida: el próximo
+    // guardado vuelve a preguntar y el usuario puede elegir otra opción en vez de repetir la misma falla.
+    if (this.gmfChargeAction() !== null) {
+      this.gmfChargeAction.set(null);
     }
 
     if (code === TransactionErrorCode.PeriodClosed) {

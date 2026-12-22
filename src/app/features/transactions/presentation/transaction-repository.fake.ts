@@ -23,6 +23,7 @@ import {
   TransactionType,
   UNCATEGORIZED_FILTER,
   previewDestinationAmount,
+  GmfChargeAction,
 } from '../domain/transaction';
 import {
   CardReferenceRateRepository,
@@ -31,11 +32,13 @@ import {
   TransactionAccountOptionsRepository,
   TransactionBudgetImpactRepository,
   TransactionLowAmountImpactRepository,
+  TransactionGmfPreviewRepository,
   TransactionCategoryOptionsRepository,
   TransactionRepository,
 } from '../domain/transaction.repository';
 import { BudgetPlanImpactItem, BudgetPlanImpactRequest } from '../domain/budget-plan-impact';
 import { LowAmountImpactItem, LowAmountImpactRequest } from '../domain/low-amount-impact';
+import { GmfPreview, GmfPreviewRequest } from '../domain/gmf-preview';
 import { CardReferenceRate } from '../domain/financing-terms';
 import { TransactionError, TransactionErrorCode } from '../domain/transaction-error';
 import { transactionsRoutes } from '../transactions.routes';
@@ -381,12 +384,22 @@ export class FakeTransactionRepository extends TransactionRepository {
     });
   }
 
-  remove(id: number): Observable<void> {
+  /** Fase 09: acción sobre el GMF de cada eliminación pedida, en orden (null sin acción). */
+  readonly removedGmfActions: (GmfChargeAction | null)[] = [];
+
+  remove(id: number, gmfCharge?: GmfChargeAction | null): Observable<void> {
     this.removed.push(id);
+    this.removedGmfActions.push(gmfCharge ?? null);
 
     return respond(this, () => {
-      if (!this.transactions.some((item) => item.id === id)) {
+      const found = this.transactions.find((item) => item.id === id);
+
+      if (!found) {
         throw new TransactionError('Not found', TransactionErrorCode.NotFound);
+      }
+      // Fase 09: como el backend, un GMF confirmado exige decidir qué pasa con el cobro.
+      if (found.gmfConfirmedAmount != null && !gmfCharge) {
+        throw new TransactionError('GMF action required', TransactionErrorCode.GmfChargeActionRequired);
       }
 
       this.transactions = this.transactions.filter((item) => item.id !== id);
@@ -573,6 +586,20 @@ export class FakeTransactionBudgetImpactRepository extends TransactionBudgetImpa
   }
 }
 
+/** GMF estimado en memoria (fase 09): devuelve `result` (null = sin estimación) y anota cada consulta. */
+export class FakeTransactionGmfPreviewRepository extends TransactionGmfPreviewRepository {
+  result: GmfPreview | null = null;
+  failWith: unknown = null;
+  requests: GmfPreviewRequest[] = [];
+
+  preview(request: GmfPreviewRequest): Observable<GmfPreview> {
+    this.requests.push(request);
+    const error = this.failWith ?? (this.result ? null : new Error('no preview'));
+
+    return error ? throwError(() => error) : of({ ...this.result! });
+  }
+}
+
 /** Impacto en depósitos de bajo monto en memoria: devuelve `items` y anota cada consulta. */
 export class FakeTransactionLowAmountImpactRepository extends TransactionLowAmountImpactRepository {
   items: LowAmountImpactItem[] = [];
@@ -614,6 +641,8 @@ export class TransactionFakes {
   readonly referenceRates = new FakeCardReferenceRateRepository();
   /** Impacto en depósitos de bajo monto (fase 08); ninguna cuenta de bajo monto por defecto. */
   readonly lowAmountImpact = new FakeTransactionLowAmountImpactRepository();
+  /** GMF estimado (fase 09); sin estimación por defecto (el aviso no aparece). */
+  readonly gmfPreview = new FakeTransactionGmfPreviewRepository();
   /** El cierre de períodos que usa la nota de fecha cerrada del formulario. */
   readonly periods = new FakePeriodRepository();
 }
@@ -638,6 +667,7 @@ export function fakeTransactionsRoutes(fakes = new TransactionFakes()): Routes {
             { provide: TransactionBudgetImpactRepository, useValue: fakes.budgetImpact },
             { provide: CardReferenceRateRepository, useValue: fakes.referenceRates },
             { provide: TransactionLowAmountImpactRepository, useValue: fakes.lowAmountImpact },
+            { provide: TransactionGmfPreviewRepository, useValue: fakes.gmfPreview },
             ...provideFakePeriods(fakes.periods),
           ],
         },

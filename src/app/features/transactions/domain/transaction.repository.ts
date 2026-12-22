@@ -17,7 +17,9 @@ import {
   TransactionRange,
   TransactionSummary,
   TransactionType,
+  GmfChargeAction,
 } from './transaction';
+import { GmfPreview, GmfPreviewRequest } from './gmf-preview';
 import { BudgetPlanImpactItem, BudgetPlanImpactRequest } from './budget-plan-impact';
 import { LowAmountImpactItem, LowAmountImpactRequest } from './low-amount-impact';
 import { CardReferenceRate } from './financing-terms';
@@ -46,8 +48,11 @@ export abstract class TransactionRepository {
   /** Reemplaza un movimiento con los datos del borrador; valida también el mes de la nueva fecha. */
   abstract update(id: number, draft: TransactionDraft): Observable<Transaction>;
 
-  /** Elimina un movimiento. No se puede deshacer: sale del historial, los saldos, los topes y el Resumen. */
-  abstract remove(id: number): Observable<void>;
+  /**
+   * Elimina un movimiento. No se puede deshacer: sale del historial, los saldos, los topes y el Resumen. `gmfCharge`
+   * (fase 09) dice qué pasa con su GMF confirmado: `remove` lo elimina, `detach` lo deja como cobro sin movimiento.
+   */
+  abstract remove(id: number, gmfCharge?: GmfChargeAction | null): Observable<void>;
 
   /**
    * Cambia solo la categoría de un movimiento (`null` lo deja sin categoría). No toca su monto, sus
@@ -122,6 +127,14 @@ export abstract class TransactionBudgetImpactRepository {
  */
 export abstract class TransactionLowAmountImpactRepository {
   abstract impact(request: LowAmountImpactRequest): Observable<LowAmountImpactItem[]>;
+}
+
+/**
+ * Puerto: estimación (solo consulta) del GMF de un movimiento por registrar o editar (fase 09). Todo lo calcula el
+ * backend; nunca bloquea el guardado.
+ */
+export abstract class TransactionGmfPreviewRepository {
+  abstract preview(request: GmfPreviewRequest): Observable<GmfPreview>;
 }
 
 /**

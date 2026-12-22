@@ -807,6 +807,13 @@
           </div>
         }
       </form>
+
+      <!-- Fase 09: configuración tributaria (GMF) de una cuenta existente que no es tarjeta -->
+      @if (isEdit() && !isCard() && account(); as current) {
+        <div class="px-4 pb-6 sm:px-6">
+          <app-tax-treatment-editor [accountId]="current.id" />
+        </div>
+      }
     }
   }
 </section>

@@ -88,6 +88,8 @@ export function sampleCop(month: SummaryMonth): CurrencyMonth {
       toCushion: 0,
       fromCushion: 0,
       cardAdvances: 0,
+      taxes: 0,
+      taxRefunds: 0,
       inflow: 4_500_000,
       outflow: 1_500_000,
       net: 3_000_000,
@@ -123,7 +125,7 @@ export function sampleUsd(month: SummaryMonth): CurrencyMonth {
     availableToSpend: 900,
     breakdown: { direct: 300, installmentPrincipal: 0, interest: 0, fees: 0, taxes: 0, total: 300, estimatedInterest: 0 },
     obligations: [],
-    flow: { income: 1_200, expenses: 300, cardPayments: 0, toCushion: 0, fromCushion: 0, cardAdvances: 0, inflow: 1_200, outflow: 300, net: 900 },
+    flow: { income: 1_200, expenses: 300, cardPayments: 0, toCushion: 0, fromCushion: 0, cardAdvances: 0, taxes: 0, taxRefunds: 0, inflow: 1_200, outflow: 300, net: 900 },
     history: historyEndingIn(month, [[1_200, 300, 1_200, 300]]),
     categories: [{ categoryId: 7, name: 'Software', type: 'expense', spent: 300 }],
   };

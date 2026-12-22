@@ -36,6 +36,7 @@ function toMovements(dtos: RecentMovementDto[]): RecentMovement[] {
         isCardPayment: dto.isCardPayment ?? false,
         isCardAdvance: dto.isCardAdvance ?? false,
         isAdvanceFee: dto.isAdvanceFee ?? false,
+        taxNature: dto.taxNature === 'gmfCharge' || dto.taxNature === 'gmfRefund' ? dto.taxNature : null,
         installments: dto.installmentCount ?? 1,
         fromAccountName: dto.fromAccountName ?? null,
         toAccountName: dto.toAccountName ?? null,
