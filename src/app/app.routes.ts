@@ -21,6 +21,14 @@ export const routes: Routes = [
         loadChildren: () => import('@features/transactions/transactions.routes').then((m) => m.transactionsRoutes),
       },
       {
+        path: 'pending',
+        loadChildren: () => import('@features/pending-items/pending-items.routes').then((m) => m.pendingItemsRoutes),
+      },
+      {
+        path: 'recurrences',
+        loadChildren: () => import('@features/recurrences/recurrences.routes').then((m) => m.recurrencesRoutes),
+      },
+      {
         path: 'budgets',
         loadChildren: () => import('@features/budgets/budgets.routes').then((m) => m.budgetsRoutes),
       },

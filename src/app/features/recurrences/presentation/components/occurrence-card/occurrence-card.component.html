@@ -1,0 +1,596 @@
+@let btn =
+  'inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-border bg-transparent px-4 text-[14px] font-bold text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60';
+@let primary =
+  'inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-accent bg-ig-accent px-5 text-[14px] font-bold text-ig-on-accent focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60';
+@let ghost =
+  'inline-flex min-h-11 items-center justify-center rounded-lg border border-transparent bg-transparent px-3 text-[13px] text-ig-text underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:opacity-60';
+@let field =
+  'min-h-11 w-full rounded-lg border border-ig-border bg-ig-canvas px-3 text-[16px] text-ig-text outline-none focus-visible:border-ig-accent focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 lg:text-[14px]';
+@let o = occurrence();
+@let id = 'occ-' + o.id;
+
+<article
+  *transloco="let t"
+  data-testid="occurrence"
+  [attr.data-occurrence-id]="o.id"
+  class="flex flex-col gap-3 rounded-lg border bg-ig-surface p-4 text-[13px]"
+  [class]="o.isOverdue && o.status === 'pending' ? 'border-ig-warning' : 'border-ig-border'"
+  [attr.aria-labelledby]="id + '-title'"
+>
+  <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+    <div class="flex min-w-0 flex-col gap-1">
+      <h3 [id]="id + '-title'" class="m-0 break-words text-[15px] font-bold">
+        @if (showName()) {
+          {{ o.name }}
+        } @else {
+          {{ day(o.expectedDate) }}
+        }
+      </h3>
+      <p class="m-0 text-ig-muted">
+        {{ t('recurrences.types.' + o.type) }}
+        @if (o.fromAccountName) {
+          · {{ o.fromAccountName }}
+        }
+        @if (o.toAccountName) {
+          → {{ o.toAccountName }}
+        }
+        @if (o.categoryName) {
+          · {{ o.categoryName }}
+        }
+      </p>
+    </div>
+    <div class="flex flex-col items-end gap-1 text-right">
+      <p
+        data-testid="occurrence-amount"
+        class="m-0 whitespace-nowrap text-[15px] font-bold tabular-nums"
+      >
+        @if (o.status === 'confirmed' && o.actualAmount !== null) {
+          {{ money(o.actualAmount) }}
+        } @else if (o.expectedAmount !== null) {
+          {{ money(o.expectedAmount) }}
+        } @else {
+          {{ t('recurrences.amountModes.variable') }}
+        }
+      </p>
+      <span
+        data-testid="occurrence-status"
+        class="rounded-full border border-ig-border px-2 py-0.5 text-[12px]"
+      >
+        @if (o.status === 'pending' && o.isOverdue) {
+          {{ t('recurrences.occurrence.overdueBadge') }}
+        } @else {
+          {{ t('recurrences.occurrenceStatus.' + o.status) }}
+        }
+      </span>
+    </div>
+  </div>
+
+  @switch (o.status) {
+    @case ('pending') {
+      <p data-testid="occurrence-when" class="m-0" [class.font-bold]="o.isOverdue || o.isDueToday">
+        @if (o.isOverdue) {
+          {{
+            t(
+              abs(o.daysUntil) === 1
+                ? 'recurrences.occurrence.overdueOne'
+                : 'recurrences.occurrence.overdue',
+              { date: day(o.expectedDate), days: abs(o.daysUntil) }
+            )
+          }}
+        } @else if (o.isDueToday) {
+          {{ t('recurrences.occurrence.dueToday') }}
+        } @else {
+          {{
+            t(
+              o.daysUntil === 1
+                ? 'recurrences.occurrence.dueInOne'
+                : 'recurrences.occurrence.dueIn',
+              { date: day(o.expectedDate), days: o.daysUntil }
+            )
+          }}
+        }
+        @if (o.isAdjusted) {
+          · {{ t('recurrences.occurrence.adjusted') }}
+        }
+      </p>
+      @if (o.isOverdue && o.type === 'income') {
+        <p data-testid="occurrence-late-income" class="m-0 border-l-2 border-ig-warning pl-3">
+          {{ t('recurrences.occurrence.lateIncome') }}
+        </p>
+      }
+      @if (o.snoozedUntil; as until) {
+        <p data-testid="occurrence-snoozed" class="m-0 text-ig-muted">
+          {{ t('recurrences.occurrence.snoozedUntil', { date: day(until) }) }}
+        </p>
+      }
+      @if (o.unlinkReason; as reason) {
+        <p data-testid="occurrence-unlinked" class="m-0 text-ig-muted">
+          {{ t('recurrences.occurrence.unlinkReasons.' + reason) }}
+        </p>
+      }
+    }
+    @case ('confirmed') {
+      <p data-testid="occurrence-confirmed" class="m-0">
+        @if (o.actualDate) {
+          {{
+            t('recurrences.occurrence.confirmedOn', {
+              date: day(o.actualDate),
+              expected: day(o.expectedDate),
+            })
+          }}
+        } @else {
+          {{ t('recurrences.occurrence.confirmedExpected', { expected: day(o.expectedDate) }) }}
+        }
+      </p>
+      @if (o.amountDifference !== null && o.amountDifference !== 0) {
+        <p data-testid="occurrence-difference" class="m-0 text-ig-muted">
+          {{ t('recurrences.occurrence.difference', { amount: money(o.amountDifference) }) }}
+        </p>
+      }
+    }
+    @default {
+      <p class="m-0 text-ig-muted">
+        {{ t('recurrences.occurrence.noEffect', { date: day(o.expectedDate) }) }}
+      </p>
+    }
+  }
+
+  @if (o.note) {
+    <p class="m-0 text-ig-muted">{{ t('recurrences.occurrence.note') }}: {{ o.note }}</p>
+  }
+
+  <div class="flex flex-wrap gap-2">
+    @if (pending()) {
+      <button
+        data-testid="occurrence-confirm"
+        [class]="primary"
+        type="button"
+        [disabled]="busy()"
+        (click)="quickConfirm()"
+      >
+        {{
+          busy() && mode() === 'none'
+            ? t('recurrences.occurrence.confirming')
+            : needsAmount()
+              ? t('recurrences.occurrence.confirmWithAmount')
+              : t('recurrences.occurrence.confirm')
+        }}
+      </button>
+      @if (!needsAmount()) {
+        <button
+          data-testid="occurrence-edit-confirm"
+          [class]="btn"
+          type="button"
+          [attr.aria-expanded]="mode() === 'confirm'"
+          (click)="open('confirm')"
+        >
+          {{ t('recurrences.occurrence.editAndConfirm') }}
+        </button>
+      }
+      <button
+        data-testid="occurrence-skip"
+        [class]="ghost"
+        type="button"
+        [attr.aria-expanded]="mode() === 'skip'"
+        (click)="open('skip')"
+      >
+        {{ t('recurrences.occurrence.skip') }}
+      </button>
+      <button
+        data-testid="occurrence-snooze"
+        [class]="ghost"
+        type="button"
+        [attr.aria-expanded]="mode() === 'snooze'"
+        (click)="open('snooze')"
+      >
+        {{ t('recurrences.occurrence.snooze') }}
+      </button>
+      <button
+        data-testid="occurrence-adjust"
+        [class]="ghost"
+        type="button"
+        [attr.aria-expanded]="mode() === 'adjust'"
+        (click)="open('adjust')"
+      >
+        {{ t('recurrences.occurrence.adjust') }}
+      </button>
+      <button
+        data-testid="occurrence-link"
+        [class]="ghost"
+        type="button"
+        [attr.aria-expanded]="mode() === 'link'"
+        (click)="open('link')"
+      >
+        {{ t('recurrences.occurrence.link') }}
+      </button>
+    } @else {
+      @if (o.transactionId; as transactionId) {
+        <a
+          data-testid="occurrence-open-transaction"
+          [class]="btn"
+          [routerLink]="['/transactions', transactionId]"
+          >{{ t('recurrences.occurrence.openTransaction') }}</a
+        >
+      }
+      <button
+        data-testid="occurrence-reopen"
+        [class]="ghost"
+        type="button"
+        [disabled]="busy()"
+        (click)="reopen()"
+      >
+        {{
+          o.status === 'confirmed'
+            ? t('recurrences.occurrence.unlink')
+            : t('recurrences.occurrence.reopen')
+        }}
+      </button>
+    }
+  </div>
+  @if (!pending() && o.status === 'confirmed') {
+    <p class="m-0 text-[12px] text-ig-muted">{{ t('recurrences.occurrence.unlinkHint') }}</p>
+  }
+
+  @switch (mode()) {
+    @case ('confirm') {
+      <form
+        data-testid="occurrence-confirm-form"
+        class="flex flex-col gap-3 border-t border-ig-border pt-3"
+        [formGroup]="confirmForm"
+        (ngSubmit)="submitConfirm()"
+      >
+        <p class="m-0 text-ig-muted">{{ t('recurrences.occurrence.confirmHint') }}</p>
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div class="flex flex-col gap-1">
+            <label [for]="id + '-amount'" class="font-bold">{{
+              t('recurrences.occurrence.amount')
+            }}</label>
+            <input
+              [id]="id + '-amount'"
+              data-testid="occurrence-confirm-amount"
+              appMoneyInput
+              [maxDecimals]="3"
+              [class]="field"
+              formControlName="amount"
+              inputmode="decimal"
+              autocomplete="off"
+            />
+          </div>
+          <div class="flex flex-col gap-1">
+            <label [for]="id + '-date'" class="font-bold">{{
+              t('recurrences.occurrence.date')
+            }}</label>
+            <app-date-picker
+              data-testid="occurrence-confirm-date"
+              [inputId]="id + '-date'"
+              formControlName="date"
+              [today]="today"
+              [max]="today"
+              [describedBy]="id + '-date-hint'"
+            />
+            <p [id]="id + '-date-hint'" class="m-0 text-[12px] text-ig-muted">
+              {{ t('recurrences.occurrence.dateHint') }}
+            </p>
+          </div>
+          @if (fields().from) {
+            <div class="flex flex-col gap-1">
+              <label [for]="id + '-from'" class="font-bold">{{
+                t('recurrences.form.fromAccount')
+              }}</label>
+              <select
+                [id]="id + '-from'"
+                data-testid="occurrence-confirm-from"
+                [class]="field"
+                formControlName="fromAccountId"
+              >
+                @for (account of activeAccounts(); track account.id) {
+                  <option [ngValue]="account.id">{{ account.name }}</option>
+                }
+              </select>
+            </div>
+          }
+          @if (fields().to) {
+            <div class="flex flex-col gap-1">
+              <label [for]="id + '-to'" class="font-bold">{{
+                t('recurrences.form.toAccount')
+              }}</label>
+              <select
+                [id]="id + '-to'"
+                data-testid="occurrence-confirm-to"
+                [class]="field"
+                formControlName="toAccountId"
+              >
+                @for (account of activeAccounts(); track account.id) {
+                  <option [ngValue]="account.id">{{ account.name }}</option>
+                }
+              </select>
+            </div>
+          }
+          <div class="flex flex-col gap-1">
+            <label [for]="id + '-category'" class="font-bold">{{
+              t('recurrences.form.category')
+            }}</label>
+            <select
+              [id]="id + '-category'"
+              data-testid="occurrence-confirm-category"
+              [class]="field"
+              formControlName="category"
+            >
+              <option [ngValue]="''">
+                {{
+                  o.categoryName
+                    ? t('recurrences.occurrence.keepCategory', { name: o.categoryName })
+                    : t('recurrences.form.noCategory')
+                }}
+              </option>
+              <option [ngValue]="'none'">{{ t('recurrences.occurrence.withoutCategory') }}</option>
+              @for (category of categories(); track category.id) {
+                <option [ngValue]="category.id">{{ category.name }}</option>
+              }
+            </select>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label [for]="id + '-description'" class="font-bold">{{
+              t('recurrences.form.description')
+            }}</label>
+            <input
+              [id]="id + '-description'"
+              data-testid="occurrence-confirm-description"
+              [class]="field"
+              formControlName="description"
+              type="text"
+              autocomplete="off"
+              maxlength="500"
+              [placeholder]="t('recurrences.occurrence.descriptionPlaceholder')"
+            />
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button
+            data-testid="occurrence-confirm-submit"
+            [class]="primary"
+            type="submit"
+            [disabled]="busy()"
+          >
+            {{
+              busy() ? t('recurrences.occurrence.confirming') : t('recurrences.occurrence.confirm')
+            }}
+          </button>
+          <button [class]="btn" type="button" (click)="mode.set('none')">
+            {{ t('recurrences.cancel') }}
+          </button>
+        </div>
+      </form>
+    }
+    @case ('skip') {
+      <form
+        data-testid="occurrence-skip-form"
+        class="flex flex-col gap-3 border-t border-ig-border pt-3"
+        [formGroup]="skipForm"
+        (ngSubmit)="submitSkip()"
+      >
+        <fieldset class="m-0 flex flex-col gap-1 border-0 p-0">
+          <legend class="mb-1 font-bold">{{ t('recurrences.occurrence.skipLegend') }}</legend>
+          <label class="inline-flex min-h-11 items-center gap-2">
+            <input
+              type="radio"
+              class="accent-ig-accent"
+              formControlName="status"
+              value="skipped"
+              data-testid="occurrence-skip-skipped"
+            />
+            {{ t('recurrences.occurrence.skipOption') }}
+          </label>
+          <label class="inline-flex min-h-11 items-center gap-2">
+            <input
+              type="radio"
+              class="accent-ig-accent"
+              formControlName="status"
+              value="cancelled"
+              data-testid="occurrence-skip-cancelled"
+            />
+            {{ t('recurrences.occurrence.cancelOption') }}
+          </label>
+        </fieldset>
+        <p class="m-0 text-ig-muted">{{ t('recurrences.occurrence.skipHint') }}</p>
+        <div class="flex flex-col gap-1">
+          <label [for]="id + '-skip-note'">{{ t('recurrences.occurrence.note') }}</label>
+          <input
+            [id]="id + '-skip-note'"
+            [class]="field"
+            formControlName="note"
+            type="text"
+            autocomplete="off"
+            [maxlength]="noteMax"
+          />
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button
+            data-testid="occurrence-skip-submit"
+            [class]="primary"
+            type="submit"
+            [disabled]="busy()"
+          >
+            {{ t('recurrences.occurrence.skipSubmit') }}
+          </button>
+          <button [class]="btn" type="button" (click)="mode.set('none')">
+            {{ t('recurrences.cancel') }}
+          </button>
+        </div>
+      </form>
+    }
+    @case ('snooze') {
+      <form
+        data-testid="occurrence-snooze-form"
+        class="flex flex-col gap-3 border-t border-ig-border pt-3"
+        [formGroup]="snoozeForm"
+        (ngSubmit)="submitSnooze()"
+      >
+        <div class="flex flex-col gap-1">
+          <label [for]="id + '-until'" class="font-bold">{{
+            t('recurrences.occurrence.snoozeUntil')
+          }}</label>
+          <app-date-picker
+            data-testid="occurrence-snooze-until"
+            [inputId]="id + '-until'"
+            formControlName="until"
+            [today]="today"
+            [min]="tomorrow"
+            [describedBy]="id + '-until-hint'"
+          />
+          <p [id]="id + '-until-hint'" class="m-0 text-[12px] text-ig-muted">
+            {{ t('recurrences.occurrence.snoozeHint', { date: day(o.expectedDate) }) }}
+          </p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button
+            data-testid="occurrence-snooze-submit"
+            [class]="primary"
+            type="submit"
+            [disabled]="busy()"
+          >
+            {{ t('recurrences.occurrence.snoozeSubmit') }}
+          </button>
+          @if (o.snoozedUntil) {
+            <button
+              data-testid="occurrence-snooze-clear"
+              [class]="btn"
+              type="button"
+              [disabled]="busy()"
+              (click)="submitSnooze(true)"
+            >
+              {{ t('recurrences.occurrence.snoozeClear') }}
+            </button>
+          }
+          <button [class]="btn" type="button" (click)="mode.set('none')">
+            {{ t('recurrences.cancel') }}
+          </button>
+        </div>
+      </form>
+    }
+    @case ('adjust') {
+      <form
+        data-testid="occurrence-adjust-form"
+        class="flex flex-col gap-3 border-t border-ig-border pt-3"
+        [formGroup]="adjustForm"
+        (ngSubmit)="submitAdjust()"
+      >
+        <p class="m-0 text-ig-muted">{{ t('recurrences.occurrence.adjustHint') }}</p>
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div class="flex flex-col gap-1">
+            <label [for]="id + '-adjust-date'" class="font-bold">{{
+              t('recurrences.occurrence.expectedDate')
+            }}</label>
+            <app-date-picker
+              data-testid="occurrence-adjust-date"
+              [inputId]="id + '-adjust-date'"
+              formControlName="expectedDate"
+              [today]="today"
+            />
+          </div>
+          <div class="flex flex-col gap-1">
+            <label [for]="id + '-adjust-amount'" class="font-bold">{{
+              t('recurrences.occurrence.expectedAmount')
+            }}</label>
+            <input
+              [id]="id + '-adjust-amount'"
+              data-testid="occurrence-adjust-amount"
+              appMoneyInput
+              [maxDecimals]="3"
+              [class]="field"
+              formControlName="expectedAmount"
+              inputmode="decimal"
+              autocomplete="off"
+            />
+          </div>
+        </div>
+        <div class="flex flex-col gap-1">
+          <label [for]="id + '-adjust-note'">{{ t('recurrences.occurrence.note') }}</label>
+          <input
+            [id]="id + '-adjust-note'"
+            [class]="field"
+            formControlName="note"
+            type="text"
+            autocomplete="off"
+            [maxlength]="noteMax"
+          />
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button
+            data-testid="occurrence-adjust-submit"
+            [class]="primary"
+            type="submit"
+            [disabled]="busy()"
+          >
+            {{ t('recurrences.occurrence.adjustSubmit') }}
+          </button>
+          <button [class]="btn" type="button" (click)="mode.set('none')">
+            {{ t('recurrences.cancel') }}
+          </button>
+        </div>
+      </form>
+    }
+    @case ('link') {
+      <form
+        data-testid="occurrence-link-form"
+        class="flex flex-col gap-3 border-t border-ig-border pt-3"
+        [formGroup]="linkForm"
+        (ngSubmit)="submitLink()"
+      >
+        <p class="m-0 text-ig-muted">{{ t('recurrences.occurrence.linkHint') }}</p>
+        @if (candidates(); as items) {
+          @if (items.length) {
+            <fieldset class="m-0 flex flex-col gap-1 border-0 p-0">
+              <legend class="sr-only">{{ t('recurrences.occurrence.link') }}</legend>
+              @for (item of items; track item.id) {
+                <label
+                  data-testid="occurrence-link-candidate"
+                  class="flex min-h-11 items-center gap-3 rounded-lg border border-ig-border px-3 py-2"
+                >
+                  <input
+                    type="radio"
+                    class="accent-ig-accent"
+                    formControlName="transactionId"
+                    [value]="item.id"
+                  />
+                  <span class="min-w-0 flex-1 break-words"
+                    >{{ item.description ?? t('recurrences.occurrence.noDescription') }} ·
+                    {{ day(item.date) }}</span
+                  >
+                  <span class="whitespace-nowrap font-bold tabular-nums">{{
+                    money(item.amount)
+                  }}</span>
+                </label>
+              }
+            </fieldset>
+          } @else {
+            <p data-testid="occurrence-link-empty" class="m-0">
+              {{ t('recurrences.occurrence.linkEmpty') }}
+            </p>
+          }
+        } @else {
+          <p class="m-0 text-ig-muted" role="status">{{ t('recurrences.loading') }}</p>
+        }
+        <div class="flex flex-wrap gap-2">
+          <button
+            data-testid="occurrence-link-submit"
+            [class]="primary"
+            type="submit"
+            [disabled]="busy() || !candidates()?.length"
+          >
+            {{ t('recurrences.occurrence.linkSubmit') }}
+          </button>
+          <button [class]="btn" type="button" (click)="mode.set('none')">
+            {{ t('recurrences.cancel') }}
+          </button>
+        </div>
+      </form>
+    }
+  }
+
+  @if (error(); as message) {
+    <p data-testid="occurrence-error" class="m-0 border-l-2 border-ig-danger pl-3" role="alert">
+      {{ message }}
+    </p>
+  }
+</article>

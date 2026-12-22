@@ -176,6 +176,15 @@
                 <svg lucidePencil [size]="16" aria-hidden="true"></svg>
                 {{ t('transactions.list.edit') }}
               </a>
+              <a
+                data-testid="detail-make-recurring"
+                class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-ig-border px-4 text-[14px] font-bold text-ig-text no-underline hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                [routerLink]="['/recurrences', 'new']"
+                [queryParams]="{ fromTransaction: item.id, type: item.type }"
+              >
+                <svg lucideRepeat [size]="16" aria-hidden="true"></svg>
+                {{ t('transactions.detail.makeRecurring') }}
+              </a>
               <button
                 data-testid="detail-delete"
                 class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-transparent bg-transparent px-4 text-[14px] text-ig-muted hover:bg-ig-surface-raised hover:text-ig-text focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"

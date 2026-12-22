@@ -4,7 +4,7 @@ import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
-import { LucideLock, LucidePencil, LucideTrash2, LucideX } from '@lucide/angular';
+import { LucideLock, LucidePencil, LucideRepeat, LucideTrash2, LucideX } from '@lucide/angular';
 import { Subject, catchError, finalize, of, startWith, switchMap } from 'rxjs';
 import { GENERIC_ERROR_KEY } from '@core/http/api-error';
 import { LanguageService } from '@core/i18n/language.service';
@@ -76,6 +76,7 @@ export function installmentState(item: InstallmentScheduleItem, nextStatementDat
     TranslocoDirective,
     LucideLock,
     LucidePencil,
+    LucideRepeat,
     LucideTrash2,
     LucideX,
     ReactiveFormsModule,

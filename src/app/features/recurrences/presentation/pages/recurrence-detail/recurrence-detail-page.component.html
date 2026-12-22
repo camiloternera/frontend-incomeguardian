@@ -1,0 +1,222 @@
+@let btn =
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-ig-border bg-transparent px-4 text-[14px] font-bold text-ig-text no-underline hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60';
+@let danger =
+  'inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-danger bg-transparent px-4 text-[14px] font-bold text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60';
+
+<div *transloco="let t" data-testid="recurrence-detail-page" [attr.data-theme]="theme()">
+  <div class="mx-auto flex w-full max-w-[960px] flex-col gap-6 px-4 pb-10 pt-6 sm:px-8 sm:pt-8">
+    <nav class="text-[13px] text-ig-muted" [attr.aria-label]="t('recurrences.breadcrumb')">
+      <a class="text-ig-muted underline-offset-2 hover:text-ig-text" routerLink="/recurrences">{{
+        t('recurrences.title')
+      }}</a>
+      <span aria-hidden="true"> / </span>{{ rule()?.name ?? t('recurrences.detail.title') }}
+    </nav>
+    <p class="sr-only" role="status" aria-live="polite">{{ notice() }}</p>
+
+    @switch (status()) {
+      @case ('loading') {
+        <p class="m-0 text-[14px] text-ig-muted" role="status">{{ t('recurrences.loading') }}</p>
+      }
+      @case ('error') {
+        <div
+          class="flex flex-col items-start gap-4 rounded-lg border border-ig-border bg-ig-surface px-6 py-8"
+        >
+          <p data-testid="recurrence-detail-error" class="m-0 text-[14px]" role="alert">
+            {{ loadError() }}
+          </p>
+          <button [class]="btn" type="button" (click)="load()">{{ t('recurrences.retry') }}</button>
+        </div>
+      }
+      @default {
+        @if (rule(); as r) {
+          <header class="flex flex-col gap-2">
+            <h1
+              class="m-0 inline-flex flex-wrap items-center gap-2 text-[28px] font-bold leading-[1.05] tracking-[-0.03em] sm:text-[34px]"
+            >
+              {{ r.name }}
+              @if (r.status === 'paused') {
+                <span
+                  data-testid="recurrence-detail-paused"
+                  class="rounded-full border border-ig-border px-2 py-0.5 text-[13px] font-normal text-ig-muted"
+                  >{{ t('recurrences.status.paused') }}</span
+                >
+              }
+            </h1>
+            <p class="m-0 text-[15px] text-ig-muted">
+              {{ t('recurrences.types.' + r.type) }} · {{ schedule(r) }}
+            </p>
+          </header>
+
+          <section
+            class="flex flex-col gap-4 rounded-lg border border-ig-border bg-ig-surface px-4 py-4 text-[14px] sm:px-6"
+            aria-labelledby="recurrence-data-title"
+          >
+            <h2 id="recurrence-data-title" class="sr-only">{{ t('recurrences.detail.data') }}</h2>
+            <dl
+              data-testid="recurrence-detail-data"
+              class="m-0 grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-2"
+            >
+              <dt class="text-ig-muted">{{ t('recurrences.form.expectedAmount') }}</dt>
+              <dd class="m-0 text-right font-bold tabular-nums">
+                {{ money(r) }} · {{ t('recurrences.amountModes.' + r.amountMode) }}
+              </dd>
+              @if (r.fromAccountName) {
+                <dt class="text-ig-muted">{{ t('recurrences.form.fromAccount') }}</dt>
+                <dd class="m-0 text-right">{{ r.fromAccountName }}</dd>
+              }
+              @if (r.toAccountName) {
+                <dt class="text-ig-muted">{{ t('recurrences.form.toAccount') }}</dt>
+                <dd class="m-0 text-right">{{ r.toAccountName }}</dd>
+              }
+              <dt class="text-ig-muted">{{ t('recurrences.form.category') }}</dt>
+              <dd class="m-0 text-right">
+                {{ r.categoryName ?? t('recurrences.form.noCategory') }}
+              </dd>
+              <dt class="text-ig-muted">{{ t('recurrences.detail.validity') }}</dt>
+              <dd class="m-0 text-right">
+                {{
+                  r.endDate
+                    ? t('recurrences.detail.between', {
+                        start: day(r.startDate),
+                        end: day(r.endDate),
+                      })
+                    : t('recurrences.detail.since', { start: day(r.startDate) })
+                }}
+              </dd>
+              <dt class="text-ig-muted">{{ t('recurrences.form.reminder') }}</dt>
+              <dd class="m-0 text-right">
+                {{
+                  t(
+                    r.reminderDaysBefore === 1
+                      ? 'recurrences.detail.reminderOne'
+                      : 'recurrences.detail.reminder',
+                    { days: r.reminderDaysBefore }
+                  )
+                }}
+              </dd>
+              <dt class="text-ig-muted">{{ t('recurrences.detail.projection') }}</dt>
+              <dd data-testid="recurrence-detail-role" class="m-0 text-right">
+                {{ t('recurrences.roles.' + r.projectionRole) }}
+              </dd>
+              <dt class="text-ig-muted">{{ t('recurrences.detail.next') }}</dt>
+              <dd class="m-0 text-right">
+                {{ r.nextDate ? day(r.nextDate) : t('recurrences.list.noNext') }}
+              </dd>
+            </dl>
+            @if (r.description) {
+              <p class="m-0 text-[13px] text-ig-muted">{{ r.description }}</p>
+            }
+            @if (r.sourceTransactionId; as source) {
+              <a
+                class="self-start text-[13px] text-ig-text underline underline-offset-2"
+                [routerLink]="['/transactions', source]"
+                >{{ t('recurrences.detail.source') }}</a
+              >
+            }
+            <p class="m-0 text-[12px] text-ig-muted">
+              {{ t('recurrences.detail.noBalanceEffect') }}
+            </p>
+
+            <div class="flex flex-wrap gap-2">
+              <a
+                data-testid="recurrence-edit"
+                [class]="btn"
+                [routerLink]="['/recurrences', r.id, 'edit']"
+                >{{ t('recurrences.detail.edit') }}</a
+              >
+              <button
+                data-testid="recurrence-toggle-pause"
+                [class]="btn"
+                type="button"
+                [disabled]="busy()"
+                (click)="togglePause()"
+              >
+                {{
+                  r.status === 'active'
+                    ? t('recurrences.detail.pause')
+                    : t('recurrences.detail.resume')
+                }}
+              </button>
+              @if (!askingDelete()) {
+                <button
+                  data-testid="recurrence-delete"
+                  [class]="danger"
+                  type="button"
+                  [disabled]="busy()"
+                  (click)="askingDelete.set(true); actionError.set(null)"
+                >
+                  {{ t('recurrences.detail.delete') }}
+                </button>
+              }
+            </div>
+            @if (askingDelete()) {
+              <div
+                data-testid="recurrence-delete-confirm"
+                class="flex flex-col gap-2 rounded-lg border border-ig-danger p-3"
+                role="alertdialog"
+                aria-labelledby="recurrence-delete-question"
+              >
+                <p id="recurrence-delete-question" class="m-0">
+                  {{ t('recurrences.detail.deleteQuestion', { name: r.name }) }}
+                </p>
+                <div class="flex flex-wrap gap-2">
+                  <button
+                    data-testid="recurrence-delete-yes"
+                    [class]="danger"
+                    type="button"
+                    [disabled]="busy()"
+                    (click)="confirmDelete()"
+                  >
+                    {{ t('recurrences.detail.deleteYes') }}
+                  </button>
+                  <button [class]="btn" type="button" (click)="askingDelete.set(false)">
+                    {{ t('recurrences.cancel') }}
+                  </button>
+                </div>
+              </div>
+            }
+            @if (actionError(); as message) {
+              <div
+                data-testid="recurrence-action-error"
+                class="flex flex-col items-start gap-2 border-l-2 border-ig-warning pl-3"
+                role="alert"
+              >
+                <p class="m-0">{{ message }}</p>
+                @if (hasHistory() && r.status === 'active') {
+                  <button
+                    data-testid="recurrence-pause-instead"
+                    [class]="btn"
+                    type="button"
+                    [disabled]="busy()"
+                    (click)="togglePause()"
+                  >
+                    {{ t('recurrences.detail.pauseInstead') }}
+                  </button>
+                }
+              </div>
+            }
+          </section>
+
+          <section class="flex flex-col gap-3" aria-labelledby="recurrence-history-title">
+            <h2 id="recurrence-history-title" class="m-0 text-[18px] font-bold">
+              {{ t('recurrences.detail.history') }}
+            </h2>
+            @for (occurrence of history(); track occurrence.id) {
+              <app-occurrence-card
+                [occurrence]="occurrence"
+                [accounts]="accounts()"
+                [showName]="false"
+                (confirmed)="load()"
+                (changed)="load()"
+              />
+            } @empty {
+              <p data-testid="recurrence-history-empty" class="m-0 text-[14px] text-ig-muted">
+                {{ t('recurrences.detail.historyEmpty') }}
+              </p>
+            }
+          </section>
+        }
+      }
+    }
+  </div>
+</div>

@@ -62,6 +62,36 @@ export interface HorizonDto {
   isFallback: boolean;
   expectedIncomeDay?: number | null;
   nextIncomeDate?: string | null;
+  /** Fase 10: `recurring` o `expectedIncomeDay`. */
+  nextIncomeSource?: string | null;
+  /** Fase 10: ingresos recurrentes del horizonte que siguen pendientes. */
+  pendingIncomes?: PendingIncomeDto[] | null;
+}
+
+export interface PendingIncomeDto {
+  occurrenceId: number;
+  name: string;
+  expectedDate: string;
+  amount: number | null;
+  currencyId: number;
+  currency: string;
+  isOverdue: boolean;
+}
+
+/** Fase 10: `DtoExitRecurringProjection`. */
+export interface RecurringProjectionDto {
+  expectedIncome: number;
+  expectedIncomeCount: number;
+  overdueIncome: number;
+  overdueIncomeCount: number;
+  knownObligations: number;
+  knownObligationCount: number;
+  expectedExpenses: number;
+  expectedExpenseCount: number;
+  unknownAmountCount: number;
+  excludedCount: number;
+  availableAfterObligations: number | null;
+  availableAfterExpected: number | null;
 }
 
 /**
@@ -94,6 +124,8 @@ export interface CurrencyMonthDto {
   flow?: CashFlowDto | null;
   history?: MonthFlowDto[] | null;
   categories?: CategorySpentDto[] | null;
+  /** Fase 10: proyección de recurrentes; nula si no hay ocurrencias. */
+  recurring?: RecurringProjectionDto | null;
 }
 
 /** Respuesta de `GET /api/v1/dashboard/summary?year&month&horizon&horizonEnd`. */

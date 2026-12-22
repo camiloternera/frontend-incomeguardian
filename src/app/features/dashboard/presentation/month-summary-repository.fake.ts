@@ -37,6 +37,8 @@ export function sampleHorizon(request: HorizonRequest | null = null, today = tod
     isFallback: type === 'NextIncome',
     expectedIncomeDay: null,
     nextIncomeDate: null,
+    nextIncomeSource: null,
+    pendingIncomes: [],
   };
 }
 
@@ -104,6 +106,7 @@ export function sampleCop(month: SummaryMonth): CurrencyMonth {
       { categoryId: 2, name: 'Comida y mercado', type: 'expense', spent: 350_000 },
       { categoryId: null, name: 'Sin categorizar', type: 'expense', spent: 200_000 },
     ],
+    recurring: null,
   };
 }
 

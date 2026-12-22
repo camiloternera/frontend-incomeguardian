@@ -1,0 +1,78 @@
+{
+  "title": "Pendientes",
+  "subtitle": "Todo lo que necesita tu atención en un solo lugar. Cada pendiente te lleva a la pantalla donde se resuelve.",
+  "loading": "Cargando tus pendientes…",
+  "retry": "Intentar de nuevo",
+  "filters": {
+    "label": "Filtros de pendientes",
+    "types": "Tipo",
+    "all": "Todos",
+    "account": "Cuenta",
+    "allAccounts": "Todas las cuentas",
+    "sort": "Ordenar por"
+  },
+  "sorts": {
+    "priority": "Prioridad",
+    "date": "Fecha"
+  },
+  "kinds": {
+    "recurringOverdue": "Recurrente por confirmar",
+    "recurringUpcoming": "Recurrente próximo",
+    "draft": "Borrador",
+    "uncategorized": "Sin categoría",
+    "cardInterest": "Interés de tarjeta",
+    "gmf": "4x1000",
+    "reconciliation": "Conciliación"
+  },
+  "priorities": {
+    "high": "Alta",
+    "medium": "Media",
+    "low": "Baja"
+  },
+  "optional": "Opcional",
+  "untitled": {
+    "recurringOverdue": "Movimiento recurrente",
+    "recurringUpcoming": "Movimiento recurrente",
+    "draft": "Borrador sin descripción",
+    "uncategorized": "Movimiento sin descripción",
+    "cardInterest": "Extracto de tarjeta",
+    "gmf": "Movimiento con 4x1000",
+    "reconciliation": "Conciliación abierta"
+  },
+  "actions": {
+    "recurringOverdue": "Confírmalo, omítelo o vincúlalo a un movimiento",
+    "recurringUpcoming": "Confírmalo cuando ocurra",
+    "draft": "Complétalo y guárdalo",
+    "uncategorized": "Asígnale una categoría (opcional)",
+    "cardInterest": "Registra el interés real del extracto",
+    "gmf": "Revisa el 4x1000 estimado contra el extracto",
+    "reconciliation": "Revisa la diferencia y complétala o descártala"
+  },
+  "amountLabels": {
+    "recurringOverdue": "Esperado",
+    "recurringUpcoming": "Esperado",
+    "draft": "Valor",
+    "uncategorized": "Valor",
+    "cardInterest": "Interés estimado",
+    "gmf": "Estimado",
+    "reconciliation": "Diferencia"
+  },
+  "when": {
+    "today": "Hoy",
+    "ago": "Hace {{days}} días",
+    "agoOne": "Ayer",
+    "in": "En {{days}} días",
+    "inOne": "Mañana"
+  },
+  "total": "{{count}} pendientes requieren acción",
+  "totalOne": "1 pendiente requiere acción",
+  "empty": "No tienes pendientes con estos filtros.",
+  "emptyHint": "Cuando algo necesite tu atención aparecerá aquí.",
+  "uncategorizedTotal": "Tienes {{count}} movimientos sin categoría en total.",
+  "uncategorizedTotalOne": "Tienes 1 movimiento sin categoría en total.",
+  "uncategorizedLink": "Ver todos",
+  "errors": {
+    "PENDING_TYPE_INVALID": "El tipo de pendiente no es válido.",
+    "PENDING_SORT_INVALID": "El orden debe ser por prioridad o por fecha."
+  }
+}

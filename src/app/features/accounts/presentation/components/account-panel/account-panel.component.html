@@ -813,6 +813,10 @@
         <div class="px-4 pb-6 sm:px-6">
           <app-tax-treatment-editor [accountId]="current.id" />
         </div>
+        <!-- Fase 10: conciliación manual del saldo (las tarjetas no se concilian así) -->
+        <div class="px-4 pb-6 sm:px-6">
+          <app-reconciliation-panel [accountId]="current.id" [currency]="current.currency" [readonly]="!current.isActive" />
+        </div>
       }
     }
   }

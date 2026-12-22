@@ -53,7 +53,7 @@ describe('AppShellComponent', () => {
   it('groups the sections and marks the ones that are not built yet', async () => {
     const { sidebar } = await render();
 
-    expect(sidebar.querySelectorAll('nav li').length).toBe(5);
+    expect(sidebar.querySelectorAll('nav li').length).toBe(7);
     // Todas las secciones ya existen, incluido el presupuesto.
     expect(sidebar.querySelectorAll('[data-testid="shell-soon"]').length).toBe(0);
     expect(sidebar.querySelector('a[href="/budgets"]')).toBeTruthy();

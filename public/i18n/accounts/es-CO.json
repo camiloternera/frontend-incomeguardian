@@ -275,7 +275,15 @@
     "GMF_OPERATION_EXEMPTION_INVALID": "La exención de la operación no es válida.",
     "TRANSACTION_NOT_FOUND": "No encontramos ese movimiento.",
     "TRANSACTION_GMF_MANAGED": "Ese movimiento lo gestiona el GMF: cámbialo desde la página del GMF.",
-    "TRANSACTION_IDEMPOTENCY_CONFLICT": "Esa operación ya se registró con otros datos."
+    "TRANSACTION_IDEMPOTENCY_CONFLICT": "Esa operación ya se registró con otros datos.",
+    "RECONCILIATION_BALANCE_INVALID": "El saldo real no es válido (máximo 3 decimales).",
+    "RECONCILIATION_DATE_INVALID": "La fecha de referencia no puede ser futura ni anterior a la apertura de la cuenta.",
+    "RECONCILIATION_CARD_NOT_SUPPORTED": "Las tarjetas de crédito todavía no se concilian así: su saldo combina capital, intereses facturados y estimados, deudas preexistentes y abonos.",
+    "RECONCILIATION_ALREADY_OPEN": "Ya hay una conciliación abierta para esta cuenta y fecha. Complétala o descártala primero.",
+    "RECONCILIATION_NOT_FOUND": "No se encontró la conciliación.",
+    "RECONCILIATION_NOT_OPEN": "La conciliación ya está completada o descartada.",
+    "RECONCILIATION_DIFFERENCE_PENDING": "Todavía hay una diferencia entre el saldo real y el calculado. Registra o corrige los movimientos que faltan, o descarta la conciliación.",
+    "RECONCILIATION_NOTE_TOO_LONG": "La nota no puede superar 500 caracteres."
   },
   "statement": {
     "breadcrumb": "Ruta",
@@ -1102,6 +1110,50 @@
       "saved": "Tratamiento guardado.",
       "bankInconsistency": "El banco realmente tiene marcada más de una cuenta: registrarlo como inconsistencia del banco.",
       "inconsistencyBadge": "inconsistencia del banco"
+    }
+  },
+  "reconciliation": {
+    "title": "Conciliación del saldo",
+    "help": "Escribe el saldo que ves en tu banco para una fecha. La app lo compara con el saldo que calcula a partir de tus movimientos. La diferencia es real menos calculado. Nunca se ajusta sola: se resuelve registrando o corrigiendo movimientos.",
+    "helpLabel": "Qué es la conciliación",
+    "intro": "Compara el saldo real de tu banco con el que calcula la app. No cambia tu saldo ni crea movimientos.",
+    "loading": "Cargando conciliaciones…",
+    "loadError": "No se pudieron cargar las conciliaciones.",
+    "start": "Conciliar saldo",
+    "observedLabel": "Saldo real en el banco ({{currency}})",
+    "observedRequired": "Escribe el saldo que ves en tu banco.",
+    "date": "Fecha del saldo",
+    "dateHint": "El día en que viste ese saldo. Puede ser una fecha pasada.",
+    "neverAdjusts": "La app no ajusta el saldo por ti: si hay diferencia, registra o corrige los movimientos que falten y recalcula.",
+    "submit": "Registrar conciliación",
+    "created": "Conciliación registrada.",
+    "recalculated": "Conciliación recalculada con tus movimientos actuales.",
+    "completed": "Conciliación completada.",
+    "discarded": "Conciliación descartada.",
+    "openOn": "Conciliación abierta al {{date}}",
+    "historical": "Saldo de una fecha pasada",
+    "observed": "Saldo real (lo que informaste)",
+    "calculated": "Saldo calculado a esa fecha",
+    "difference": "Diferencia (real − calculado)",
+    "initialCalculated": "Calculado al registrarla",
+    "initialDifference": "diferencia {{amount}}",
+    "interval": "Movimientos a revisar",
+    "accountBalance": "Saldo actual de la cuenta",
+    "matches": "El saldo real y el calculado coinciden. Ya puedes completarla.",
+    "bankHasMore": "Tu banco muestra {{amount}} más que la app.",
+    "bankHasLess": "Tu banco muestra {{amount}} menos que la app.",
+    "howToResolve": "Revisa los movimientos de ese intervalo: registra los que falten o corrige los que estén mal, y luego recalcula.",
+    "resolutionNote": "Nota de cierre (opcional)",
+    "recalculate": "Recalcular",
+    "complete": "Completar",
+    "completeHint": "Solo se completa cuando ya no hay diferencia. Si no la vas a resolver, descártala: descartar no es completar.",
+    "discard": "Descartar",
+    "history": "Historial de conciliaciones",
+    "historyLine": "Real {{observed}} · calculado {{calculated}} · diferencia {{difference}}",
+    "statuses": {
+      "open": "Abierta",
+      "completed": "Completada",
+      "discarded": "Descartada"
     }
   }
 }

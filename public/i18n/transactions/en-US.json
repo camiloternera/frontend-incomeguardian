@@ -437,7 +437,8 @@
       "gmfCharge": "This is the GMF your bank charged. It is recorded as a tax and managed from the GMF section.",
       "gmfRefund": "This is a GMF refund: it returns money and lowers the tax cost, but it is not income.",
       "manage": "Open GMF"
-    }
+    },
+    "makeRecurring": "Make recurring"
   },
   "delete": {
     "question": "Delete “{{name}}”?",

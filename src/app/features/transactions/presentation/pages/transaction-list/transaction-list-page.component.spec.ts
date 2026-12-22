@@ -355,6 +355,7 @@ describe('TransactionListPageComponent', () => {
       expect(query(element, 'edit-1')?.getAttribute('href')).toBe(`/transactions/1/edit?month=${formatMonthKey(CURRENT)}`);
       expect(text(element, 'delete-1')).toBe('Delete');
       expect(query(element, 'locked-1')).toBeNull();
+      expect(query(element, 'make-recurring-1')?.getAttribute('href')).toMatch(/^\/recurrences\/new\?fromTransaction=1&type=/);
     });
 
     it('opens one menu at a time and closes it on a second click', async () => {
