@@ -270,6 +270,39 @@ describe('RecurrenceHttpRepository', () => {
     );
   });
 
+  it('maps the kept movement of a reopened occurrence and asks for another one only when chosen', () => {
+    let result: unknown;
+    repository.setStatus(101, 'pending', null).subscribe((value) => (result = value));
+    http.expectOne(`${API}/recurring-occurrences/101/status`).flush(
+      ok(
+        occurrenceDto({
+          previousMovement: { transactionId: 55, amount: 1_480_000, date: '2026-12-20' },
+        }),
+      ),
+    );
+    expect(result).toMatchObject({
+      previousMovement: { transactionId: 55, amount: 1_480_000, date: '2026-12-20' },
+    });
+
+    repository
+      .confirm(101, {
+        amount: null,
+        date: null,
+        fromAccountId: null,
+        toAccountId: null,
+        categoryId: null,
+        description: null,
+        withoutCategory: false,
+        createAnother: true,
+      })
+      .subscribe();
+    const request = http.expectOne(`${API}/recurring-occurrences/101/confirm`);
+    expect(request.request.body).toEqual({ createAnother: true });
+    request.flush(
+      ok({ occurrence: occurrenceDto(), transaction: { id: 902 }, replayed: false }),
+    );
+  });
+
   it('links, changes the status, adjusts and snoozes an occurrence', () => {
     repository.link(101, 700).subscribe();
     repository.setStatus(101, 'skipped', 'Vacaciones').subscribe();

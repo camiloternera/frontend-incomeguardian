@@ -82,6 +82,16 @@ export interface RecurringOccurrence {
   unlinkReason: string | null;
   note: string | null;
   ruleStatus: RuleStatus;
+  /** Pendiente reabierta: el movimiento real que tenía y que sigue registrado. */
+  previousMovement: PreviousMovement | null;
+}
+
+/** Movimiento real que se conservó al desvincular una ocurrencia. */
+export interface PreviousMovement {
+  transactionId: number;
+  amount: number;
+  /** `YYYY-MM-DD`. */
+  date: string;
 }
 
 export interface RecurringMovement {
@@ -161,6 +171,8 @@ export interface OccurrenceConfirmationDraft {
   categoryId: number | null;
   description: string | null;
   withoutCategory: boolean;
+  /** La persona decidió registrar otro movimiento aunque el anterior de la ocurrencia siga existiendo. */
+  createAnother?: boolean;
 }
 
 export interface OccurrenceConfirmation {

@@ -82,6 +82,45 @@ describe('OccurrenceCardComponent', () => {
     expect(query('occurrence-late-income')).toBeNull();
   });
 
+  it('offers to reuse the kept movement of a reopened occurrence instead of confirming with one tap', async () => {
+    await render(
+      sampleOccurrence({
+        unlinkReason: 'unlinked',
+        previousMovement: { transactionId: 55, amount: 1_480_000, date: '2026-12-20' },
+      }),
+    );
+
+    expect(text('occurrence-previous')).toContain('1,480,000');
+    expect(query('occurrence-confirm')).toBeNull();
+    expect(query('occurrence-edit-confirm')).toBeNull();
+
+    await click('occurrence-reuse-previous');
+
+    expect(fake.calls.at(-1)).toEqual({
+      action: 'link',
+      args: { occurrenceId: 101, transactionId: 55 },
+    });
+    expect(changed).toHaveLength(1);
+  });
+
+  it('records another movement only after the explicit choice', async () => {
+    await render(
+      sampleOccurrence({
+        previousMovement: { transactionId: 55, amount: 1_480_000, date: '2026-12-20' },
+      }),
+    );
+
+    await click('occurrence-create-another');
+    expect(query('occurrence-another-warning')).not.toBeNull();
+    await submit('occurrence-confirm-form');
+
+    expect(fake.calls.at(-1)).toMatchObject({
+      action: 'confirm',
+      args: { occurrenceId: 101, draft: { createAnother: true } },
+    });
+    expect(confirmed).toHaveLength(1);
+  });
+
   it('confirms with one tap sending no body, so the backend uses the expected values', async () => {
     await render();
 

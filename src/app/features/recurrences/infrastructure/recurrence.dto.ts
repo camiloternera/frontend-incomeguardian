@@ -34,6 +34,7 @@ export interface RecurringOccurrenceDto {
   unlinkReason: string | null;
   note: string | null;
   ruleStatus: string;
+  previousMovement?: { transactionId: number; amount: number; date: string } | null;
 }
 
 /** `DtoExitRecurringMovement` del backend. */
@@ -111,6 +112,7 @@ export interface ConfirmOccurrenceRequestDto {
   categoryId?: number;
   description?: string;
   withoutCategory?: boolean;
+  createAnother?: boolean;
 }
 
 /** `DtoExitOccurrenceConfirmation`: el movimiento real solo se lee por su id. */

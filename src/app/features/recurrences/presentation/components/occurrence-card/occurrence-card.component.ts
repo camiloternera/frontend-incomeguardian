@@ -221,6 +221,8 @@ export class OccurrenceCardComponent {
       categoryId: typeof value.category === 'number' ? value.category : null,
       description: value.description || null,
       withoutCategory: value.category === 'none',
+      // Con un movimiento anterior, este formulario solo se abre desde «Registrar otro movimiento».
+      ...(occurrence.previousMovement ? { createAnother: true } : {}),
     };
 
     this.run(this.confirmOccurrence.execute(occurrence.id, draft), (result) =>
@@ -280,6 +282,13 @@ export class OccurrenceCardComponent {
       return;
     }
 
+    this.run(this.linkOccurrence.execute(this.occurrence().id, transactionId), (result) =>
+      this.changed.emit(result),
+    );
+  }
+
+  /** Vuelve a confirmar la ocurrencia reabierta con el movimiento real que ya existe: no crea otro. */
+  protected reusePrevious(transactionId: number): void {
     this.run(this.linkOccurrence.execute(this.occurrence().id, transactionId), (result) =>
       this.changed.emit(result),
     );

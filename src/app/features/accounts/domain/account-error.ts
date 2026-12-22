@@ -66,6 +66,8 @@ export const AccountErrorCode = {
   PrepaymentNoFutureInstallments: 'PREPAYMENT_NO_FUTURE_INSTALLMENTS',
   /** El pago elegido no alcanza para el abono. */
   PrepaymentPaymentInsufficient: 'PREPAYMENT_PAYMENT_INSUFFICIENT',
+  /** Parte del pago elegido cubre un extracto que quedaría sin pagar. */
+  PrepaymentPaymentCoversStatement: 'PREPAYMENT_PAYMENT_COVERS_STATEMENT',
   PrepaymentScheduleNotPending: 'PREPAYMENT_SCHEDULE_NOT_PENDING',
   TransactionHasPrepayments: 'TRANSACTION_HAS_PREPAYMENTS',
   TransactionStatementReconciled: 'TRANSACTION_STATEMENT_RECONCILED',

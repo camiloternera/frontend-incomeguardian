@@ -108,6 +108,16 @@
           {{ t('recurrences.occurrence.unlinkReasons.' + reason) }}
         </p>
       }
+      @if (o.previousMovement; as previous) {
+        <p data-testid="occurrence-previous" class="m-0 border-l-2 border-ig-warning pl-3">
+          {{
+            t('recurrences.occurrence.previousMovement', {
+              amount: money(previous.amount),
+              date: day(previous.date),
+            })
+          }}
+        </p>
+      }
     }
     @case ('confirmed') {
       <p data-testid="occurrence-confirmed" class="m-0">
@@ -141,31 +151,58 @@
 
   <div class="flex flex-wrap gap-2">
     @if (pending()) {
-      <button
-        data-testid="occurrence-confirm"
-        [class]="primary"
-        type="button"
-        [disabled]="busy()"
-        (click)="quickConfirm()"
-      >
-        {{
-          busy() && mode() === 'none'
-            ? t('recurrences.occurrence.confirming')
-            : needsAmount()
-              ? t('recurrences.occurrence.confirmWithAmount')
-              : t('recurrences.occurrence.confirm')
-        }}
-      </button>
-      @if (!needsAmount()) {
+      @if (o.previousMovement; as previous) {
         <button
-          data-testid="occurrence-edit-confirm"
+          data-testid="occurrence-reuse-previous"
+          [class]="primary"
+          type="button"
+          [disabled]="busy()"
+          (click)="reusePrevious(previous.transactionId)"
+        >
+          {{ t('recurrences.occurrence.reusePrevious') }}
+        </button>
+        <button
+          data-testid="occurrence-create-another"
           [class]="btn"
           type="button"
           [attr.aria-expanded]="mode() === 'confirm'"
           (click)="open('confirm')"
         >
-          {{ t('recurrences.occurrence.editAndConfirm') }}
+          {{ t('recurrences.occurrence.createAnother') }}
         </button>
+        <a
+          data-testid="occurrence-open-previous"
+          [class]="ghost"
+          [routerLink]="['/transactions', previous.transactionId]"
+          >{{ t('recurrences.occurrence.openTransaction') }}</a
+        >
+      } @else {
+        <button
+          data-testid="occurrence-confirm"
+          [class]="primary"
+          type="button"
+          [disabled]="busy()"
+          (click)="quickConfirm()"
+        >
+          {{
+            busy() && mode() === 'none'
+              ? t('recurrences.occurrence.confirming')
+              : needsAmount()
+                ? t('recurrences.occurrence.confirmWithAmount')
+                : t('recurrences.occurrence.confirm')
+          }}
+        </button>
+        @if (!needsAmount()) {
+          <button
+            data-testid="occurrence-edit-confirm"
+            [class]="btn"
+            type="button"
+            [attr.aria-expanded]="mode() === 'confirm'"
+            (click)="open('confirm')"
+          >
+            {{ t('recurrences.occurrence.editAndConfirm') }}
+          </button>
+        }
       }
       <button
         data-testid="occurrence-skip"
@@ -240,6 +277,11 @@
         (ngSubmit)="submitConfirm()"
       >
         <p class="m-0 text-ig-muted">{{ t('recurrences.occurrence.confirmHint') }}</p>
+        @if (o.previousMovement) {
+          <p data-testid="occurrence-another-warning" class="m-0 border-l-2 border-ig-warning pl-3">
+            {{ t('recurrences.occurrence.createAnotherWarning') }}
+          </p>
+        }
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div class="flex flex-col gap-1">
             <label [for]="id + '-amount'" class="font-bold">{{
@@ -363,7 +405,11 @@
             [disabled]="busy()"
           >
             {{
-              busy() ? t('recurrences.occurrence.confirming') : t('recurrences.occurrence.confirm')
+              busy()
+                ? t('recurrences.occurrence.confirming')
+                : o.previousMovement
+                  ? t('recurrences.occurrence.createAnother')
+                  : t('recurrences.occurrence.confirm')
             }}
           </button>
           <button [class]="btn" type="button" (click)="mode.set('none')">

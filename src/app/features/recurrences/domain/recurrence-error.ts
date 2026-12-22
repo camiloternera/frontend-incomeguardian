@@ -21,6 +21,8 @@ export const RecurrenceErrorCode = {
   HasHistory: 'RECURRING_HAS_HISTORY',
   OccurrenceNotFound: 'RECURRING_OCCURRENCE_NOT_FOUND',
   OccurrenceNotPending: 'RECURRING_OCCURRENCE_NOT_PENDING',
+  /** El movimiento de la ocurrencia reabierta sigue registrado: se reutiliza o se pide otro expresamente. */
+  PreviousMovementExists: 'RECURRING_PREVIOUS_MOVEMENT_EXISTS',
   TransactionAlreadyLinked: 'RECURRING_TRANSACTION_ALREADY_LINKED',
   TransactionTypeMismatch: 'RECURRING_TRANSACTION_TYPE_MISMATCH',
   TransactionNotLinkable: 'RECURRING_TRANSACTION_NOT_LINKABLE',

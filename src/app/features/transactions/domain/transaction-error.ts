@@ -24,6 +24,8 @@ export const TransactionErrorCode = {
   /** Un avance debe usar la categoría de avance. */
   CardAdvanceCategoryRequired: 'TRANSACTION_CARD_ADVANCE_CATEGORY_REQUIRED',
   DescriptionMaxLength: 'TRANSACTION_DESCRIPTION_MAX_LENGTH',
+  /** Un movimiento real no puede tener una fecha que aún no llega. */
+  DateFuture: 'TRANSACTION_DATE_FUTURE',
   PageInvalid: 'TRANSACTION_PAGE_INVALID',
   DateRangeInvalid: 'TRANSACTION_DATE_RANGE_INVALID',
   NotFound: 'TRANSACTION_NOT_FOUND',

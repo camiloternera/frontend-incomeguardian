@@ -63,6 +63,7 @@ export function sampleOccurrence(
     unlinkReason: null,
     note: null,
     ruleStatus: 'active',
+    previousMovement: null,
     ...overrides,
   };
 }
