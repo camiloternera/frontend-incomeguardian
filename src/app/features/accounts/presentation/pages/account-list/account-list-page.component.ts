@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, DecimalPipe, formatNumber } from '@angular/common';
 import { Component, ElementRef, HostListener, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink, RouterOutlet } from '@angular/router';
@@ -8,11 +8,13 @@ import {
   LucideCreditCard,
   LucideEllipsis,
   LucideFileText,
+  LucideGauge,
   LucidePercent,
   LucidePencil,
   LucidePlus,
   LucideSearch,
   LucideShield,
+  LucideTriangleAlert,
 } from '@lucide/angular';
 import { catchError, finalize, map, of } from 'rxjs';
 import { CurrencyCatalog } from '@core/currencies/currency-catalog';
@@ -35,6 +37,8 @@ import { AccountError } from '../../../domain/account-error';
 import { AccountWorkspace } from '../../account-workspace';
 import { moneyDigits as balanceDigits } from '@shared/money/money-format';
 import { MoneyPipe } from '@shared/money/money.pipe';
+import { LimitLevel, LimitUsage, LowAmountSummary } from '../../../domain/financial-product';
+import { levelTextClass } from '../../low-amount-tone';
 
 /** Pestañas del listado: las cuentas en uso o las que ya se desactivaron. */
 export type AccountTab = 'active' | 'inactive';
@@ -49,6 +53,7 @@ export const ACCOUNT_PAGE_SIZE = 5;
   imports: [
     MoneyPipe,
     DatePipe,
+    DecimalPipe,
     RouterLink,
     RouterOutlet,
     TranslocoDirective,
@@ -57,11 +62,13 @@ export const ACCOUNT_PAGE_SIZE = 5;
     LucideCreditCard,
     LucideEllipsis,
     LucideFileText,
+    LucideGauge,
     LucidePercent,
     LucidePencil,
     LucidePlus,
     LucideSearch,
     LucideShield,
+    LucideTriangleAlert,
   ],
   providers: [AccountWorkspace],
   templateUrl: './account-list-page.component.html',
@@ -246,6 +253,36 @@ export class AccountListPageComponent {
         }),
       )
       .subscribe({ error: (error: unknown) => this.deactivateError.set(this.messageOf(error)) });
+  }
+
+  /** Los dos límites de un depósito de bajo monto, en el orden en que se muestran. */
+  protected lowAmountLimits(low: LowAmountSummary): { key: 'balance' | 'debits'; usage: LimitUsage | null }[] {
+    return [
+      { key: 'balance', usage: low.balance },
+      { key: 'debits', usage: low.debits },
+    ];
+  }
+
+  protected limitClass(level: LimitLevel | undefined): string {
+    return levelTextClass(level);
+  }
+
+  /** Nombre accesible del indicador: la cuenta y el porcentaje y nivel de cada límite, sin depender del color. */
+  protected lowAmountLabel(name: string, low: LowAmountSummary): string {
+    const locale = this.locale();
+    const part = (key: 'balance' | 'debits', usage: LimitUsage | null) =>
+      usage
+        ? this.transloco.translate(`accounts.lowAmount.rowUsage.${key}`, {
+            percent: formatNumber(usage.usedPercent, locale, '1.0-2'),
+            level: this.transloco.translate(`accounts.lowAmount.level.${usage.level}`),
+          })
+        : this.transloco.translate(`accounts.lowAmount.rowUsage.${key}Unavailable`);
+
+    return this.transloco.translate('accounts.lowAmount.rowLabel', {
+      name,
+      balance: part('balance', low.balance),
+      debits: part('debits', low.debits),
+    });
   }
 
   protected dismissNotice(): void {

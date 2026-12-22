@@ -11,8 +11,11 @@ import {
   UpdateAccountUseCase,
 } from './application/account-use-cases';
 import { CARD_FINANCING_USE_CASES } from './application/card-financing-use-cases';
+import { FINANCIAL_PRODUCT_USE_CASES } from './application/financial-product-use-cases';
 import { AccountKindRepository, AccountRepository } from './domain/account.repository';
 import { CardFinancingRepository, FinancingCategoryRepository } from './domain/card-financing.repository';
+import { FinancialProductRepository } from './domain/financial-product.repository';
+import { FinancialProductHttpRepository } from './infrastructure/financial-product-http.repository';
 import { CardFinancingHttpRepository, FinancingCategoryHttpRepository } from './infrastructure/card-financing-http.repository';
 import { AccountHttpRepository, AccountKindHttpRepository } from './infrastructure/account-http.repository';
 
@@ -26,6 +29,7 @@ export function provideAccounts(): Provider[] {
     { provide: AccountKindRepository, useClass: AccountKindHttpRepository },
     { provide: CardFinancingRepository, useClass: CardFinancingHttpRepository },
     { provide: FinancingCategoryRepository, useClass: FinancingCategoryHttpRepository },
+    { provide: FinancialProductRepository, useClass: FinancialProductHttpRepository },
     ListAccountKindsUseCase,
     ListAccountsUseCase,
     GetAccountUseCase,
@@ -36,5 +40,6 @@ export function provideAccounts(): Provider[] {
     ConfirmCardInterestUseCase,
     ClearCardInterestUseCase,
     ...CARD_FINANCING_USE_CASES,
+    ...FINANCIAL_PRODUCT_USE_CASES,
   ];
 }

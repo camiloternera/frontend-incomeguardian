@@ -28,6 +28,11 @@ const CARD: Account = {
   nextStatementDate: '2026-11-15',
   nextPaymentDueDate: '2026-12-05',
   isCushion: false,
+  financialInstitutionId: null,
+  financialInstitution: null,
+  financialProduct: null,
+  lowAmount: null,
+  warnings: [],
   createdAt: '2026-09-01T00:00:00Z',
   updatedAt: null,
 };

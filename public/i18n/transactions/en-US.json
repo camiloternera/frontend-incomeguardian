@@ -527,5 +527,43 @@
       "debtObligations": "Financial obligations: counts each installment in its payment month."
     },
     "split": "Recognized {{recognized}} + estimated interest {{estimated}} (unconfirmed)"
+  },
+  "lowAmountImpact": {
+    "heading": "Impact on your low-amount deposits",
+    "note": "This is only a heads-up: you can save the transaction anyway. Your institution is the one that applies the limits.",
+    "title": {
+      "debit": "Leaves “{{name}}” (low-amount deposit)",
+      "credit": "Goes into “{{name}}” (low-amount deposit)"
+    },
+    "estimated": "estimated",
+    "debits": "{{month}} debits: {{before}} + {{added}} → {{after}} of {{limit}} ({{percent}}%); {{remaining}} left.",
+    "debitsOver": "{{month}} debits: {{before}} + {{added}} → {{after}} of {{limit}} ({{percent}}%); over by {{excess}}.",
+    "debitsNoLimit": "{{month}} debits: {{before}} + {{added}} → {{after}} (no official parameters to calculate the limit).",
+    "balance": "Balance: {{before}} → {{after}} of a {{limit}} maximum ({{percent}}%); {{remaining}} left.",
+    "balanceOver": "Balance: {{before}} → {{after}} of a {{limit}} maximum ({{percent}}%); over by {{excess}}.",
+    "balanceNoLimit": "Balance: {{before}} → {{after}} (no official parameters to calculate the maximum).",
+    "level": {
+      "normal": "Normal",
+      "approaching": "Approaching the limit",
+      "near": "Very close to the limit",
+      "reached": "Limit reached",
+      "exceeded": "Limit exceeded"
+    },
+    "warnings": {
+      "LOW_AMOUNT_DEBITS_WOULD_EXCEED": "This transaction would exceed the product's monthly debit limit.",
+      "LOW_AMOUNT_BALANCE_WOULD_EXCEED": "This transaction would exceed the product's maximum balance.",
+      "LOW_AMOUNT_DEBITS_APPROACHING": "This month's debits would go above 70% of the product monthly limit.",
+      "LOW_AMOUNT_DEBITS_NEAR": "This month's debits would go above 90% of the product monthly limit.",
+      "LOW_AMOUNT_DEBITS_REACHED": "This month's debits would reach the product monthly limit.",
+      "LOW_AMOUNT_DEBITS_EXCEEDED": "This month's debits already exceed the product monthly limit.",
+      "LOW_AMOUNT_BALANCE_APPROACHING": "The balance would go above 70% of the product maximum balance.",
+      "LOW_AMOUNT_BALANCE_NEAR": "The balance would go above 90% of the product maximum balance.",
+      "LOW_AMOUNT_BALANCE_REACHED": "The balance would reach the product maximum balance.",
+      "LOW_AMOUNT_BALANCE_EXCEEDED": "The balance already exceeds the product maximum balance.",
+      "LOW_AMOUNT_PARAMETERS_MISSING": "There are no official parameters recorded for this date (for example, the year's UVT): the limits cannot be calculated.",
+      "LOW_AMOUNT_PRIOR_DEBITS_UNKNOWN": "This month's debits from before the account was added to IncomeGuardian are missing: the total may be higher.",
+      "LOW_AMOUNT_EXEMPT_RESOURCES_ESTIMATED": "The account has exempt resources marked: the amounts are estimated.",
+      "LOW_AMOUNT_EXCHANGE_RATE_UNAVAILABLE": "No exchange rate is available for the date: the balance impact could not be estimated."
+    }
   }
 }

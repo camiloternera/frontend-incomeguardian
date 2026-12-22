@@ -126,6 +126,8 @@ import { MoneyInputDirective } from '@shared/money/money-input.directive';
 import { PREFILL_STATE_KEY, newIdempotencyKey } from '../../idempotency-key';
 import { BudgetPlanImpactRequest } from '../../../domain/budget-plan-impact';
 import { BudgetPlanImpactComponent } from '../budget-plan-impact/budget-plan-impact.component';
+import { LowAmountImpactRequest } from '../../../domain/low-amount-impact';
+import { LowAmountImpactComponent } from '../low-amount-impact/low-amount-impact.component';
 
 /** Estado de una lista de opciones que se carga aparte del formulario. */
 type OptionsStatus = 'loading' | 'ready' | 'error';
@@ -229,6 +231,7 @@ const TYPE_ORDER: readonly TransactionType[] = ['expense', 'income', 'transfer']
     EarlyDateNoteComponent,
     ReopenPeriodButtonComponent,
     BudgetPlanImpactComponent,
+    LowAmountImpactComponent,
   ],
   templateUrl: './transaction-panel.component.html',
 })
@@ -868,6 +871,32 @@ export class TransactionPanelComponent {
       financing: installable ? (this.financingTerms() ?? null) : null,
     };
   });
+  /**
+   * Movimiento para el aviso de impacto en los depósitos de bajo monto (fase 08): ingresos, gastos y transferencias
+   * (también pagos de tarjeta), con la fecha elegida. Al editar se excluye el movimiento original. null mientras falte
+   * un dato válido. Es solo un aviso: nunca bloquea el guardado.
+   */
+  protected readonly lowAmountImpactRequest = computed<LowAmountImpactRequest | null>(() => {
+    const type = this.type();
+    const value = this.formValue();
+    const amount = this.amount();
+    const account = this.account();
+    const destination = this.destination();
+
+    if (amount === null || !account || !value.date || (type === 'transfer' && !destination)) {
+      return null;
+    }
+
+    return {
+      type,
+      fromAccountId: type === 'income' ? null : account.id,
+      toAccountId: type === 'income' ? account.id : type === 'transfer' ? destination!.id : null,
+      amount,
+      date: toUtcIso(value.date),
+      excludeTransactionId: this.editing()?.id ?? null,
+    };
+  });
+
   /** Muestra todos los meses del impacto en el presupuesto, no solo los primeros. */
   protected readonly showAllBudgetImpact = signal(false);
   /** Meses del impacto en el presupuesto que se ven sin expandir. */

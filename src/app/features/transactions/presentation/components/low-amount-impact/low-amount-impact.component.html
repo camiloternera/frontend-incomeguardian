@@ -1,0 +1,62 @@
+@if (accounts().length) {
+  <section
+    *transloco="let t"
+    data-testid="low-amount-impact"
+    class="flex flex-col gap-3 rounded-lg border border-ig-border p-4 text-[13px]"
+    aria-labelledby="low-amount-impact-title"
+  >
+    <div class="flex flex-col gap-1">
+      <p id="low-amount-impact-title" class="m-0 text-[14px] font-bold">{{ t('transactions.lowAmountImpact.heading') }}</p>
+      <p data-testid="low-amount-impact-note" class="m-0 text-[12px] text-ig-muted">{{ t('transactions.lowAmountImpact.note') }}</p>
+    </div>
+    <div role="status">
+      <ul class="m-0 flex list-none flex-col gap-3 p-0">
+        @for (account of accounts(); track account.key) {
+          <li
+            [attr.data-testid]="'low-amount-impact-' + account.key"
+            [attr.data-tone]="account.tone"
+            class="flex flex-col gap-1.5 border-l-2 pl-3 tabular-nums"
+            [class]="account.tone === 'danger' ? 'border-ig-danger' : account.tone === 'warning' ? 'border-ig-warning' : 'border-ig-border'"
+          >
+            <p class="m-0 flex items-start gap-1.5" [class.font-bold]="account.tone !== 'neutral'">
+              @if (account.tone !== 'neutral') {
+                <svg
+                  lucideTriangleAlert
+                  [size]="14"
+                  class="mt-0.5 shrink-0"
+                  [class]="account.tone === 'danger' ? 'text-ig-danger' : 'text-ig-warning'"
+                  aria-hidden="true"
+                ></svg>
+              }
+              <span>{{ t(account.title.key, account.title.params) }}</span>
+              @if (account.estimated) {
+                <span class="ml-1 rounded-full border border-dashed border-ig-border px-1.5 text-[11px] font-normal text-ig-muted">{{
+                  t('transactions.lowAmountImpact.estimated')
+                }}</span>
+              }
+            </p>
+            <ul class="m-0 flex list-none flex-col gap-0.5 p-0 text-[12px]">
+              @for (row of account.rows; track row.key) {
+                <li [attr.data-testid]="'low-amount-impact-' + row.key">
+                  {{ t(row.copy.key, row.copy.params) }}
+                  @if (row.level) {
+                    <span class="font-bold">· {{ t('transactions.lowAmountImpact.level.' + row.level) }}</span>
+                  }
+                </li>
+              }
+            </ul>
+            @if (account.warnings.length) {
+              <ul class="m-0 flex list-none flex-col gap-0.5 p-0 text-[12px]">
+                @for (warning of account.warnings; track warning.key) {
+                  <li [attr.data-testid]="'low-amount-impact-warning-' + warning.key">
+                    {{ warning.copy.raw ?? t(warning.copy.key) }}
+                  </li>
+                }
+              </ul>
+            }
+          </li>
+        }
+      </ul>
+    </div>
+  </section>
+}

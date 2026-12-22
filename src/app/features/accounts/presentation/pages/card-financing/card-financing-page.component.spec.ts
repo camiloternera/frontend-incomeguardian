@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { Subject } from 'rxjs';
 import { translocoTesting } from '@core/i18n/i18n.testing';
 import { Account } from '../../../domain/account';
 import { AccountError, AccountErrorCode } from '../../../domain/account-error';
@@ -29,6 +30,11 @@ const CARD: Account = {
   nextStatementDate: '2027-01-15',
   nextPaymentDueDate: '2099-01-05',
   isCushion: false,
+  financialInstitutionId: null,
+  financialInstitution: null,
+  financialProduct: null,
+  lowAmount: null,
+  warnings: [],
   createdAt: '2026-09-01T00:00:00Z',
   updatedAt: null,
 };
@@ -379,5 +385,41 @@ describe('CardFinancingPageComponent (phase 07)', () => {
     const harness = await RouterTestingHarness.create('/accounts/4/financing');
 
     expect(byTestId(harness.routeNativeElement as HTMLElement, 'financing-not-found')).toBeTruthy();
+  });
+
+  it('ignores financing responses from the previous card after the route changes', async () => {
+    accounts.accounts.push({ ...CARD, id: 10, name: 'Mastercard' });
+    const financingRequests = new Map<number, Subject<ReturnType<typeof emptyFinancing>>>();
+    const rateRequests = new Map<number, Subject<FakeCardFinancingRepository['ratesResult']>>();
+    financing.financing = (accountId) => {
+      const request = new Subject<ReturnType<typeof emptyFinancing>>();
+      financingRequests.set(accountId, request);
+      return request;
+    };
+    financing.rates = (accountId) => {
+      const request = new Subject<FakeCardFinancingRepository['ratesResult']>();
+      rateRequests.set(accountId, request);
+      return request;
+    };
+
+    const { harness } = await open();
+    await harness.navigateByUrl('/accounts/10/financing');
+    await settle(harness);
+
+    financingRequests.get(10)!.next({ ...emptyFinancing(10), purchases: [{ ...DEBT, transactionId: 42, description: 'Current card' }] });
+    financingRequests.get(10)!.complete();
+    rateRequests.get(10)!.next({ accountId: 10, currentRate: null, defaultAmortizationMethod: 'fixedPayment', rates: [] });
+    rateRequests.get(10)!.complete();
+    await settle(harness);
+
+    financingRequests.get(9)!.next({ ...emptyFinancing(9), purchases: [DEBT] });
+    financingRequests.get(9)!.complete();
+    rateRequests.get(9)!.next({ accountId: 9, currentRate: null, defaultAmortizationMethod: 'fixedPayment', rates: [] });
+    rateRequests.get(9)!.complete();
+    await settle(harness);
+
+    const element = harness.routeNativeElement as HTMLElement;
+    expect(byTestId(element, 'purchase-42')).toBeTruthy();
+    expect(byTestId(element, 'purchase-41')).toBeNull();
   });
 });

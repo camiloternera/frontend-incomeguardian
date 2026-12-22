@@ -237,6 +237,9 @@
 
       <p class="m-0 text-[13px] text-ig-muted" data-testid="quick-date">{{ t('transactions.quick.today') }}</p>
 
+      <!-- Impacto en depósitos de bajo monto: informativo, nunca bloquea guardar -->
+      <app-low-amount-impact [request]="lowAmountImpactRequest()" />
+
       @if (showNoInterestPrompt()) {
         <div
           data-testid="quick-no-interest-prompt"

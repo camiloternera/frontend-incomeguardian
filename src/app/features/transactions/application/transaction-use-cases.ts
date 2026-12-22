@@ -25,11 +25,13 @@ import {
   TransactionAccountOptionsRepository,
   TransactionCategoryOptionsRepository,
   TransactionBudgetImpactRepository,
+  TransactionLowAmountImpactRepository,
   TransactionRepository,
   CardReferenceRateRepository,
 } from '../domain/transaction.repository';
 import { CardReferenceRate } from '../domain/financing-terms';
 import { BudgetPlanImpactItem, BudgetPlanImpactRequest } from '../domain/budget-plan-impact';
+import { LowAmountImpactItem, LowAmountImpactRequest } from '../domain/low-amount-impact';
 
 /** Ordena por nombre sin distinguir mayúsculas ni tildes. */
 function byName<T extends { name: string }>(items: readonly T[]): T[] {
@@ -260,5 +262,15 @@ export class GetBudgetPlanImpactUseCase {
           ),
         ),
       );
+  }
+}
+
+@Injectable()
+export class GetLowAmountImpactUseCase {
+  private readonly repository = inject(TransactionLowAmountImpactRepository);
+
+  /** Cuentas de bajo monto que tocaría el movimiento. Solo consulta: no guarda ni bloquea nada. */
+  execute(request: LowAmountImpactRequest): Observable<LowAmountImpactItem[]> {
+    return this.repository.impact(request);
   }
 }

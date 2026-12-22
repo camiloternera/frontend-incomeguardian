@@ -10,7 +10,9 @@ import { AccountError, isAccountErrorCode } from '../domain/account-error';
 import { AccountKindRepository, AccountRepository } from '../domain/account.repository';
 import { CardStatement, StatementInterest, isStatementStatus, toInterestStatus, toStatementItemKind } from '../domain/card-statement';
 import { CardMonth } from '../domain/credit-card-calendar';
+import { FINANCIAL_PRODUCTS, knownCode } from '../domain/financial-product';
 import { ACCOUNT_ERROR_KEYS, ACCOUNT_ERROR_PARAMS } from './account-error-messages';
+import { toLowAmountSummary } from './financial-product.mapper';
 import {
   AccountDto,
   AccountKindDto,
@@ -70,6 +72,12 @@ function toAccount(dto: AccountDto): Account {
     nextStatementDate: dto.nextStatementDate ? toDay(dto.nextStatementDate) : null,
     nextPaymentDueDate: dto.nextPaymentDueDate ? toDay(dto.nextPaymentDueDate) : null,
     isCushion: dto.isCushion ?? false,
+    financialInstitutionId: dto.financialInstitutionId ?? null,
+    financialInstitution: dto.financialInstitution ?? null,
+    // Un producto que la app no conoce se trata como sin clasificar en vez de inventarlo.
+    financialProduct: knownCode(FINANCIAL_PRODUCTS, dto.financialProduct),
+    lowAmount: toLowAmountSummary(dto.lowAmount),
+    warnings: dto.warnings ?? [],
     createdAt: dto.createdAt,
     updatedAt: dto.updatedAt,
   };
@@ -86,6 +94,18 @@ function toRequest(draft: AccountDraft): AccountRequestDto {
     // Una deuda no es ahorro: una tarjeta nunca va al colchón.
     isCushion: draft.kind !== 'credit_card' && draft.isCushion,
   };
+
+  // Fase 08: la entidad se envía siempre (null la quita); el producto solo si se eligió, y la fecha solo con él.
+  if (draft.financialInstitutionId !== undefined) {
+    body.financialInstitutionId = draft.financialInstitutionId;
+  }
+  if (draft.financialProduct) {
+    body.financialProduct = draft.financialProduct;
+
+    if (draft.productEffectiveFrom) {
+      body.productEffectiveFrom = draft.productEffectiveFrom;
+    }
+  }
 
   if (draft.kind === 'credit_card') {
     if (draft.creditLimit !== null) {

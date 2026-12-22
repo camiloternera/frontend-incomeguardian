@@ -21,6 +21,10 @@ const loadFinancing = () =>
     (m) => m.CardFinancingPageComponent,
   );
 
+/** Los límites de un depósito de bajo monto (fase 08), con su mes en `?month=YYYY-MM`. */
+const loadLowAmount = () =>
+  import('./presentation/pages/low-amount/low-amount-page.component').then((m) => m.LowAmountPageComponent);
+
 export const accountsRoutes: Routes = [
   {
     path: '',
@@ -36,6 +40,7 @@ export const accountsRoutes: Routes = [
       },
       { path: ':id/statement', loadComponent: loadStatement },
       { path: ':id/financing', loadComponent: loadFinancing },
+      { path: ':id/low-amount', loadComponent: loadLowAmount },
     ],
   },
 ];
