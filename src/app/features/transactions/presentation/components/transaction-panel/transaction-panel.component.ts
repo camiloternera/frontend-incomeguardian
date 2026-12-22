@@ -1,4 +1,4 @@
-import { DatePipe, formatDate, formatNumber } from '@angular/common';
+import { DatePipe, DecimalPipe, formatDate, formatNumber } from '@angular/common';
 import {
   Component,
   ElementRef,
@@ -51,10 +51,21 @@ import {
   GetTransactionUseCase,
   ListTransactionAccountOptionsUseCase,
   ListTransactionCategoryOptionsUseCase,
+  GetCardReferenceRateUseCase,
   PreviewInstallmentsUseCase,
   SaveStoredDraftUseCase,
   UpdateTransactionUseCase,
 } from '../../../application/transaction-use-cases';
+import {
+  AMORTIZATION_METHODS,
+  AmortizationMethod,
+  CardReferenceRate,
+  FinancingPromotion,
+  FinancingTermsInput,
+  PROMOTION_KINDS,
+  PromotionKind,
+  TransactionFinancing,
+} from '../../../domain/financing-terms';
 import {
   ExchangeRate,
   INSTALLMENTS_MAX,
@@ -91,6 +102,7 @@ import {
   parseMonth,
   previewDestinationAmount,
   roundAwayFromZero,
+  financingCardId,
 } from '../../../domain/transaction';
 import {
   ACCOUNT_ERROR_CODES,
@@ -141,6 +153,30 @@ type InstallmentPreviewState =
  */
 type EditStatus = 'none' | 'loading' | 'ready' | 'locked' | 'notFound' | 'error';
 
+/**
+ * Qué sabe la persona de la tasa de una compra a cuotas (fase 07): la de referencia de la tarjeta (editable), otra
+ * tasa, sin interés (0 % confirmado) o desconocida. Nunca se asume 0 % sin que la persona lo diga.
+ */
+type RateOption = 'reference' | 'custom' | 'zero' | 'unknown';
+
+/** Opciones de tasa en el orden en que se muestran. */
+const RATE_OPTIONS: readonly RateOption[] = ['reference', 'custom', 'zero', 'unknown'];
+
+/** Promoción elegida en el formulario; `none` sin promoción. */
+type PromotionChoice = 'none' | PromotionKind;
+
+/** Tasa de referencia de la tarjeta para el día de la compra; recuerda qué tarjeta y día se consultaron. */
+type ReferenceState =
+  | { status: 'idle' }
+  | { status: 'loading'; cardId: number; day: string }
+  | { status: 'ready'; cardId: number; day: string; rate: CardReferenceRate }
+  | { status: 'error'; cardId: number; day: string };
+
+/** La opción lleva una tasa escrita. */
+function hasRate(option: RateOption): boolean {
+  return option === 'reference' || option === 'custom';
+}
+
 /** Montos sugeridos al pagar una tarjeta: lo que falta del extracto o toda la deuda. */
 type PayPreset = 'statement' | 'all';
 
@@ -177,6 +213,7 @@ const TYPE_ORDER: readonly TransactionType[] = ['expense', 'income', 'transfer']
   imports: [
     MoneyInputDirective,
     DatePipe,
+    DecimalPipe,
     ReactiveFormsModule,
     RouterLink,
     TranslocoDirective,
@@ -207,6 +244,7 @@ export class TransactionPanelComponent {
   private readonly createCategory = inject(CreateTransactionCategoryUseCase);
   private readonly injector = inject(Injector);
   private readonly previewInstallments = inject(PreviewInstallmentsUseCase);
+  private readonly getReferenceRate = inject(GetCardReferenceRateUseCase);
   private readonly route = inject(ActivatedRoute);
   private readonly workspace = inject(TransactionWorkspace);
   private readonly formBuilder = inject(NonNullableFormBuilder);
@@ -228,6 +266,9 @@ export class TransactionPanelComponent {
   protected readonly installmentChoices = INSTALLMENT_CHOICES;
   protected readonly installmentLimits = { min: INSTALLMENTS_MIN, max: INSTALLMENTS_MAX };
   protected readonly rateLimits = { min: INTEREST_RATE_MIN, max: INTEREST_RATE_MAX };
+  protected readonly rateOptions = RATE_OPTIONS;
+  protected readonly amortizationMethods = AMORTIZATION_METHODS;
+  protected readonly promotionChoices: readonly PromotionChoice[] = ['none', ...PROMOTION_KINDS];
   protected readonly amountParams = {
     decimals: TRANSACTION_AMOUNT_MAX_DECIMALS,
     digits: TRANSACTION_AMOUNT_MAX_INTEGER_DIGITS,
@@ -251,6 +292,11 @@ export class TransactionPanelComponent {
 
   /** Movimiento que se edita (ruta `:id/edit`); `null` al registrar uno nuevo. */
   protected readonly editing = signal<Transaction | null>(null);
+  /** Fase 07: la tarjeta a cuya financiación lleva el movimiento en edición, si tiene abonos. */
+  protected readonly editingFinancingCardId = computed(() => {
+    const transaction = this.editing();
+    return transaction ? financingCardId(transaction) : null;
+  });
   protected readonly editStatus = signal<EditStatus>('none');
   protected readonly editError = signal('');
   /** Si se pidió eliminar el movimiento que se edita y se espera la confirmación. */
@@ -304,8 +350,19 @@ export class TransactionPanelComponent {
     installments: this.formBuilder.control(1),
     /** «Otra»: número de cuotas escrito a mano. */
     customInstallments: ['', customInstallmentsValidator],
-    /** Si la compra a cuotas cobra interés. */
-    withInterest: this.formBuilder.control(false),
+    /**
+     * Qué se sabe de la tasa (fase 07). Por defecto «Sin interés» sin elegir: al guardar una compra a cuotas así
+     * se pide confirmarlo, para no asumir 0 % en silencio.
+     */
+    rateOption: this.formBuilder.control<RateOption>('zero'),
+    /** Método de amortización; null usa el predeterminado de la tarjeta. */
+    amortizationMethod: this.formBuilder.control<AmortizationMethod | null>(null),
+    /** Promoción de la compra (fase 07). */
+    promotion: this.formBuilder.control<PromotionChoice>('none'),
+    /** Primeras N cuotas cubiertas por la promoción. */
+    promotionInstallments: [''],
+    /** Tasa preferencial (% E.A.) de las primeras N cuotas. */
+    promotionRate: ['', interestRateValidator],
     /** Tasa efectiva anual (%) cuando hay interés. */
     interestRate: ['', interestRateValidator],
     /** Comisión del banco por un avance; opcional. Deshabilitada (sin validar) fuera de un avance. */
@@ -570,7 +627,7 @@ export class TransactionPanelComponent {
       !this.dateLocked() &&
       !this.insufficientFunds() &&
       (!this.crossCurrency() || this.rateState().status === 'ready') &&
-      (!this.installable() || this.interestRate() !== undefined),
+      (!this.installable() || (this.interestRate() !== undefined && this.financingTerms() !== undefined)),
   );
 
   /** Un gasto con tarjeta: puede ser a cuotas y muestra el cupo que queda. */
@@ -617,13 +674,106 @@ export class TransactionPanelComponent {
   private readonly interestRate = computed<number | null | undefined>(() => {
     const value = this.formValue();
 
-    if (!value.withInterest || !this.interestApplies()) {
+    if (!hasRate(value.rateOption) || !this.interestApplies()) {
       return null;
     }
 
     const rate = parseAmount(value.interestRate);
 
     return value.interestRate.trim() && Number.isFinite(rate) && this.form.controls.interestRate.valid ? rate : undefined;
+  });
+
+  /** Tasa de referencia de la tarjeta para el día de la compra (fase 07). */
+  protected readonly referenceState = signal<ReferenceState>({ status: 'idle' });
+
+  /** La tasa de referencia que corresponde a la tarjeta y el día actuales; null si no hay o no ha llegado. */
+  protected readonly reference = computed<CardReferenceRate | null>(() => {
+    const state = this.referenceState();
+    const account = this.account();
+
+    return state.status === 'ready' && account?.id === state.cardId && state.day === this.formValue().date ? state.rate : null;
+  });
+
+  /** Método que se aplicará: el elegido o, sin elegir, el predeterminado de la tarjeta. */
+  protected readonly effectiveMethod = computed<AmortizationMethod>(
+    () => this.formValue().amortizationMethod ?? this.reference()?.defaultAmortizationMethod ?? 'fixedPayment',
+  );
+
+  /** Se ofrece la promoción: una compra o avance a 2 cuotas o más. */
+  protected readonly promotionApplies = computed(() => this.installable() && this.formValue().installments > 1);
+
+  /** Promoción escrita y válida; null sin promoción; `undefined` si falta o no es válida. */
+  private readonly promotion = computed<FinancingPromotion | null | undefined>(() => {
+    const value = this.formValue();
+
+    if (!this.promotionApplies() || value.promotion === 'none') {
+      return null;
+    }
+
+    if (value.promotion === 'interestFree') {
+      return { kind: 'interestFree' };
+    }
+
+    const covered = Number(value.promotionInstallments.trim());
+    const coveredValid = /^\d+$/.test(value.promotionInstallments.trim()) && covered >= 1 && covered < value.installments;
+
+    if (!coveredValid) {
+      return undefined;
+    }
+
+    if (value.promotion === 'interestFreeInstallments') {
+      return { kind: 'interestFreeInstallments', installments: covered };
+    }
+
+    const rate = parseAmount(value.promotionRate);
+
+    return value.promotionRate.trim() && Number.isFinite(rate) && this.form.controls.promotionRate.valid
+      ? { kind: 'preferentialRate', installments: covered, annualInterestRate: rate }
+      : undefined;
+  });
+
+  /**
+   * Condiciones de la financiación que se envían (fase 07); null si no aplica (fuera de una compra o avance que
+   * cobre interés); `undefined` si falta algún dato válido.
+   */
+  private readonly financingTerms = computed<FinancingTermsInput | null | undefined>(() => {
+    if (!this.installable() || !this.interestApplies()) {
+      return null;
+    }
+
+    const value = this.formValue();
+    const rate = this.interestRate();
+    const promotion = this.promotion();
+
+    if (rate === undefined || promotion === undefined) {
+      return undefined;
+    }
+
+    // Solo «Tasa de la tarjeta» depende de la referencia: así su llegada no reinicia el plan de las demás opciones.
+    const reference = value.rateOption === 'reference' ? (this.reference()?.annualRate ?? null) : null;
+    let terms: Pick<FinancingTermsInput, 'rateKind' | 'rateSource'>;
+
+    switch (value.rateOption) {
+      case 'reference':
+      case 'custom':
+        // Una tasa escrita de 0 es «sin interés»; la de referencia solo cuenta como tal si no se cambió.
+        terms =
+          rate === 0
+            ? { rateKind: 'zero', rateSource: 'manual' }
+            : {
+                rateKind: 'known',
+                rateSource: value.rateOption === 'reference' && reference !== null && rate === reference ? 'cardReference' : 'manual',
+              };
+        break;
+      case 'zero':
+        terms = { rateKind: 'zero', rateSource: null };
+        break;
+      case 'unknown':
+        terms = { rateKind: 'unknown', rateSource: null };
+        break;
+    }
+
+    return { ...terms, rateType: null, amortizationMethod: value.amortizationMethod, promotion };
   });
 
   /** Lo que se le pide al backend para calcular el plan; null si aún falta algún dato válido. */
@@ -641,6 +791,12 @@ export class TransactionPanelComponent {
       return null;
     }
 
+    const financing = this.financingTerms();
+
+    if (financing === undefined) {
+      return null;
+    }
+
     return {
       fromAccountId: account.id,
       amount,
@@ -650,6 +806,7 @@ export class TransactionPanelComponent {
       // Un avance se simula sin categoría: la de transferencia no aplica a las cuotas.
       categoryId: this.isCardAdvance() ? null : value.categoryId,
       isAdvance: this.isCardAdvance(),
+      financing,
     };
   });
 
@@ -666,7 +823,8 @@ export class TransactionPanelComponent {
       !this.editing() &&
       this.isCardExpense() &&
       this.formValue().installments > 1 &&
-      !this.formValue().withInterest &&
+      this.formValue().rateOption === 'zero' &&
+      this.formValue().promotion !== 'interestFree' &&
       !this.interestChosen(),
   );
 
@@ -707,6 +865,7 @@ export class TransactionPanelComponent {
       // La comisión del avance consume los presupuestos que la cuentan (limitación de la fase 05.1).
       advanceFee: this.isCardAdvance() ? this.advanceFee() : null,
       excludeTransactionId: this.editing()?.id ?? null,
+      financing: installable ? (this.financingTerms() ?? null) : null,
     };
   });
   /** Muestra todos los meses del impacto en el presupuesto, no solo los primeros. */
@@ -937,11 +1096,43 @@ export class TransactionPanelComponent {
       }
     });
 
+    controls.rateOption.valueChanges.subscribe(() => this.installmentsServerError.set(null));
+    controls.promotion.valueChanges.subscribe(() => this.installmentsServerError.set(null));
     this.loadAccounts();
+
+    // Fase 07: la tasa de referencia de la tarjeta para el día de la compra; es una sugerencia editable.
+    toObservable(this.referenceKey)
+      .pipe(
+        debounceTime(200),
+        distinctUntilChanged((a, b) => a?.cardId === b?.cardId && a?.day === b?.day),
+        switchMap((key) => {
+          if (key === null) {
+            return of<ReferenceState>({ status: 'idle' });
+          }
+
+          return this.getReferenceRate.execute(key.cardId, key.day).pipe(
+            map((rate): ReferenceState => ({ status: 'ready', ...key, rate })),
+            catchError(() => of<ReferenceState>({ status: 'error', ...key })),
+            startWith<ReferenceState>({ status: 'loading', ...key }),
+          );
+        }),
+        takeUntilDestroyed(),
+      )
+      .subscribe((state) => this.referenceState.set(state));
+
+    // Con la tasa de referencia a la mano, «Tasa de la tarjeta» la escribe (si la persona no escribió otra) y, en
+    // una compra nueva donde aún no se eligió nada, se propone como opción.
+    effect(() => {
+      const reference = this.reference();
+
+      untracked(() => this.applyReference(reference));
+    });
 
     // El plan de cuotas lo calcula el backend; se pide cuando los datos dejan de cambiar.
     toObservable(this.previewRequest)
       .pipe(
+        // Un recálculo con los mismos datos no reinicia la espera.
+        distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b)),
         debounceTime(300),
         distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b)),
         switchMap((request) => (request === null ? of<InstallmentPreviewState>({ status: 'idle' }) : this.fetchPreview(request))),
@@ -1195,7 +1386,7 @@ export class TransactionPanelComponent {
     const control = this.form.controls.interestRate;
     const value = this.formValue();
 
-    if (!value.withInterest || !this.interestApplies() || !control.touched) {
+    if (!hasRate(value.rateOption) || !this.interestApplies() || !control.touched) {
       return null;
     }
 
@@ -1214,9 +1405,94 @@ export class TransactionPanelComponent {
   }
 
   protected setInterest(withInterest: boolean): void {
-    this.form.controls.withInterest.setValue(withInterest);
+    this.setRateOption(withInterest ? 'custom' : 'zero');
+  }
+
+  /** Elige qué se sabe de la tasa; con «Tasa de la tarjeta» escribe la de referencia si la hay. */
+  protected setRateOption(option: RateOption): void {
+    this.form.controls.rateOption.setValue(option);
     this.interestChosen.set(true);
     this.askingNoInterest.set(false);
+
+    if (option === 'reference') {
+      this.applyReference(this.reference(), true);
+    }
+  }
+
+  /** «No conozco la tasa» desde el aviso: la compra se guarda con tasa desconocida (no 0 %). */
+  protected confirmUnknownRate(): void {
+    this.setRateOption('unknown');
+    this.submit();
+  }
+
+  protected setAmortizationMethod(method: AmortizationMethod): void {
+    this.form.controls.amortizationMethod.setValue(method);
+  }
+
+  protected setPromotion(choice: PromotionChoice): void {
+    this.form.controls.promotion.setValue(choice);
+  }
+
+  /** Error de la promoción, si la persona ya intentó guardar o tocó el campo. */
+  protected promotionError(): FieldMessage | null {
+    const value = this.formValue();
+
+    if (!this.promotionApplies() || value.promotion === 'none' || value.promotion === 'interestFree') {
+      return null;
+    }
+
+    const installmentsControl = this.form.controls.promotionInstallments;
+    const rateControl = this.form.controls.promotionRate;
+
+    if (!installmentsControl.touched && !rateControl.touched) {
+      return null;
+    }
+
+    return this.promotion() === undefined
+      ? { key: `transactions.form.financing.promotionErrors.${value.promotion}`, params: { max: value.installments - 1 } }
+      : null;
+  }
+
+  /** Clave de la tasa de referencia que se consulta: la tarjeta y el día de la compra. */
+  private readonly referenceKey = computed<{ cardId: number; day: string } | null>(() => {
+    const account = this.account();
+    const day = this.formValue().date;
+
+    return this.installable() && account && day && day <= todayInputDate() ? { cardId: account.id, day } : null;
+  });
+
+  /** Texto de la tasa que puso la referencia, para saber si la persona la cambió después. */
+  private referenceText: string | null = null;
+
+  /**
+   * Escribe la tasa de referencia en el campo cuando aplica. `force` la escribe aunque haya otra tasa (al elegir la
+   * opción a propósito); sin él solo reemplaza un campo vacío o la referencia anterior.
+   */
+  private applyReference(reference: CardReferenceRate | null, force = false): void {
+    const controls = this.form.controls;
+
+    if (!reference || reference.annualRate === null) {
+      return;
+    }
+
+    const text = String(reference.annualRate);
+
+    // Compra nueva sin decisión sobre el interés: se propone la tasa de la tarjeta.
+    if (!this.editing() && !this.interestChosen() && controls.rateOption.value === 'zero' && !controls.interestRate.value.trim()) {
+      controls.rateOption.setValue('reference');
+      force = true;
+    }
+
+    if (controls.rateOption.value !== 'reference') {
+      return;
+    }
+
+    const current = controls.interestRate.value.trim();
+
+    if (force || !current || current === this.referenceText) {
+      this.referenceText = text;
+      controls.interestRate.setValue(text);
+    }
   }
 
   /** «Registrar sin intereses»: la persona confirma que la compra a cuotas no tiene interés y se guarda. */
@@ -1247,6 +1523,19 @@ export class TransactionPanelComponent {
   }
 
   /** Monto en la moneda de la cuenta elegida, ya formateado. */
+  /**
+   * Fase 07: el rango de valores cuando las cuotas no son iguales (abono constante a capital o una promoción). Nulo si todas
+   * valen lo mismo, sin contar la última, que solo absorbe el redondeo: entonces basta «N × cuota».
+   */
+  protected installmentRange(schedule: readonly { amount: number }[]): { min: number; max: number } | null {
+    const amounts = schedule.map((item) => item.amount);
+    const head = amounts.slice(0, -1);
+    if (head.length === 0 || head.every((amount) => amount === head[0])) {
+      return null;
+    }
+    return { min: Math.min(...amounts), max: Math.max(...amounts) };
+  }
+
   protected money(amount: number, currency = this.currency()): string {
     return formatMoney(amount, currency, this.locale());
   }
@@ -1342,7 +1631,10 @@ export class TransactionPanelComponent {
   protected submit(): void {
     this.formError.set('');
 
-    if (this.hasVisibleErrors() || (this.installable() && this.interestRate() === undefined)) {
+    if (
+      this.hasVisibleErrors() ||
+      (this.installable() && (this.interestRate() === undefined || this.financingTerms() === undefined))
+    ) {
       this.form.markAllAsTouched();
       return;
     }
@@ -1460,8 +1752,12 @@ export class TransactionPanelComponent {
       toAccountId: prefill.type === 'transfer' ? prefill.toAccountId : null,
       installments,
       customInstallments: (INSTALLMENT_CHOICES as readonly number[]).includes(installments) ? '' : String(installments),
-      withInterest,
+      rateOption: withInterest ? 'custom' : 'zero',
       interestRate: withInterest && rate !== null ? String(rate) : '',
+      amortizationMethod: null,
+      promotion: 'none',
+      promotionInstallments: '',
+      promotionRate: '',
     });
     // `open` deja la categoría vacía y la vuelve a cargar: se fija después.
     controls.categoryId.setValue(prefill.categoryId);
@@ -1474,14 +1770,15 @@ export class TransactionPanelComponent {
    * oculten (al pasar a una cuenta normal o elegir «Sin interés») y no se envían: no deben bloquear.
    */
   private hasVisibleErrors(): boolean {
-    const { customInstallments, interestRate, ...rest } = this.form.controls;
+    const { customInstallments, interestRate, promotionRate, ...rest } = this.form.controls;
     const value = this.form.getRawValue();
     const installable = this.installable();
 
     return (
       Object.values(rest).some((control) => control.enabled && control.invalid) ||
       (installable && customInstallments.invalid) ||
-      (installable && this.interestApplies() && value.withInterest && interestRate.invalid)
+      (installable && this.interestApplies() && hasRate(value.rateOption) && interestRate.invalid) ||
+      (this.promotionApplies() && value.promotion === 'preferentialRate' && promotionRate.invalid)
     );
   }
 
@@ -1505,7 +1802,8 @@ export class TransactionPanelComponent {
       next: (transaction) => {
         this.editing.set(transaction);
 
-        if (!transaction.canModify) {
+        // Una deuda que la tarjeta ya tenía se gestiona desde la financiación de la tarjeta (fase 07).
+        if (!transaction.canModify || transaction.isPreexistingDebt) {
           this.editStatus.set('locked');
           return;
         }
@@ -1538,6 +1836,8 @@ export class TransactionPanelComponent {
     const rate = transaction.annualInterestRate;
     // Un avance lleva interés aun a 1 cuota; una compra, solo a 2 cuotas o más.
     const withInterest = (installments > 1 || transaction.isCardAdvance) && rate !== null && rate > 0;
+    const financing = transaction.financing ?? null;
+    const promotion = financing?.promotion ?? null;
 
     // El backend guarda hasta 3 decimales y el formulario admite 2: si el monto no se toca, se
     // envía el guardado en vez del redondeado.
@@ -1554,8 +1854,12 @@ export class TransactionPanelComponent {
       toAccountId: transaction.type === 'transfer' ? transaction.toAccountId : null,
       installments,
       customInstallments: (INSTALLMENT_CHOICES as readonly number[]).includes(installments) ? '' : String(installments),
-      withInterest,
+      rateOption: rateOptionOf(financing, withInterest),
       interestRate: withInterest ? String(rate) : '',
+      amortizationMethod: financing?.amortizationMethod ?? null,
+      promotion: promotion ?? 'none',
+      promotionInstallments: financing?.promotionInstallments ? String(financing.promotionInstallments) : '',
+      promotionRate: financing?.promotionAnnualRate != null ? String(financing.promotionAnnualRate) : '',
       advanceFee: transaction.advanceFee === null ? '' : String(Math.round(transaction.advanceFee * 100) / 100),
     });
     // `open` deja la categoría vacía y la vuelve a cargar: se fija después y se recuerda.
@@ -1587,6 +1891,7 @@ export class TransactionPanelComponent {
           fromAccountId: value.accountId!,
           installments,
           annualInterestRate: installments > 1 ? (this.interestRate() ?? null) : null,
+          financing: installments > 1 ? (this.financingTerms() ?? null) : null,
         };
       }
       case 'transfer': {
@@ -1603,6 +1908,7 @@ export class TransactionPanelComponent {
           installments,
           annualInterestRate: advance ? (this.interestRate() ?? null) : null,
           advanceFee: advance ? this.advanceFee() : null,
+          financing: advance ? (this.financingTerms() ?? null) : null,
         };
       }
     }
@@ -1871,4 +2177,22 @@ function toUtcIso(date: string): string {
   const [year, month, day] = date.split('-').map(Number);
 
   return new Date(year, month - 1, day, 12).toISOString();
+}
+
+/**
+ * Opción de tasa de una compra guardada: con las condiciones de la fase 07 se respeta lo que se sabía (también la
+ * tasa desconocida); sin ellas (compra anterior), una tasa > 0 es «otra tasa» y lo demás «sin interés».
+ */
+function rateOptionOf(financing: TransactionFinancing | null, withRate: boolean): RateOption {
+  switch (financing?.rateKind) {
+    case 'unknown':
+      return 'unknown';
+    case 'zero':
+      return 'zero';
+    case 'known':
+    case 'estimated':
+      return withRate ? (financing.rateSource === 'cardReference' ? 'reference' : 'custom') : 'zero';
+    default:
+      return withRate ? 'custom' : 'zero';
+  }
 }

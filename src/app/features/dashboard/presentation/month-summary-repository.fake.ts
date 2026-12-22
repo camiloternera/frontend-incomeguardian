@@ -59,6 +59,7 @@ export function sampleCop(month: SummaryMonth): CurrencyMonth {
     voluntaryReserves: 0,
     availableToSpend: 3_800_000,
     availableIsEstimated: false,
+    incompleteProjections: 0,
     breakdown: {
       direct: 1_500_000,
       installmentPrincipal: 200_000,

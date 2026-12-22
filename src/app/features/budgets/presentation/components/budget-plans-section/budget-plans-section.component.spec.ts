@@ -170,6 +170,19 @@ describe('BudgetPlansSectionComponent', () => {
     expect(text(query(card(element, 4), 'plan-estimate-warning'))).toContain('If the estimated interest is confirmed, it would move to “Critical”.');
   });
 
+  it('flags an incomplete projection when some installment has an unknown rate (phase 07)', async () => {
+    fakes.plans.months[formatMonthKey(CURRENT)].plans = [planStatus(DEBT, CURRENT, { projectionIncomplete: true })];
+    const { element } = await open();
+
+    expect(text(query(card(element, 4), 'plan-projection-incomplete'))).toContain('Incomplete projection');
+  });
+
+  it('shows no incomplete-projection hint when every rate is known (phase 07)', async () => {
+    const { element } = await open();
+
+    expect(query(card(element, 4), 'plan-projection-incomplete')).toBeNull();
+  });
+
   it('shows no estimate warning when the estimates do not change the level', async () => {
     const { element } = await open();
 

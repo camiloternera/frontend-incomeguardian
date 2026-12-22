@@ -135,6 +135,8 @@ export interface BudgetPlanStatus {
   projectedAlertLevel: BudgetAlertLevel;
   /** Exceso si se confirman los intereses estimados: MAX(0, proyectado − límite). */
   projectedOverrun: number;
+  /** Fase 07: hay cuotas con tasa desconocida; lo proyectado no incluye su interés. */
+  projectionIncomplete: boolean;
   /** Solo obligaciones: saldo de extractos con fecha límite en el mes aún sin pagar. */
   pendingPayment: number | null;
   breakdown: BudgetBreakdownItem[];

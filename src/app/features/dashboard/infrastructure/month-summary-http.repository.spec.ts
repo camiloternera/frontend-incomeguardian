@@ -150,6 +150,7 @@ describe('MonthSummaryHttpRepository', () => {
           currency: 'COP',
           income: 4_500_000,
           incomePayments: 2,
+          incompleteProjections: 0,
           spent: 1_700_000,
           balance: 2_800_000,
           economicExpenses: 3_900_000,
@@ -263,6 +264,25 @@ describe('MonthSummaryHttpRepository', () => {
 
     expect(result!.currencies[0]).toMatchObject({ totalDebtEstimated: 42_500, availableIsEstimated: true, committedEstimated: 42_500 });
     expect(result!.currencies[1]).toMatchObject({ totalDebtEstimated: 0, availableIsEstimated: true });
+  });
+
+  it('maps how many financed purchases have an incomplete projection (phase 07), 0 without the field', () => {
+    let result: { currencies: { incompleteProjections: number }[] } | undefined;
+    repository.summary({ year: 2026, month: 12 }).subscribe((value) => (result = value));
+
+    http.expectOne((req) => req.url === URL).flush(
+      ok({
+        year: 2026,
+        month: 12,
+        currencies: [
+          { currency: 'COP', income: 0, incomePayments: 0, spent: 0, committed: 0, available: 0, cash: 0, incompleteProjections: 2 },
+          { currency: 'USD', income: 0, incomePayments: 0, spent: 0, committed: 0, available: 0, cash: 0 },
+        ],
+      }),
+    );
+
+    expect(result!.currencies[0].incompleteProjections).toBe(2);
+    expect(result!.currencies[1].incompleteProjections).toBe(0);
   });
 
   it('keeps the confirmed statement interest without a purchase (transactionId null)', () => {

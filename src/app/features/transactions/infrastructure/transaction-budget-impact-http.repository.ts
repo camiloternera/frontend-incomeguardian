@@ -12,6 +12,7 @@ import {
 } from '../domain/budget-plan-impact';
 import { TransactionBudgetImpactRepository } from '../domain/transaction.repository';
 import { BudgetImpactDto, BudgetImpactItemDto, BudgetImpactRequestDto } from './transaction.dto';
+import { toFinancingFields } from './financing-terms.mapper';
 
 /** Identificador del tipo de movimiento en el backend. */
 const TYPE_IDS = { expense: 2, transfer: 3 } as const;
@@ -32,6 +33,8 @@ export function toImpactRequest(request: BudgetPlanImpactRequest): BudgetImpactR
     annualInterestRate: request.annualInterestRate,
     advanceFee: request.advanceFee,
     excludeTransactionId: request.excludeTransactionId,
+    // Fase 07: la misma tasa, método y promoción que se registrarían; sin ellas no se envía nada.
+    ...toFinancingFields(request.financing),
   };
 }
 

@@ -39,6 +39,36 @@ export const AccountErrorCode = {
   StatementInterestBelowConfirmed: 'CARD_STATEMENT_INTEREST_BELOW_CONFIRMED',
   /** El mes de corte o de vencimiento está cerrado. */
   PeriodClosed: 'PERIOD_CLOSED',
+  /** Fase 07: financiación de la tarjeta. */
+  CardInterestRateInvalid: 'CARD_INTEREST_RATE_INVALID',
+  CardInterestRateNotFound: 'CARD_INTEREST_RATE_NOT_FOUND',
+  /** La tasa se cruza con otra ya registrada. */
+  CardInterestRateOverlap: 'CARD_INTEREST_RATE_OVERLAP',
+  CardReferenceRateNotFound: 'CARD_REFERENCE_RATE_NOT_FOUND',
+  AmortizationMethodInvalid: 'TRANSACTION_AMORTIZATION_METHOD_INVALID',
+  RateKindInvalid: 'TRANSACTION_RATE_KIND_INVALID',
+  InterestRateRequired: 'TRANSACTION_INTEREST_RATE_REQUIRED',
+  RateKindMismatch: 'TRANSACTION_RATE_KIND_MISMATCH',
+  RateTypeInvalid: 'TRANSACTION_RATE_TYPE_INVALID',
+  PreexistingDebtInvalid: 'PREEXISTING_DEBT_INVALID',
+  /** Intereses facturados en una deuda que no está dentro del saldo inicial. */
+  PreexistingDebtBilledInterestNotIncluded: 'PREEXISTING_DEBT_BILLED_INTEREST_NOT_INCLUDED',
+  PreexistingDebtNotFound: 'PREEXISTING_DEBT_NOT_FOUND',
+  /** Lo detallado superaría la deuda del saldo inicial. */
+  PreexistingDebtExceedsOpeningBalance: 'PREEXISTING_DEBT_EXCEEDS_OPENING_BALANCE',
+  PreexistingDebtManagedByCard: 'PREEXISTING_DEBT_MANAGED_BY_CARD',
+  /** El saldo inicial quedaría por debajo de las deudas preexistentes detalladas. */
+  OpeningBalanceBelowDetailedDebt: 'ACCOUNT_OPENING_BALANCE_BELOW_DETAILED_DEBT',
+  PrepaymentInvalid: 'PREPAYMENT_INVALID',
+  PrepaymentPaymentRequired: 'PREPAYMENT_PAYMENT_REQUIRED',
+  PrepaymentScheduleInvalid: 'PREPAYMENT_SCHEDULE_INVALID',
+  PrepaymentPaymentNotFound: 'PREPAYMENT_PAYMENT_NOT_FOUND',
+  PrepaymentNoFutureInstallments: 'PREPAYMENT_NO_FUTURE_INSTALLMENTS',
+  /** El pago elegido no alcanza para el abono. */
+  PrepaymentPaymentInsufficient: 'PREPAYMENT_PAYMENT_INSUFFICIENT',
+  PrepaymentScheduleNotPending: 'PREPAYMENT_SCHEDULE_NOT_PENDING',
+  TransactionHasPrepayments: 'TRANSACTION_HAS_PREPAYMENTS',
+  TransactionStatementReconciled: 'TRANSACTION_STATEMENT_RECONCILED',
 } as const;
 
 export type AccountErrorCode = (typeof AccountErrorCode)[keyof typeof AccountErrorCode];

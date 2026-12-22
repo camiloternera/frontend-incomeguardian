@@ -164,6 +164,10 @@
       "rateInvalid": "Enter a rate between {{min}} and {{max}}%, with up to 2 decimals.",
       "calculating": "Calculating the installment plan…",
       "plan": "Installment plan",
+      "planRange": "{{count}} installments from {{min}} to {{max}}",
+      "notProjected": "Not projected",
+      "interestPartial": "Excludes installments with an unknown rate",
+      "totalPartial": "Without the interest of installments with an unknown rate",
       "split": "principal {{principal}} + interest {{interest}}",
       "firstStatement": "First installment on the statement of",
       "totalInterest": "Estimated interest",
@@ -242,6 +246,54 @@
       "saving": "Creating…",
       "cancel": "Cancel",
       "help": "What you already entered in the transaction is kept."
+    },
+    "financing": {
+      "rateOptions": {
+        "reference": "Card rate",
+        "custom": "Other rate",
+        "zero": "No interest",
+        "unknown": "I don't know"
+      },
+      "rateHelp": {
+        "reference": "Uses the card's reference rate on the purchase date. You can change it.",
+        "custom": "Enter the annual effective rate your bank gave you for this purchase.",
+        "zero": "The purchase charges no interest: 0% confirmed.",
+        "unknown": "Interest isn't projected (0% isn't assumed). You can add the rate later."
+      },
+      "referenceLoading": "Looking up the card rate…",
+      "referenceMissing": "The card has no reference rate on this date. Enter the rate or add it in the card's financing.",
+      "referenceValue": "Reference rate: {{rate}}% EA",
+      "method": "Amortization method",
+      "methods": {
+        "fixedPayment": "Fixed payment",
+        "constantPrincipal": "Constant principal"
+      },
+      "methodHelp": {
+        "fixedPayment": "Every installment costs the same.",
+        "constantPrincipal": "The same principal every month; the installment goes down."
+      },
+      "methodDefault": "It's the card's default.",
+      "promotion": "Promotion",
+      "promotions": {
+        "none": "None",
+        "interestFree": "Interest-free",
+        "interestFreeInstallments": "First installments free",
+        "preferentialRate": "Preferential rate"
+      },
+      "promotionHelp": {
+        "interestFree": "The whole financing is interest-free.",
+        "interestFreeInstallments": "The first installments charge no interest; then the purchase rate applies.",
+        "preferentialRate": "The first installments have another rate; then the purchase rate applies."
+      },
+      "promotionInstallments": "Promotion installments",
+      "promotionRate": "Preferential rate",
+      "promotionErrors": {
+        "interestFreeInstallments": "Enter between 1 and {{max}} promotion installments.",
+        "preferentialRate": "Enter between 1 and {{max}} installments and a rate between 0 and 200."
+      },
+      "rateUnknownRow": "unknown rate",
+      "incompleteNote": "Incomplete projection: some installments have an unknown rate and their interest isn't calculated. 0% isn't assumed.",
+      "confirmUnknown": "I don't know the rate"
     }
   },
   "errors": {
@@ -282,7 +334,17 @@
     "TRANSACTIONS_BULK_TOO_MANY": "You can categorize up to {{bulkMax}} transactions at a time.",
     "TRANSACTION_DRAFT_NOT_FOUND": "We could not find that draft.",
     "TRANSACTION_DRAFT_ALREADY_CONFIRMED": "That draft was already confirmed: its transaction is in the list.",
-    "TRANSACTION_INTEREST_CONFIRMED": "This transaction has interest reconciled with the bank statement. Remove those confirmations before editing or deleting it."
+    "TRANSACTION_INTEREST_CONFIRMED": "This transaction has interest reconciled with the bank statement. Remove those confirmations before editing or deleting it.",
+    "TRANSACTION_RATE_KIND_INVALID": "Choose what you know about the rate: card rate, other rate, no interest or unknown.",
+    "TRANSACTION_INTEREST_RATE_REQUIRED": "Enter the purchase's interest rate.",
+    "TRANSACTION_RATE_KIND_MISMATCH": "The rate you entered doesn't match the option you chose.",
+    "TRANSACTION_RATE_TYPE_INVALID": "The rate type isn't valid.",
+    "TRANSACTION_AMORTIZATION_METHOD_INVALID": "Choose fixed payment or constant principal.",
+    "TRANSACTION_PROMOTION_INVALID": "Check the promotion: promotion installments must be fewer than the total and the preferential rate between 0 and 200.",
+    "CARD_REFERENCE_RATE_NOT_FOUND": "The card has no reference rate on the purchase date. Enter the rate or choose another option.",
+    "TRANSACTION_HAS_PREPAYMENTS": "This purchase has prepayments: it can't be edited or deleted. Manage its prepayments from the card's financing.",
+    "TRANSACTION_STATEMENT_RECONCILED": "This purchase has installments in a statement reconciled with the bank: it can't be changed.",
+    "PREEXISTING_DEBT_MANAGED_BY_CARD": "This is a debt the card already had: it's managed from the card's financing."
   },
   "systemCategories": {
     "CARD_PAYMENT": "Card payment",
@@ -327,7 +389,39 @@
     },
     "uncategorizedBudget": "Without a category, the installments count in the month's spending but use no budget. Once categorized, they use that category's budget without changing its limit.",
     "billedInterest": "Billed: {{amount}}",
-    "interestPending": "Pending confirmation with the statement"
+    "interestPending": "Pending confirmation with the statement",
+    "financing": {
+      "title": "Financing",
+      "incomplete": "Incomplete projection",
+      "pendingSchedule": "Schedule to confirm",
+      "rate": "Rate",
+      "rateValue": "{{rate}}% EA",
+      "sources": {
+        "manual": "Entered manually",
+        "cardReference": "Card rate",
+        "promotion": "From a promotion",
+        "bank": "Reported by the bank"
+      },
+      "kinds": {
+        "known": "Known",
+        "unknown": "Unknown",
+        "zero": "No interest (0%)",
+        "estimated": "Estimated with the card",
+        "unspecified": "Not specified"
+      },
+      "method": "Method",
+      "promotion": "Promotion",
+      "promotions": {
+        "interestFree": "Interest-free",
+        "interestFreeInstallments": "First {{count}} installments interest-free",
+        "preferentialRate": "First {{count}} installments at {{rate}}% EA"
+      },
+      "incompleteNote": "Some installments have an unknown rate: their interest isn't projected.",
+      "rateUnknownRow": "Unknown rate",
+      "manage": "View the card's financing",
+      "preexistingDebt": "This is a debt the card already had: edit or delete it from the card's financing.",
+      "hasPrepayments": "It has recorded prepayments: it can't be edited or deleted from movements. Manage its prepayments from the card's financing."
+    }
   },
   "delete": {
     "question": "Delete “{{name}}”?",

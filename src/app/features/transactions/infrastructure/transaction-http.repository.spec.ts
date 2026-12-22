@@ -8,6 +8,7 @@ import { TransactionError, TransactionErrorCode } from '../domain/transaction-er
 import transactionsEnUS from '../../../../../public/i18n/transactions/en-US.json';
 import transactionsEsCO from '../../../../../public/i18n/transactions/es-CO.json';
 import {
+  CardReferenceRateHttpRepository,
   ExchangeRateHttpRepository,
   TransactionAccountOptionsHttpRepository,
   TransactionCategoryOptionsHttpRepository,
@@ -933,6 +934,200 @@ describe('TransactionHttpRepository', () => {
       expect((error() as TransactionError).message).not.toContain('transactions.errors');
     });
   });
+  describe('financing terms (phase 07)', () => {
+    const PURCHASE = {
+      type: 'expense' as const,
+      amount: 300000,
+      date: '2026-11-01T15:00:00.000Z',
+      fromAccountId: 9,
+      categoryId: 4,
+      description: null,
+      installments: 3,
+      annualInterestRate: 28.5,
+    };
+
+    it('sends the rate kind, its source, the method and the promotion of a card purchase', () => {
+      repository
+        .create({
+          ...PURCHASE,
+          financing: {
+            rateKind: 'known',
+            rateSource: 'cardReference',
+            rateType: null,
+            amortizationMethod: 'constantPrincipal',
+            promotion: { kind: 'preferentialRate', installments: 2, annualInterestRate: 10 },
+          },
+        })
+        .subscribe();
+
+      const request = http.expectOne(URL);
+      expect(request.request.body).toEqual({
+        type: 'expense',
+        amount: 300000,
+        date: '2026-11-01T15:00:00.000Z',
+        fromAccountId: 9,
+        categoryId: 4,
+        installments: 3,
+        annualInterestRate: 28.5,
+        rateKind: 'known',
+        rateSource: 'cardReference',
+        amortizationMethod: 'constantPrincipal',
+        promotion: { kind: 'preferentialRate', installments: 2, annualInterestRate: 10 },
+      });
+      request.flush(ok({ ...LEGACY_DTO, id: 50 }));
+    });
+
+    it('sends an unknown rate without a rate and never as 0%', () => {
+      repository
+        .create({
+          ...PURCHASE,
+          annualInterestRate: null,
+          financing: { rateKind: 'unknown', rateSource: null, rateType: null, amortizationMethod: null, promotion: null },
+        })
+        .subscribe();
+
+      const request = http.expectOne(URL);
+      expect(request.request.body).toMatchObject({ rateKind: 'unknown', installments: 3 });
+      expect(request.request.body).not.toHaveProperty('annualInterestRate');
+      expect(request.request.body).not.toHaveProperty('amortizationMethod');
+      request.flush(ok({ ...LEGACY_DTO, id: 50 }));
+    });
+
+    it('leaves the financing out of a one-installment purchase', () => {
+      repository
+        .create({
+          ...PURCHASE,
+          installments: 1,
+          annualInterestRate: null,
+          financing: { rateKind: 'zero', rateSource: null, rateType: null, amortizationMethod: null, promotion: null },
+        })
+        .subscribe();
+
+      const request = http.expectOne(URL);
+      expect(request.request.body).not.toHaveProperty('rateKind');
+      request.flush(ok({ ...LEGACY_DTO, id: 50 }));
+    });
+
+    it('sends the financing in the preview with an interest-free promotion without installments', () => {
+      let result: unknown;
+      repository
+        .previewInstallments({
+          fromAccountId: 9,
+          amount: 300000,
+          date: '2026-11-01T15:00:00.000Z',
+          installments: 3,
+          annualInterestRate: null,
+          categoryId: null,
+          isAdvance: false,
+          financing: { rateKind: 'zero', rateSource: null, rateType: null, amortizationMethod: null, promotion: { kind: 'interestFree' } },
+        })
+        .subscribe((value) => (result = value));
+
+      const request = http.expectOne(`${URL}/installments/preview`);
+      expect(request.request.body).toEqual({
+        fromAccountId: 9,
+        amount: 300000,
+        date: '2026-11-01T15:00:00.000Z',
+        installments: 3,
+        rateKind: 'zero',
+        promotion: { kind: 'interestFree' },
+      });
+      request.flush(
+        ok({
+          installmentAmount: 100000,
+          totalInterest: 0,
+          totalAmount: 300000,
+          schedule: [
+            { number: 1, year: 2026, month: 11, statementDate: '2026-11-15', principal: 100000, interest: 0, amount: 100000, annualRate: null, rateUnknown: true },
+          ],
+          projectionIncomplete: true,
+          referenceAnnualRate: 28.5,
+          financing: null,
+        }),
+      );
+
+      expect(result).toMatchObject({
+        projectionIncomplete: true,
+        referenceAnnualRate: 28.5,
+        schedule: [{ number: 1, annualRate: null, rateUnknown: true }],
+      });
+    });
+
+    it('maps the financing of a stored purchase and flags an existing debt', () => {
+      let result: unknown;
+      repository.get(9).subscribe((value) => (result = value));
+
+      http.expectOne(`${URL}/9`).flush(
+        ok({
+          ...LEGACY_DTO,
+          installments: 3,
+          isPreexistingDebt: true,
+          financing: {
+            rateKind: 'unknown',
+            rateSource: null,
+            rateType: null,
+            amortizationMethod: 'fixedPayment',
+            promotion: 'interestFreeInstallments',
+            promotionInstallments: 2,
+            promotionAnnualRate: null,
+            projectionIncomplete: true,
+            scheduleStatus: 'pendingBankConfirmation',
+          },
+        }),
+      );
+
+      expect(result).toMatchObject({
+        isPreexistingDebt: true,
+        financing: {
+          rateKind: 'unknown',
+          amortizationMethod: 'fixedPayment',
+          promotion: 'interestFreeInstallments',
+          promotionInstallments: 2,
+          projectionIncomplete: true,
+          scheduleStatus: 'pendingBankConfirmation',
+        },
+      });
+    });
+
+    it('leaves the financing out of a transaction from a backend before phase 07', () => {
+      let result: Record<string, unknown> = {};
+      repository.get(9).subscribe((value) => (result = value as unknown as Record<string, unknown>));
+
+      http.expectOne(`${URL}/9`).flush(ok(LEGACY_DTO));
+
+      expect(result['financing']).toBeUndefined();
+      expect(result['isPreexistingDebt']).toBeUndefined();
+      expect(result['hasPrepayments']).toBeUndefined();
+    });
+
+    it('flags a transaction with prepayments only when the backend says so', () => {
+      let result: unknown;
+      repository.get(9).subscribe((value) => (result = value));
+
+      http.expectOne(`${URL}/9`).flush(ok({ ...LEGACY_DTO, canModify: false, hasPrepayments: true }));
+
+      expect(result).toMatchObject({ canModify: false, hasPrepayments: true });
+    });
+
+    it.each([
+      TransactionErrorCode.HasPrepayments,
+      TransactionErrorCode.StatementReconciled,
+      TransactionErrorCode.PreexistingDebtManagedByCard,
+      TransactionErrorCode.CardReferenceRateNotFound,
+      TransactionErrorCode.PromotionInvalid,
+    ])('translates %s in both languages', (code) => {
+      let error: unknown;
+      repository.remove(9).subscribe({ error: (value: unknown) => (error = value) });
+
+      http.expectOne(`${URL}/9`).flush(failure(code), { status: 409, statusText: 'Conflict' });
+
+      expect((error as TransactionError).code).toBe(code);
+      expect((error as TransactionError).message).not.toBe('Backend message');
+      expect((transactionsEsCO as { errors: Record<string, string> }).errors[code]).toBeTruthy();
+      expect((transactionsEnUS as { errors: Record<string, string> }).errors[code]).toBeTruthy();
+    });
+  });
+
   it('translates TRANSACTION_INTEREST_CONFIRMED when editing or deleting a reconciled transaction (phase 06)', () => {
     let error: unknown;
     repository.remove(9).subscribe({ error: (value: unknown) => (error = value) });
@@ -1178,4 +1373,42 @@ describe('ExchangeRateHttpRepository', () => {
     expect((error() as TransactionError).message).toBe(GENERIC);
   });
 
+});
+
+describe('CardReferenceRateHttpRepository (phase 07)', () => {
+  let repository: CardReferenceRateHttpRepository;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [translocoTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), CardReferenceRateHttpRepository],
+    });
+    repository = TestBed.inject(CardReferenceRateHttpRepository);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('asks for the reference rate of the purchase day and maps the card default method', () => {
+    let result: unknown;
+    repository.reference(9, '2026-11-01').subscribe((value) => (result = value));
+
+    http.expectOne(`${ACCOUNTS_URL}/9/interest-rates/reference?date=2026-11-01`).flush(
+      ok({ accountId: 9, date: '2026-11-01', rate: { id: 3, annualRate: 28.5 }, defaultAmortizationMethod: 'constantPrincipal' }),
+    );
+
+    expect(result).toEqual({ annualRate: 28.5, defaultAmortizationMethod: 'constantPrincipal' });
+  });
+
+  it('answers without a rate when the card has none that day', () => {
+    let result: unknown;
+    repository.reference(9, '2026-11-01').subscribe((value) => (result = value));
+
+    http
+      .expectOne(`${ACCOUNTS_URL}/9/interest-rates/reference?date=2026-11-01`)
+      .flush(ok({ accountId: 9, date: '2026-11-01', rate: null, defaultAmortizationMethod: 'fixedPayment' }));
+
+    expect(result).toEqual({ annualRate: null, defaultAmortizationMethod: 'fixedPayment' });
+  });
 });

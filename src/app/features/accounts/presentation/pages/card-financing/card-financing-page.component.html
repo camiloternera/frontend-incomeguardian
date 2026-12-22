@@ -1,0 +1,576 @@
+<div *transloco="let t" data-testid="card-financing-page" [attr.data-theme]="theme()">
+  <div class="mx-auto flex w-full max-w-[1120px] flex-col gap-6 px-4 pb-10 pt-6 sm:gap-8 sm:px-8 sm:pt-8">
+    <nav class="text-[13px] text-ig-muted" [attr.aria-label]="t('accounts.statement.breadcrumb')">
+      <a class="text-ig-muted underline-offset-2 hover:text-ig-text" routerLink="/accounts">{{ t('accounts.list.title') }}</a>
+      @if (account(); as card) {
+        <span aria-hidden="true"> / </span>{{ card.name }}
+      }
+    </nav>
+
+    <p class="sr-only" role="status" aria-live="polite">{{ notice() }}</p>
+
+    @switch (status()) {
+      @case ('loading') {
+        <p class="m-0 text-[14px] text-ig-muted" role="status">{{ t('accounts.financing.loading') }}</p>
+      }
+
+      @case ('notFound') {
+        <div data-testid="financing-not-found" class="flex flex-col items-start gap-4">
+          <h1 class="m-0 text-[28px] font-bold tracking-[-0.03em]">{{ t('accounts.statement.notFoundTitle') }}</h1>
+          <p class="m-0 text-[14px] text-ig-muted">{{ t('accounts.statement.notFoundBody') }}</p>
+          <a
+            class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-border px-5 text-[14px] font-bold text-ig-text no-underline hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+            routerLink="/accounts"
+          >
+            {{ t('accounts.form.backToList') }}
+          </a>
+        </div>
+      }
+
+      @case ('error') {
+        <div class="flex flex-col items-start gap-4 rounded-lg border border-ig-border bg-ig-surface px-6 py-8">
+          <p data-testid="load-error" class="m-0 text-[14px]" role="alert">{{ loadError() }}</p>
+          <button
+            data-testid="retry"
+            class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-border bg-transparent px-5 text-[14px] font-bold text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+            type="button"
+            (click)="load()"
+          >
+            {{ t('accounts.list.retry') }}
+          </button>
+        </div>
+      }
+
+      @default {
+        @if (account(); as card) {
+          @if (financing(); as f) {
+            <header class="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+              <div class="flex min-w-0 flex-col gap-2">
+                <h1 class="m-0 text-[28px] font-bold leading-[1.05] tracking-[-0.03em] sm:text-[34px]">
+                  {{ t('accounts.financing.title', { name: card.name }) }}
+                </h1>
+                <p class="m-0 text-[15px] text-ig-muted">{{ t('accounts.financing.subtitle') }}</p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <a
+                  data-testid="financing-statement-link"
+                  class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-border px-4 text-[14px] font-bold text-ig-text no-underline hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                  [routerLink]="['/accounts', card.id, 'statement']"
+                >
+                  {{ t('accounts.financing.viewStatement') }}
+                </a>
+                @if (card.isActive) {
+                  <button
+                    data-testid="open-debt-form"
+                    type="button"
+                    class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-ig-accent bg-ig-accent px-4 text-[14px] font-bold text-ig-on-accent focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                    [attr.aria-expanded]="panel()?.kind === 'debt'"
+                    (click)="openDebtForm()"
+                  >
+                    <svg lucidePlus [size]="16" aria-hidden="true"></svg>
+                    {{ t('accounts.financing.debt.open') }}
+                  </button>
+                }
+              </div>
+            </header>
+
+            @if (f.totals.incompleteProjections > 0) {
+              <p
+                data-testid="financing-incomplete"
+                class="m-0 flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-ig-warning px-4 py-3 text-[14px]"
+                role="note"
+              >
+                <span class="rounded-full border border-ig-warning px-2 py-0.5 text-[12px] font-bold text-ig-warning">{{ t('accounts.financing.incompleteTag') }}</span>
+                {{ t('accounts.financing.incompleteSummary', { count: f.totals.incompleteProjections }) }}
+              </p>
+            }
+
+            @if (panel(); as p) {
+              @if (p.kind === 'debt') {
+                <app-preexisting-debt-form
+                  [accountId]="card.id"
+                  [currency]="card.currency"
+                  [defaultMethod]="f.defaultAmortizationMethod"
+                  [suggestedDueDate]="card.nextPaymentDueDate"
+                  (saved)="panelDone('accounts.financing.debt.saved')"
+                  (cancelled)="closePanel()"
+                />
+              } @else {
+                <app-prepayment-flow
+                  [accountId]="card.id"
+                  [currency]="card.currency"
+                  [purchase]="p.purchase"
+                  (applied)="panelDone('accounts.financing.prepay.applied')"
+                  (cancelled)="closePanel()"
+                />
+              }
+            }
+
+            <section
+              data-testid="financing-summary"
+              class="grid grid-cols-1 gap-6 border-b border-ig-border pb-6 sm:grid-cols-2 lg:grid-cols-3"
+              [attr.aria-label]="t('accounts.financing.summary')"
+            >
+              <div class="flex flex-col gap-1" data-testid="financing-reference-rate">
+                <p class="m-0 inline-flex items-center gap-1 text-[13px] text-ig-muted">
+                  {{ t('accounts.financing.referenceRate') }}
+                  <app-info-tooltip
+                    [text]="t('accounts.financing.referenceRateHelp')"
+                    [label]="t('accounts.statement.interest.helpLabel', { name: t('accounts.financing.referenceRate') })"
+                  />
+                </p>
+                @if (f.currentReferenceRate; as rate) {
+                  <p class="m-0 text-[24px] font-bold tabular-nums tracking-[-0.02em]">
+                    {{ t('accounts.financing.rateValue', { rate: (rate.annualRate | number: '1.0-2' : locale()) }) }}
+                  </p>
+                  <span class="text-[12px] text-ig-muted">
+                    {{ t('accounts.financing.monthlyValue', { rate: (rate.monthlyRate | number: '1.0-4' : locale()) }) }}
+                  </span>
+                } @else {
+                  <p class="m-0 text-[16px] font-bold">{{ t('accounts.financing.noReferenceRate') }}</p>
+                }
+              </div>
+              <div class="flex flex-col gap-1" data-testid="financing-pending-principal">
+                <p class="m-0 text-[13px] text-ig-muted">{{ t('accounts.financing.totals.pendingPrincipal') }}</p>
+                <p class="m-0 text-[24px] font-bold tabular-nums tracking-[-0.02em]">
+                  {{ f.totals.pendingPrincipal | money: card.currency : moneyDigits(card.currency, f.totals.pendingPrincipal) : locale() }}
+                </p>
+                <span class="text-[12px] text-ig-muted">{{ t('accounts.financing.totals.remainingCount', { count: f.totals.remainingInstallments }) }}</span>
+              </div>
+              <div class="flex flex-col gap-1" data-testid="financing-projected-interest">
+                <p class="m-0 text-[13px] text-ig-muted">{{ t('accounts.financing.totals.projectedInterest') }}</p>
+                <p class="m-0 text-[24px] font-bold tabular-nums tracking-[-0.02em]">
+                  {{ f.totals.projectedInterest | money: card.currency : moneyDigits(card.currency, f.totals.projectedInterest) : locale() }}
+                </p>
+                @if (f.totals.incompleteProjections > 0) {
+                  <span data-testid="financing-projected-incomplete" class="text-[12px] text-ig-warning">{{ t('accounts.financing.projectedIncomplete') }}</span>
+                } @else {
+                  <span class="text-[12px] text-ig-muted">{{ t('accounts.statement.interest.estimatedTag') }}</span>
+                }
+              </div>
+            </section>
+
+            <dl class="m-0 grid grid-cols-1 gap-x-6 gap-y-3 min-[420px]:grid-cols-2 lg:grid-cols-4" data-testid="financing-totals">
+              <div class="flex justify-between gap-4 border-b border-ig-border pb-2" data-testid="financing-confirmed-interest">
+                <dt class="text-[13px] text-ig-muted">{{ t('accounts.financing.totals.confirmedInterest') }}</dt>
+                <dd class="m-0 text-right font-bold tabular-nums">{{ f.totals.confirmedInterest | money: card.currency : moneyDigits(card.currency, f.totals.confirmedInterest) : locale() }}</dd>
+              </div>
+              <div class="flex justify-between gap-4 border-b border-ig-border pb-2" data-testid="financing-pending-confirmation">
+                <dt class="text-[13px] text-ig-muted">{{ t('accounts.financing.totals.pendingConfirmationInterest') }}</dt>
+                <dd class="m-0 text-right font-bold tabular-nums">
+                  {{ f.totals.pendingConfirmationInterest | money: card.currency : moneyDigits(card.currency, f.totals.pendingConfirmationInterest) : locale() }}
+                </dd>
+              </div>
+              <div class="flex justify-between gap-4 border-b border-ig-border pb-2" data-testid="financing-remaining">
+                <dt class="text-[13px] text-ig-muted">{{ t('accounts.financing.totals.remainingInstallments') }}</dt>
+                <dd class="m-0 text-right font-bold tabular-nums">{{ f.totals.remainingInstallments }}</dd>
+              </div>
+              <div class="flex justify-between gap-4 border-b border-ig-border pb-2">
+                <dt class="text-[13px] text-ig-muted">{{ t('accounts.financing.totals.incompleteProjections') }}</dt>
+                <dd class="m-0 text-right font-bold tabular-nums">{{ f.totals.incompleteProjections }}</dd>
+              </div>
+            </dl>
+
+            <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+              <section
+                data-testid="financing-method"
+                class="flex flex-col gap-3 rounded-lg border border-ig-border bg-ig-surface px-4 py-4 sm:px-6"
+                aria-labelledby="financing-method-title"
+              >
+                <h2 id="financing-method-title" class="m-0 text-[15px] font-bold">{{ t('accounts.financing.method.defaultTitle') }}</h2>
+                <div class="grid grid-cols-1 gap-1 rounded-lg border border-ig-border bg-ig-canvas p-1 min-[480px]:grid-cols-2" role="radiogroup" [attr.aria-label]="t('accounts.financing.method.defaultTitle')">
+                  @for (option of methods; track option) {
+                    <button
+                      type="button"
+                      role="radio"
+                      [attr.data-testid]="'method-' + option"
+                      class="min-h-10 rounded-md border px-2 text-[14px] focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed"
+                      [class]="f.defaultAmortizationMethod === option ? 'border-ig-border bg-ig-surface font-bold text-ig-text' : 'border-transparent bg-transparent text-ig-muted hover:text-ig-text'"
+                      [attr.aria-checked]="f.defaultAmortizationMethod === option"
+                      [disabled]="busy() !== null || !card.isActive"
+                      (click)="changeMethod(option)"
+                    >
+                      {{ t('accounts.financing.method.' + option) }}
+                    </button>
+                  }
+                </div>
+                <p class="m-0 text-[12px] text-ig-muted">{{ t('accounts.financing.method.help.' + f.defaultAmortizationMethod) }}</p>
+                <p class="m-0 text-[12px] text-ig-muted">{{ t('accounts.financing.method.defaultNote') }}</p>
+                @if (errorFor('method'); as message) {
+                  <p data-testid="method-error" class="m-0 text-[13px] text-ig-danger" role="alert">{{ message }}</p>
+                }
+              </section>
+
+              <section
+                data-testid="financing-opening"
+                class="flex flex-col gap-3 rounded-lg border border-ig-border bg-ig-surface px-4 py-4 sm:px-6"
+                aria-labelledby="financing-opening-title"
+              >
+                <h2 id="financing-opening-title" class="m-0 flex items-center gap-2 text-[15px] font-bold">
+                  {{ t('accounts.financing.opening.title') }}
+                  <span
+                    data-testid="opening-status"
+                    class="rounded-full border px-2.5 py-0.5 text-[12px] font-bold"
+                    [class]="f.openingBalance.isReconciled ? 'border-ig-accent text-ig-accent-text' : 'border-ig-danger text-ig-danger'"
+                    >{{ t(f.openingBalance.isReconciled ? 'accounts.financing.opening.reconciled' : 'accounts.financing.opening.notReconciled') }}</span
+                  >
+                </h2>
+                <dl class="m-0 flex flex-col gap-2 text-[14px]">
+                  <div class="flex justify-between gap-4 border-b border-ig-border pb-2" data-testid="opening-debt">
+                    <dt class="text-[13px] text-ig-muted">{{ t('accounts.financing.opening.openingDebt') }}</dt>
+                    <dd class="m-0 font-bold tabular-nums">{{ f.openingBalance.openingDebt | money: card.currency : moneyDigits(card.currency, f.openingBalance.openingDebt) : locale() }}</dd>
+                  </div>
+                  <div class="flex justify-between gap-4 border-b border-ig-border pb-2" data-testid="opening-detailed-principal">
+                    <dt class="text-[13px] text-ig-muted">{{ t('accounts.financing.opening.detailedPrincipal') }}</dt>
+                    <dd class="m-0 font-bold tabular-nums">{{ f.openingBalance.detailedPrincipal | money: card.currency : moneyDigits(card.currency, f.openingBalance.detailedPrincipal) : locale() }}</dd>
+                  </div>
+                  <div class="flex justify-between gap-4 border-b border-ig-border pb-2" data-testid="opening-billed-interest">
+                    <dt class="text-[13px] text-ig-muted">{{ t('accounts.financing.opening.detailedBilledInterest') }}</dt>
+                    <dd class="m-0 font-bold tabular-nums">{{ f.openingBalance.detailedBilledInterest | money: card.currency : moneyDigits(card.currency, f.openingBalance.detailedBilledInterest) : locale() }}</dd>
+                  </div>
+                  <div class="flex justify-between gap-4" data-testid="opening-residual">
+                    <dt class="inline-flex items-center gap-1 text-[13px] text-ig-muted">
+                      {{ t('accounts.financing.opening.residual') }}
+                      <app-info-tooltip
+                        [text]="t('accounts.financing.opening.residualHelp')"
+                        [label]="t('accounts.statement.interest.helpLabel', { name: t('accounts.financing.opening.residual') })"
+                      />
+                    </dt>
+                    <dd class="m-0 font-bold tabular-nums">{{ f.openingBalance.residual | money: card.currency : moneyDigits(card.currency, f.openingBalance.residual) : locale() }}</dd>
+                  </div>
+                </dl>
+                @if (!f.openingBalance.isReconciled) {
+                  <p class="m-0 text-[13px] text-ig-danger" role="alert">{{ t('accounts.financing.opening.unreconciled') }}</p>
+                }
+              </section>
+            </div>
+
+            <section data-testid="financing-rates" class="flex flex-col gap-4" aria-labelledby="financing-rates-title">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 id="financing-rates-title" class="m-0 text-[18px] font-bold">{{ t('accounts.financing.rates.title') }}</h2>
+                @if (card.isActive && !showRateForm()) {
+                  <button
+                    data-testid="open-rate-form"
+                    type="button"
+                    class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-ig-border bg-transparent px-4 text-[14px] font-bold text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                    (click)="openRateForm()"
+                  >
+                    <svg lucidePlus [size]="16" aria-hidden="true"></svg>
+                    {{ t('accounts.financing.rates.add') }}
+                  </button>
+                }
+              </div>
+              <p class="m-0 text-[13px] text-ig-muted">{{ t('accounts.financing.rates.help') }}</p>
+
+              @if (showRateForm()) {
+                <form
+                  data-testid="rate-form"
+                  class="flex flex-col gap-4 rounded-lg border border-ig-border bg-ig-surface px-4 py-4 sm:px-6"
+                  novalidate
+                  [formGroup]="rateForm"
+                  (submit)="$event.preventDefault(); submitRate()"
+                  (keydown.escape)="closeRateForm()"
+                >
+                  <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    <div class="flex flex-col gap-2">
+                      <label class="text-[13px] font-bold" for="rate-annual">{{ t('accounts.financing.rateLabel') }}</label>
+                      <div class="flex min-h-11 items-center rounded-lg border border-ig-border bg-ig-canvas focus-within:outline-2 focus-within:outline-ig-accent focus-within:outline-offset-2">
+                        <input
+                          id="rate-annual"
+                          data-testid="rate-annual"
+                          appMoneyInput
+                          class="min-h-11 w-full min-w-0 flex-1 border-0 bg-transparent px-3 text-[16px] tabular-nums text-ig-text outline-none lg:text-[14px]"
+                          formControlName="annualRate"
+                          inputmode="decimal"
+                          autocomplete="off"
+                          [maxDecimals]="2"
+                          [attr.aria-invalid]="rateFormError() === 'accounts.financing.errors.rate'"
+                          [attr.aria-describedby]="rateFormError() ? 'rate-form-error' : null"
+                        />
+                        <span class="shrink-0 pr-3 text-[13px] text-ig-muted" aria-hidden="true">{{ t('accounts.financing.rateSuffix') }}</span>
+                      </div>
+                    </div>
+                    <div class="flex flex-col gap-2">
+                      <label class="text-[13px] font-bold" for="rate-from">{{ t('accounts.financing.rates.from') }}</label>
+                      <app-date-picker data-testid="rate-from" inputId="rate-from" formControlName="effectiveFrom" [today]="today" />
+                    </div>
+                    <div class="flex flex-col gap-2">
+                      <label class="text-[13px] font-bold" for="rate-to">
+                        {{ t('accounts.financing.rates.to') }}
+                        <span class="font-normal text-ig-muted">{{ t('accounts.financing.optional') }}</span>
+                      </label>
+                      <app-date-picker data-testid="rate-to" inputId="rate-to" formControlName="effectiveTo" [today]="today" />
+                    </div>
+                  </div>
+                  <p class="m-0 text-[12px] text-ig-muted">{{ t('accounts.financing.rates.formHelp') }}</p>
+                  @if (rateFormError(); as key) {
+                    <p id="rate-form-error" data-testid="rate-form-error" class="m-0 text-[13px] text-ig-danger" role="alert">{{ t(key) }}</p>
+                  }
+                  @if (errorFor('rate-add'); as message) {
+                    <p data-testid="rate-add-error" class="m-0 text-[13px] text-ig-danger" role="alert">{{ message }}</p>
+                  }
+                  <div class="flex flex-wrap justify-end gap-2">
+                    <button
+                      data-testid="rate-cancel"
+                      type="button"
+                      class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-border bg-transparent px-4 text-[14px] font-bold text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                      (click)="closeRateForm()"
+                    >
+                      {{ t('accounts.financing.cancel') }}
+                    </button>
+                    <button
+                      data-testid="rate-save"
+                      type="submit"
+                      class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-accent bg-ig-accent px-5 text-[14px] font-bold text-ig-on-accent focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                      [disabled]="busy() !== null"
+                    >
+                      {{ busy() === 'rate-add' ? t('accounts.financing.saving') : t('accounts.financing.rates.save') }}
+                    </button>
+                  </div>
+                </form>
+              }
+
+              @if (rates()?.rates?.length) {
+                <ul class="m-0 flex list-none flex-col rounded-lg border border-ig-border bg-ig-surface p-0" data-testid="rate-list">
+                  @for (rate of rates()!.rates; track rate.id) {
+                    <li class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-ig-border px-4 py-3 last:border-b-0" [attr.data-testid]="'rate-' + rate.id">
+                      <div class="flex min-w-0 flex-col gap-0.5">
+                        <span class="flex items-center gap-2 text-[15px] font-bold tabular-nums">
+                          {{ t('accounts.financing.rateValue', { rate: (rate.annualRate | number: '1.0-2' : locale()) }) }}
+                          @if (rate.isCurrent) {
+                            <span data-testid="rate-current" class="rounded-full border border-ig-accent px-2 py-0.5 text-[11px] font-bold text-ig-accent-text">{{ t('accounts.financing.rates.current') }}</span>
+                          }
+                        </span>
+                        <span class="text-[12px] text-ig-muted">
+                          {{ t('accounts.financing.monthlyValue', { rate: (rate.monthlyRate | number: '1.0-4' : locale()) }) }} ·
+                          {{
+                            rate.effectiveTo
+                              ? t('accounts.financing.rates.period', {
+                                  from: (rate.effectiveFrom | date: day() : 'UTC' : locale()),
+                                  to: (rate.effectiveTo | date: day() : 'UTC' : locale())
+                                })
+                              : t('accounts.financing.rates.since', { from: (rate.effectiveFrom | date: day() : 'UTC' : locale()) })
+                          }}
+                        </span>
+                        @if (errorFor('rate-' + rate.id); as message) {
+                          <span data-testid="rate-delete-error" class="text-[12px] text-ig-danger" role="alert">{{ message }}</span>
+                        }
+                      </div>
+                      @if (card.isActive) {
+                        <button
+                          data-testid="rate-delete"
+                          type="button"
+                          class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-transparent bg-transparent px-3 text-[13px] font-bold text-ig-muted hover:bg-ig-surface-raised hover:text-ig-text focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                          [disabled]="busy() !== null"
+                          [attr.aria-label]="t('accounts.financing.rates.deleteLabel', { rate: (rate.annualRate | number: '1.0-2' : locale()) })"
+                          (click)="removeRate(rate.id)"
+                        >
+                          <svg lucideTrash2 [size]="16" aria-hidden="true"></svg>
+                          {{ busy() === 'rate-' + rate.id ? t('accounts.financing.saving') : t('accounts.financing.delete') }}
+                        </button>
+                      }
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p data-testid="rate-empty" class="m-0 rounded-lg border border-dashed border-ig-border px-4 py-4 text-[14px] text-ig-muted">
+                  {{ t('accounts.financing.rates.empty') }}
+                </p>
+              }
+            </section>
+
+            <section data-testid="financed-purchases" class="flex flex-col gap-4" aria-labelledby="financed-purchases-title">
+              <h2 id="financed-purchases-title" class="m-0 text-[18px] font-bold">{{ t('accounts.financing.purchases.title') }}</h2>
+              @if (f.purchases.length) {
+                <ul class="m-0 flex list-none flex-col gap-3 p-0">
+                  @for (purchase of f.purchases; track purchase.transactionId) {
+                    <li
+                      class="flex flex-col gap-3 rounded-lg border border-ig-border bg-ig-surface px-4 py-4 sm:px-5"
+                      [attr.data-testid]="'purchase-' + purchase.transactionId"
+                    >
+                      <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+                        <div class="flex min-w-0 flex-col gap-1">
+                          <span class="flex flex-wrap items-center gap-2">
+                            @if (isPreexistingDebt(purchase)) {
+                              <span class="text-[15px] font-bold">{{ purchaseName(purchase) }}</span>
+                            } @else {
+                              <a
+                                class="text-[15px] font-bold text-ig-text underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                                [routerLink]="['/transactions', purchase.transactionId]"
+                                >{{ purchaseName(purchase) }}</a
+                              >
+                            }
+                            <span data-testid="purchase-kind" class="rounded-full border border-ig-border px-2 py-0.5 text-[11px] font-medium text-ig-muted">{{
+                              t('accounts.financing.purchases.kinds.' + purchase.kind)
+                            }}</span>
+                            @if (purchase.projectionIncomplete) {
+                              <span data-testid="purchase-incomplete" class="rounded-full border border-dashed border-ig-warning px-2 py-0.5 text-[11px] font-bold text-ig-warning">{{
+                                t('accounts.financing.incompleteTag')
+                              }}</span>
+                            }
+                            @if (needsBankSchedule(purchase)) {
+                              <span data-testid="purchase-pending-schedule" class="rounded-full border border-ig-warning px-2 py-0.5 text-[11px] font-bold text-ig-warning">{{
+                                t('accounts.financing.purchases.pendingSchedule')
+                              }}</span>
+                            }
+                          </span>
+                          <span class="text-[12px] text-ig-muted">
+                            {{ purchase.date | date: day() : undefined : locale() }} ·
+                            {{ t('accounts.financing.purchases.installments', { remaining: purchase.remainingInstallments, total: purchase.installmentCount }) }}
+                          </span>
+                          @if (purchase.financing; as terms) {
+                            <span data-testid="purchase-terms" class="text-[12px] text-ig-muted">
+                              @if (terms.rateKind) {
+                                {{ t('accounts.financing.rateKinds.' + terms.rateKind) }}
+                              }
+                              @if (terms.amortizationMethod) {
+                                · {{ t('accounts.financing.method.' + terms.amortizationMethod) }}
+                              }
+                              @if (terms.promotion) {
+                                · {{
+                                  t('accounts.financing.promotions.' + terms.promotion, {
+                                    count: terms.promotionInstallments ?? 0,
+                                    rate: (terms.promotionAnnualRate ?? 0 | number: '1.0-2' : locale())
+                                  })
+                                }}
+                              }
+                            </span>
+                          }
+                        </div>
+                        <span class="text-right text-[12px] text-ig-muted">
+                          {{ t('accounts.financing.purchases.amount') }}
+                          <span class="block text-[15px] font-bold tabular-nums text-ig-text">{{
+                            purchase.amount | money: card.currency : moneyDigits(card.currency, purchase.amount) : locale()
+                          }}</span>
+                        </span>
+                      </div>
+
+                      <dl class="m-0 grid grid-cols-1 gap-x-6 gap-y-2 text-[13px] min-[420px]:grid-cols-2 lg:grid-cols-4">
+                        <div class="flex justify-between gap-3 lg:flex-col lg:gap-0.5">
+                          <dt class="text-ig-muted">{{ t('accounts.financing.totals.pendingPrincipal') }}</dt>
+                          <dd class="m-0 font-bold tabular-nums">{{ purchase.pendingPrincipal | money: card.currency : moneyDigits(card.currency, purchase.pendingPrincipal) : locale() }}</dd>
+                        </div>
+                        <div class="flex justify-between gap-3 lg:flex-col lg:gap-0.5" data-testid="purchase-projected">
+                          <dt class="text-ig-muted">{{ t('accounts.financing.totals.projectedInterest') }}</dt>
+                          <dd class="m-0 font-bold tabular-nums">
+                            <!-- Fase 07: sin ninguna cuota con tasa conocida, $ 0 parecería asumir 0 %. -->
+                            @if (purchase.projectionIncomplete && purchase.projectedInterest === 0) {
+                              <span data-testid="purchase-not-projected" class="text-ig-warning">{{ t('accounts.financing.notProjected') }}</span>
+                            } @else {
+                              {{ purchase.projectedInterest | money: card.currency : moneyDigits(card.currency, purchase.projectedInterest) : locale() }}
+                              @if (purchase.projectionIncomplete) {
+                                <span class="block text-[11px] font-normal text-ig-warning">{{ t('accounts.financing.rateUnknownPartial') }}</span>
+                              }
+                            }
+                          </dd>
+                        </div>
+                        <div class="flex justify-between gap-3 lg:flex-col lg:gap-0.5">
+                          <dt class="text-ig-muted">{{ t('accounts.financing.totals.confirmedInterest') }}</dt>
+                          <dd class="m-0 font-bold tabular-nums">{{ purchase.confirmedInterest | money: card.currency : moneyDigits(card.currency, purchase.confirmedInterest) : locale() }}</dd>
+                        </div>
+                        <div class="flex justify-between gap-3 lg:flex-col lg:gap-0.5" data-testid="purchase-next">
+                          <dt class="text-ig-muted">{{ t('accounts.financing.purchases.next') }}</dt>
+                          <dd class="m-0 font-bold tabular-nums">
+                            @if (purchase.nextInstallment; as next) {
+                              {{ next.amount | money: card.currency : moneyDigits(card.currency, next.amount) : locale() }}
+                              <span class="block text-[11px] font-normal text-ig-muted">{{
+                                t('accounts.financing.purchases.nextDue', { number: next.number, date: (next.dueDate | date: shortDay() : 'UTC' : locale()) })
+                              }}</span>
+                            } @else {
+                              —
+                            }
+                          </dd>
+                        </div>
+                      </dl>
+
+                      <div class="flex flex-wrap items-center gap-2">
+                        @if (purchase.canPrepay && card.isActive) {
+                          <button
+                            data-testid="purchase-prepay"
+                            type="button"
+                            class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-border bg-transparent px-4 text-[13px] font-bold text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                            [attr.aria-label]="t('accounts.financing.purchases.prepayLabel', { name: purchaseName(purchase) })"
+                            (click)="openPrepayment(purchase)"
+                          >
+                            {{ t('accounts.financing.purchases.prepay') }}
+                          </button>
+                        }
+                        <button
+                          data-testid="purchase-history"
+                          type="button"
+                          class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-border bg-transparent px-4 text-[13px] font-bold text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                          [attr.aria-expanded]="historyOpen() === purchase.transactionId"
+                          [attr.aria-controls]="'history-' + purchase.transactionId"
+                          (click)="toggleHistory(purchase)"
+                        >
+                          {{
+                            needsBankSchedule(purchase)
+                              ? t('accounts.financing.purchases.confirmSchedule')
+                              : t('accounts.financing.purchases.history', { count: purchase.prepayments })
+                          }}
+                        </button>
+                        @if (isPreexistingDebt(purchase) && card.isActive) {
+                          @if (confirmingDelete() === purchase.transactionId) {
+                            <span class="inline-flex flex-wrap items-center gap-2" data-testid="debt-delete-confirm" role="group" [attr.aria-label]="t('accounts.financing.debt.deleteConfirm')">
+                              <span class="text-[13px]">{{ t('accounts.financing.debt.deleteConfirm') }}</span>
+                              <button
+                                data-testid="debt-delete-yes"
+                                type="button"
+                                class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-danger bg-transparent px-4 text-[13px] font-bold text-ig-danger hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:opacity-60"
+                                [disabled]="busy() !== null"
+                                (click)="removeDebt(purchase)"
+                              >
+                                {{ busy() === 'debt-' + purchase.transactionId ? t('accounts.financing.saving') : t('accounts.financing.delete') }}
+                              </button>
+                              <button
+                                data-testid="debt-delete-no"
+                                type="button"
+                                class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-border bg-transparent px-4 text-[13px] font-bold text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                                (click)="cancelDelete()"
+                              >
+                                {{ t('accounts.financing.cancel') }}
+                              </button>
+                            </span>
+                          } @else {
+                            <button
+                              data-testid="debt-delete"
+                              type="button"
+                              class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-transparent bg-transparent px-3 text-[13px] font-bold text-ig-muted hover:bg-ig-surface-raised hover:text-ig-text focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+                              [attr.aria-label]="t('accounts.financing.debt.deleteLabel', { name: purchaseName(purchase) })"
+                              (click)="askDelete(purchase)"
+                            >
+                              <svg lucideTrash2 [size]="16" aria-hidden="true"></svg>
+                              {{ t('accounts.financing.delete') }}
+                            </button>
+                          }
+                        }
+                      </div>
+                      @if (errorFor('debt-' + purchase.transactionId); as message) {
+                        <p data-testid="debt-delete-error" class="m-0 text-[13px] text-ig-danger" role="alert">{{ message }}</p>
+                      }
+
+                      @if (historyOpen() === purchase.transactionId) {
+                        <div [id]="'history-' + purchase.transactionId" class="border-t border-ig-border pt-3">
+                          <app-schedule-history
+                            [accountId]="card.id"
+                            [transactionId]="purchase.transactionId"
+                            [currency]="card.currency"
+                            (confirmed)="panelDone('accounts.financing.history.confirmed')"
+                          />
+                        </div>
+                      }
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p data-testid="purchases-empty" class="m-0 rounded-lg border border-dashed border-ig-border px-4 py-6 text-[14px] text-ig-muted">
+                  {{ t('accounts.financing.purchases.empty') }}
+                </p>
+              }
+            </section>
+          }
+        }
+      }
+    }
+  </div>
+</div>

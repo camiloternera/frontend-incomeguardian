@@ -1,3 +1,4 @@
+import { FinancingTermsInput } from './financing-terms';
 /**
  * Aviso informativo del impacto de un movimiento en los presupuestos del usuario (fase 05.1). Vive en este
  * dominio porque un dominio no importa de otro: consulta `POST /budget-plans/impact`. Nunca bloquea el guardado.
@@ -26,6 +27,8 @@ export interface BudgetPlanImpactRequest {
   advanceFee: number | null;
   /** Al editar: el consumo actual no incluye ese movimiento. */
   excludeTransactionId: number | null;
+  /** Fase 07: tasa, método y promoción de la financiación; ausente sin cuotas. */
+  financing?: FinancingTermsInput | null;
 }
 
 /** Lo que el movimiento suma a un presupuesto en un mes. */

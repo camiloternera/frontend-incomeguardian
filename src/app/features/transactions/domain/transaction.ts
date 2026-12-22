@@ -1,3 +1,5 @@
+import { FinancingTermsInput, TransactionFinancing } from './financing-terms';
+
 /** Límites que aplica el backend a un movimiento; el formulario los replica. */
 export const TRANSACTION_AMOUNT_MAX_DECIMALS = 2;
 /** El backend guarda el monto como NUMERIC(18,3): como máximo 15 dígitos enteros. */
@@ -94,6 +96,26 @@ export interface Transaction {
    * desde su avance.
    */
   parentTransactionId: number | null;
+  /**
+   * Fase 07: condiciones financieras de una compra o avance a cuotas. Ausente si el backend no las informa
+   * (anterior a la fase 07 o sin financiación).
+   */
+  financing?: TransactionFinancing | null;
+  /** Fase 07: deuda que la tarjeta ya tenía; se gestiona desde la financiación de la tarjeta. Ausente = no. */
+  isPreexistingDebt?: boolean;
+  /**
+   * Fase 07: compra con abonos o pago que financia abonos. No se edita ni se elimina desde movimientos: se gestiona desde
+   * la financiación de la tarjeta. Ausente = no.
+   */
+  hasPrepayments?: boolean;
+}
+
+/**
+ * Fase 07: la tarjeta cuya financiación gestiona el movimiento. En una compra es la cuenta de origen; en un pago a la
+ * tarjeta (transferencia), la de destino.
+ */
+export function financingCardId(transaction: Pick<Transaction, 'type' | 'fromAccountId' | 'toAccountId'>): number | null {
+  return transaction.type === 'transfer' ? transaction.toAccountId : transaction.fromAccountId;
 }
 
 /** Una cuota del plan de una compra con tarjeta. */
@@ -116,6 +138,10 @@ export interface InstallmentScheduleItem {
   billedInterest?: number | null;
   /** `projected`, `pendingConfirmation` o `confirmed`; ausente en la vista previa. */
   interestStatus?: InstallmentInterestStatus;
+  /** Fase 07: % E.A. con que se proyectó la cuota; null si es desconocida. */
+  annualRate?: number | null;
+  /** Fase 07: la tasa de la cuota es desconocida: su interés no está proyectado (no es 0 %). */
+  rateUnknown?: boolean;
 }
 
 /** Estado del interés de una cuota: proyectado (no ha cortado), pendiente de confirmar o confirmado. */
@@ -145,6 +171,8 @@ export interface InstallmentPreviewRequest {
   categoryId: number | null;
   /** Un avance lleva interés aun a 1 cuota; una compra a 1 cuota no. */
   isAdvance: boolean;
+  /** Fase 07: tasa, método y promoción; ausente con un backend anterior. */
+  financing?: FinancingTermsInput | null;
 }
 
 /**
@@ -194,6 +222,11 @@ export interface InstallmentPreview {
   schedule: InstallmentScheduleItem[];
   /** Impacto proyectado por mes de pago; vacío sin categoría o en un avance. */
   budgetImpact: BudgetImpact[];
+  /** Fase 07: hay cuotas con tasa desconocida; el interés no está completo. Ausente con un backend anterior. */
+  projectionIncomplete?: boolean;
+  /** Fase 07: tasa de referencia de la tarjeta en la fecha de la compra; null si no hay. */
+  referenceAnnualRate?: number | null;
+  financing?: TransactionFinancing | null;
 }
 
 /** Una página del listado de movimientos. */
@@ -368,6 +401,8 @@ export interface ExpenseDraft extends TransactionDraftBase {
   installments?: number;
   /** % EA; null o ausente sin interés. */
   annualInterestRate?: number | null;
+  /** Fase 07: condiciones de la financiación a cuotas. */
+  financing?: FinancingTermsInput | null;
 }
 
 /**
@@ -384,6 +419,8 @@ export interface TransferDraft extends TransactionDraftBase {
   annualInterestRate?: number | null;
   /** Comisión del avance (> 0), en la moneda de la tarjeta; null sin comisión. */
   advanceFee?: number | null;
+  /** Fase 07: condiciones de la financiación del avance. */
+  financing?: FinancingTermsInput | null;
 }
 
 /** Indica si una transferencia entre estas cuentas es un avance: de una tarjeta a una cuenta normal. */

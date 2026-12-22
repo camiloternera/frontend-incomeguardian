@@ -337,7 +337,7 @@
                           (click)="toggleMenu(item.id, $event)"
                           (keydown.escape)="closeMenu(item.id)"
                         >
-                          @if (item.canModify) {
+                          @if (item.canModify && !item.isPreexistingDebt) {
                             <svg lucideEllipsis [size]="18" aria-hidden="true"></svg>
                           } @else {
                             <svg lucideLock [size]="16" aria-hidden="true"></svg>
@@ -351,7 +351,35 @@
                             (keydown.escape)="closeMenu(item.id)"
                             (click)="$event.stopPropagation()"
                           >
-                            @if (item.canModify) {
+                            @if (item.isPreexistingDebt) {
+                              <p [attr.data-testid]="'preexisting-' + item.id" class="m-0 flex gap-3 px-3 py-2 text-[13px] leading-normal text-ig-muted">
+                                <svg lucideLock [size]="16" class="mt-0.5 shrink-0" aria-hidden="true"></svg>
+                                {{ t('transactions.detail.financing.preexistingDebt') }}
+                              </p>
+                              @if (item.fromAccountId; as cardId) {
+                                <a
+                                  [attr.data-testid]="'open-financing-' + item.id"
+                                  class="flex min-h-11 items-center gap-3 rounded-md px-3 text-[14px] text-ig-text no-underline hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:-outline-offset-2"
+                                  [routerLink]="['/accounts', cardId, 'financing']"
+                                >
+                                  {{ t('transactions.detail.financing.manage') }}
+                                </a>
+                              }
+                            } @else if (item.hasPrepayments) {
+                              <p [attr.data-testid]="'has-prepayments-' + item.id" class="m-0 flex gap-3 px-3 py-2 text-[13px] leading-normal text-ig-muted">
+                                <svg lucideLock [size]="16" class="mt-0.5 shrink-0" aria-hidden="true"></svg>
+                                {{ t('transactions.detail.financing.hasPrepayments') }}
+                              </p>
+                              @if (financingCardId(item); as cardId) {
+                                <a
+                                  [attr.data-testid]="'prepayments-financing-' + item.id"
+                                  class="flex min-h-11 items-center gap-3 rounded-md px-3 text-[14px] text-ig-text no-underline hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:-outline-offset-2"
+                                  [routerLink]="['/accounts', cardId, 'financing']"
+                                >
+                                  {{ t('transactions.detail.financing.manage') }}
+                                </a>
+                              }
+                            } @else if (item.canModify) {
                               <a
                                 [attr.data-testid]="'edit-' + item.id"
                                 class="flex min-h-11 items-center gap-3 rounded-md px-3 text-[14px] text-ig-text no-underline hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:-outline-offset-2"

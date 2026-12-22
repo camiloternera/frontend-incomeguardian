@@ -368,6 +368,10 @@
       "overrun": "If the estimated interest is confirmed, it would exceed by {{amount}}.",
       "level": "If the estimated interest is confirmed, it would move to “{{level}}”.",
       "help": "This warning uses estimated interest you haven't confirmed with your bank statement yet. It isn't a recognized overrun: confirm the interest on the card statement to know the real amount."
+    },
+    "projectionIncomplete": {
+      "tag": "Incomplete projection",
+      "help": "A financed purchase in this budget has an unknown rate: the interest of those installments isn't in the projection. Add the rate in the card's financing to complete it."
     }
   }
 }

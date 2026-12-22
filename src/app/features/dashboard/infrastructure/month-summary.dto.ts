@@ -83,6 +83,8 @@ export interface CurrencyMonthDto {
   totalDebtEstimated?: number | null;
   /** Fase 06: el disponible depende de intereses estimados. */
   availableIsEstimated?: boolean | null;
+  /** Fase 07: compras con proyección incompleta (tasa desconocida). */
+  incompleteProjections?: number | null;
   voluntaryReserves?: number | null;
   committedEstimated?: number | null;
   expenseBreakdown?: ExpenseBreakdownDto | null;
