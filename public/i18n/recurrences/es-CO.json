@@ -167,6 +167,10 @@
       "transactionTypeChanged": "Volvió a pendiente: el movimiento vinculado cambió de tipo.",
       "unlinked": "Volvió a pendiente: lo desvinculaste."
     },
+    "previousMovement": "Ya hay un movimiento registrado para esta ocurrencia: {{amount}} del {{date}}. Úsalo para no duplicarlo.",
+    "reusePrevious": "Usar ese movimiento",
+    "createAnother": "Registrar otro movimiento",
+    "createAnotherWarning": "El movimiento anterior se conserva: quedarán dos movimientos reales. Hazlo solo si de verdad fueron dos.",
     "confirmedOn": "Registrado el {{date}} (esperado el {{expected}})",
     "confirmedExpected": "Confirmado (esperado el {{expected}})",
     "difference": "Diferencia con lo esperado: {{amount}}",
@@ -245,6 +249,7 @@
     "RECURRING_HAS_HISTORY": "Este movimiento recurrente tiene historial. Páusalo o ponle fecha de finalización para conservarlo.",
     "RECURRING_OCCURRENCE_NOT_FOUND": "No se encontró el movimiento previsto.",
     "RECURRING_OCCURRENCE_NOT_PENDING": "Este movimiento previsto ya no está pendiente.",
+    "RECURRING_PREVIOUS_MOVEMENT_EXISTS": "El movimiento de esta ocurrencia sigue registrado. Actualiza la página y elige si lo usas o registras otro.",
     "RECURRING_TRANSACTION_ALREADY_LINKED": "Ese movimiento ya está vinculado a otro movimiento previsto.",
     "RECURRING_TRANSACTION_TYPE_MISMATCH": "El movimiento no es del mismo tipo que el movimiento recurrente.",
     "RECURRING_TRANSACTION_NOT_LINKABLE": "Solo se puede vincular un movimiento activo registrado por ti (no un cobro generado por otro).",

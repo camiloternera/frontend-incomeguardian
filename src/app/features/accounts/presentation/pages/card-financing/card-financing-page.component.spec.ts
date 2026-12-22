@@ -365,6 +365,7 @@ describe('CardFinancingPageComponent (phase 07)', () => {
     click(element, 'prepay-review-confirm');
     await settle(harness);
     expect(byTestId(element, 'prepay-confirm')).toBeTruthy();
+    expect(byTestId(element, 'prepay-irreversible')?.textContent).toContain("can't be undone");
     // Fase 10.1: el reintento de un abono ya aplicado usa la misma clave y no lo repite.
     financing.failWith = new AccountError('Sin respuesta');
     click(element, 'prepay-apply');

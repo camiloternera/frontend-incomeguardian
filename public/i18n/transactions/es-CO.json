@@ -319,6 +319,7 @@
     "TRANSACTION_NOT_FOUND": "No encontramos ese movimiento.",
     "TRANSACTION_ACCOUNT_CURRENCY_UNSUPPORTED": "Esa cuenta está en una moneda que ya no admite movimientos. Elige otra cuenta.",
     "EXCHANGE_RATE_UNAVAILABLE": "La TRM no está disponible en este momento.",
+    "TRANSACTION_DATE_FUTURE": "Un movimiento real no puede tener una fecha futura. Guárdalo como borrador o crea un movimiento recurrente.",
     "EXCHANGE_RATE_DATE_INVALID": "No hay TRM para esa fecha. Elige hoy o una fecha anterior.",
     "PERIOD_CLOSED": "El mes de esa fecha está cerrado. Reábrelo para registrar o modificar movimientos.",
     "TRANSACTION_INSTALLMENTS_NOT_ALLOWED": "Las cuotas solo aplican a gastos con tarjeta de crédito y a avances.",

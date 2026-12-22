@@ -198,7 +198,7 @@ describe('AccountPanelComponent', () => {
     harness.detectChanges();
 
     expect(element.querySelector('[data-testid="opening-error"]')?.textContent).toContain(
-      'The opening date cannot be later than now.',
+      'The opening balance date cannot be later than now.',
     );
     expect(fake.lastDraft).toBeNull();
   });
@@ -213,7 +213,7 @@ describe('AccountPanelComponent', () => {
     harness.detectChanges();
 
     expect(element.querySelector('[data-testid="opening-error"]')?.textContent).toContain(
-      'The opening date cannot be later than now.',
+      'The opening balance date cannot be later than now.',
     );
     expect(element.querySelector('[data-testid="form-error"]')).toBeNull();
   });

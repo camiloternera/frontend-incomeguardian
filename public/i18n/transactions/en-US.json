@@ -319,6 +319,7 @@
     "TRANSACTION_NOT_FOUND": "We could not find that transaction.",
     "TRANSACTION_ACCOUNT_CURRENCY_UNSUPPORTED": "That account uses a currency that no longer allows transactions. Pick another account.",
     "EXCHANGE_RATE_UNAVAILABLE": "The exchange rate is not available right now.",
+    "TRANSACTION_DATE_FUTURE": "A real movement can't have a future date. Save it as a draft or create a recurring movement.",
     "EXCHANGE_RATE_DATE_INVALID": "There is no TRM for that date. Pick today or an earlier date.",
     "PERIOD_CLOSED": "The month of that date is closed. Reopen it to record or change transactions.",
     "TRANSACTION_INSTALLMENTS_NOT_ALLOWED": "Installments only apply to credit card expenses and cash advances.",

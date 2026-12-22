@@ -90,6 +90,9 @@ export function toOccurrence(dto: RecurringOccurrenceDto): RecurringOccurrence {
     unlinkReason: dto.unlinkReason ?? null,
     note: dto.note ?? null,
     ruleStatus: oneOf<RuleStatus>(['active', 'paused'], dto.ruleStatus),
+    previousMovement: dto.previousMovement
+      ? { ...dto.previousMovement, date: day(dto.previousMovement.date) }
+      : null,
   };
 }
 
@@ -171,6 +174,7 @@ export function toConfirmRequest(
     body.categoryId = draft.categoryId;
   }
   if (draft.description !== null) body.description = draft.description;
+  if (draft.createAnother) body.createAnother = true;
 
   return body;
 }

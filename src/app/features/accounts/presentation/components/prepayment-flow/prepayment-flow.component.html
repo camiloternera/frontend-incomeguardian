@@ -236,7 +236,7 @@
     }
 
     @if (step() === 'confirm' && result(); as r) {
-      <div data-testid="prepay-confirm" class="flex flex-col gap-3 rounded-lg border border-ig-warning px-4 py-3 text-[14px]" role="alertdialog" aria-labelledby="prepay-confirm-text">
+      <div data-testid="prepay-confirm" class="flex flex-col gap-3 rounded-lg border border-ig-warning px-4 py-3 text-[14px]" role="alertdialog" aria-labelledby="prepay-confirm-text" aria-describedby="prepay-irreversible">
         <p id="prepay-confirm-text" class="m-0">
           {{
             r.kind === 'principal'
@@ -244,6 +244,7 @@
               : t('accounts.financing.prepay.confirmInstallments', { count: r.prepaidInstallments ?? 0 })
           }}
         </p>
+        <p id="prepay-irreversible" data-testid="prepay-irreversible" class="m-0 font-bold">{{ t('accounts.financing.prepay.irreversible') }}</p>
         <div class="flex flex-wrap gap-2">
           <button
             data-testid="prepay-apply"
