@@ -146,11 +146,9 @@ export function toFromTransactionRequest(
   return { ...draft };
 }
 
-/** Mediodía local del día elegido en UTC, igual que el registro de movimientos, para que no cambie de día. */
+/** Mediodía en Colombia (UTC−5) del día elegido, sin depender de la zona horaria del navegador. */
 function toUtcNoon(date: string): string {
-  const [year, month, dayOfMonth] = date.split('-').map(Number);
-
-  return new Date(year, month - 1, dayOfMonth, 12).toISOString();
+  return `${date}T17:00:00.000Z`;
 }
 
 /** Solo se envía lo que la persona cambió; lo demás lo toma el backend de la ocurrencia. */

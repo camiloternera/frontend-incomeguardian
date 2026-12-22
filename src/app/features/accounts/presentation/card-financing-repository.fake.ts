@@ -104,7 +104,11 @@ export class FakeCardFinancingRepository extends CardFinancingRepository {
     return this.respond(() => this.debtResult);
   }
 
-  createPreexistingDebt(accountId: number, draft: PreexistingDebtDraft): Observable<PreexistingDebtResult> {
+  /** Claves de idempotencia recibidas al registrar deudas y abonos, en orden. */
+  readonly keys: string[] = [];
+
+  createPreexistingDebt(accountId: number, draft: PreexistingDebtDraft, idempotencyKey: string): Observable<PreexistingDebtResult> {
+    this.keys.push(idempotencyKey);
     this.calls.push({ action: 'createDebt', accountId, args: draft });
     return this.respond(() => ({ ...this.debtResult, transactionId: 99 }));
   }
@@ -119,7 +123,8 @@ export class FakeCardFinancingRepository extends CardFinancingRepository {
     return this.respond(() => this.prepaymentResult);
   }
 
-  applyPrepayment(accountId: number, transactionId: number, draft: PrepaymentDraft): Observable<PrepaymentResult> {
+  applyPrepayment(accountId: number, transactionId: number, draft: PrepaymentDraft, idempotencyKey: string): Observable<PrepaymentResult> {
+    this.keys.push(idempotencyKey);
     this.calls.push({ action: 'applyPrepayment', accountId, args: { transactionId, draft } });
     return this.respond(() => ({ ...this.prepaymentResult, prepaymentId: 7, paymentTransactionId: 70 }));
   }

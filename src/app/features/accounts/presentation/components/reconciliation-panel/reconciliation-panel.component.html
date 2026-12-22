@@ -285,6 +285,19 @@
                     })
                   }}
                 </span>
+                @if (item.noLongerMatches) {
+                  <span
+                    data-testid="reconciliation-no-longer-matches"
+                    class="border-l-2 border-ig-warning pl-2"
+                  >
+                    {{
+                      t('accounts.reconciliation.noLongerMatches', {
+                        calculated: money(item.currentCalculatedBalance),
+                        difference: money(item.currentDifference),
+                      })
+                    }}
+                  </span>
+                }
                 @if (item.resolutionNote) {
                   <span class="text-ig-muted">{{ item.resolutionNote }}</span>
                 }

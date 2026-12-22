@@ -5,6 +5,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { EMPTY, catchError, finalize, map, of, switchMap } from 'rxjs';
 import { GENERIC_ERROR_KEY } from '@core/http/api-error';
+import { newIdempotencyKey } from '@core/http/idempotency-key';
 import { LanguageService } from '@core/i18n/language.service';
 import { dayPattern } from '@shared/dates/date-patterns';
 import { formatMoney, moneyDigits } from '@shared/money/money-format';
@@ -14,7 +15,7 @@ import { SelectComponent, SelectOption } from '@shared/ui/select/select.componen
 import { GetCardStatementUseCase, ListAccountsUseCase } from '../../../application/account-use-cases';
 import { ApplyPrepaymentUseCase, PreviewPrepaymentUseCase } from '../../../application/card-financing-use-cases';
 import { isCreditCard } from '../../../domain/account';
-import { AccountError } from '../../../domain/account-error';
+import { AccountError, AccountErrorCode } from '../../../domain/account-error';
 import {
   FinancedPurchase,
   PREPAYMENT_STRATEGIES,
@@ -94,6 +95,8 @@ export class PrepaymentFlowComponent implements OnInit {
   protected readonly accountOptions = signal<SelectOption<number | null>[]>([]);
 
   protected readonly submitted = signal(false);
+  /** Se repite en los reintentos de este abono; cambia si la clave ya registró otra cosa. */
+  private idempotencyKey = newIdempotencyKey();
   protected readonly step = signal<Step>('edit');
   protected readonly busy = signal<'preview' | 'apply' | null>(null);
   protected readonly error = signal<string | null>(null);
@@ -205,11 +208,24 @@ export class PrepaymentFlowComponent implements OnInit {
     this.busy.set('apply');
     this.error.set(null);
     this.applyPrepayment
-      .execute(this.accountId(), this.purchase().transactionId, draft)
+      .execute(this.accountId(), this.purchase().transactionId, draft, this.idempotencyKey)
       .pipe(finalize(() => this.busy.set(null)))
       .subscribe({
         next: (result) => this.applied.emit(result),
         error: (error: unknown) => {
+          const code = error instanceof AccountError ? error.code : null;
+          const simulated = this.result();
+
+          // El primer envío sí quedó aplicado aunque su respuesta se perdió: se cierra y la página recarga.
+          if (code === AccountErrorCode.OperationAlreadyRecorded && simulated) {
+            this.applied.emit(simulated);
+            return;
+          }
+
+          if (code === AccountErrorCode.IdempotencyConflict) {
+            this.idempotencyKey = newIdempotencyKey();
+          }
+
           this.step.set('review');
           this.error.set(this.messageOf(error));
         },

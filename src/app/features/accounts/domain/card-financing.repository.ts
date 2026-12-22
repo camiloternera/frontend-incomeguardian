@@ -32,14 +32,23 @@ export abstract class CardFinancingRepository {
   /** Simula la deuda preexistente: cronograma y conciliación, sin guardar. */
   abstract previewPreexistingDebt(accountId: number, draft: PreexistingDebtDraft): Observable<PreexistingDebtResult>;
 
-  abstract createPreexistingDebt(accountId: number, draft: PreexistingDebtDraft): Observable<PreexistingDebtResult>;
+  abstract createPreexistingDebt(
+    accountId: number,
+    draft: PreexistingDebtDraft,
+    idempotencyKey: string,
+  ): Observable<PreexistingDebtResult>;
 
   abstract deletePreexistingDebt(accountId: number, transactionId: number): Observable<void>;
 
   /** Simula un abono: comparación antes/después, sin guardar. */
   abstract previewPrepayment(accountId: number, transactionId: number, draft: PrepaymentDraft): Observable<PrepaymentResult>;
 
-  abstract applyPrepayment(accountId: number, transactionId: number, draft: PrepaymentDraft): Observable<PrepaymentResult>;
+  abstract applyPrepayment(
+    accountId: number,
+    transactionId: number,
+    draft: PrepaymentDraft,
+    idempotencyKey: string,
+  ): Observable<PrepaymentResult>;
 
   /** Confirma el cronograma que informó el banco tras un abono con cronograma pendiente. */
   abstract confirmSchedule(accountId: number, transactionId: number, installments: number): Observable<ScheduleHistory>;

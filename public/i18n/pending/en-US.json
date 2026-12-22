@@ -46,7 +46,7 @@
     "uncategorized": "Assign a category (optional)",
     "cardInterest": "Record the statement's real interest",
     "gmf": "Check the estimated GMF against the statement",
-    "reconciliation": "Review the difference and complete or discard it"
+    "reconciliation": "Review the difference in the account reconciliation"
   },
   "amountLabels": {
     "recurringOverdue": "Expected",

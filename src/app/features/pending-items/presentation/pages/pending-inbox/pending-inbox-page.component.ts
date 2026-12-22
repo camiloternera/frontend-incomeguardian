@@ -29,6 +29,14 @@ import {
 import { PendingError } from '../../../domain/pending-error';
 import { PendingLink, pendingLink } from '../../pending-link';
 
+/** Días hacia atrás en que el backend busca movimientos sin categoría: el enlace muestra los mismos que cuenta. */
+const UNCATEGORIZED_DAYS = 90;
+
+/** El día de Colombia (UTC−5) de hace `days` días, `YYYY-MM-DD`. */
+function colombiaDaysAgo(days: number): string {
+  return new Date(Date.now() - (days * 24 + 5) * 3_600_000).toISOString().slice(0, 10);
+}
+
 /** Lee los filtros de la dirección: `types=a,b`, `account=<id>` y `sort=priority|date`. */
 function queryOf(params: ParamMap): PendingQuery {
   const types = (params.get('types') ?? '').split(',').filter(isPendingKind);
@@ -63,6 +71,7 @@ export class PendingInboxPageComponent {
   protected readonly locale = inject(LanguageService).language;
   protected readonly kinds = PENDING_KINDS;
   protected readonly sorts = PENDING_SORTS;
+  protected readonly uncategorizedFrom = colombiaDaysAgo(UNCATEGORIZED_DAYS);
   protected readonly status = signal<'loading' | 'ready' | 'error'>('loading');
   protected readonly loadError = signal('');
   protected readonly inbox = signal<PendingInbox | null>(null);

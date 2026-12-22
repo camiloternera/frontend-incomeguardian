@@ -62,7 +62,14 @@ import {
 } from './transaction.dto';
 
 /** Respuesta con un valor que la app no conoce: se trata como inválida en vez de inventar uno. */
-class InvalidResponseError extends Error {}
+class InvalidResponseError extends Error {
+  constructor(
+    message: string,
+    readonly outcomeUnknown = false,
+  ) {
+    super(message);
+  }
+}
 
 /** Identificador que usa el backend (`transactionTypeId`) para el tipo de movimiento de una categoría. */
 const CATEGORY_TYPE_IDS: Record<TransactionType, number> = { income: 1, expense: 2, transfer: 3 };
@@ -412,11 +419,14 @@ function unwrapNullable<T>(): OperatorFunction<ApiResponse<T | null>, T | null> 
 }
 
 /** Extrae `data` del sobre de respuesta; un éxito sin `data` se trata como fallo. */
-function unwrap<T>(): OperatorFunction<ApiResponse<T>, T> {
+function unwrap<T>(outcomeUnknown = false): OperatorFunction<ApiResponse<T>, T> {
   return map((response) => {
     // Un 2xx es éxito salvo que el sobre diga lo contrario.
-    if (!response?.isSuccess || response.data === null || response.data === undefined) {
+    if (!response?.isSuccess) {
       throw response;
+    }
+    if (response.data === null || response.data === undefined) {
+      throw new InvalidResponseError('Successful response did not include data', outcomeUnknown);
     }
 
     return response.data;
@@ -426,7 +436,7 @@ function unwrap<T>(): OperatorFunction<ApiResponse<T>, T> {
 /** Convierte cualquier fallo del backend en un `TransactionError` traducido que conserva su código. */
 function toTransactionError(error: unknown, transloco: TranslocoService): TransactionError {
   if (error instanceof InvalidResponseError) {
-    return new TransactionError(transloco.translate(GENERIC_ERROR_KEY));
+    return new TransactionError(transloco.translate(GENERIC_ERROR_KEY), null, null, error.outcomeUnknown);
   }
 
   const code = apiErrorCode(error);
@@ -434,7 +444,19 @@ function toTransactionError(error: unknown, transloco: TranslocoService): Transa
     transloco.translate(key, TRANSACTION_ERROR_PARAMS),
   );
 
-  return new TransactionError(message, isTransactionErrorCode(code) ? code : null, toMonth(apiErrorData(error)));
+  return new TransactionError(
+    message,
+    isTransactionErrorCode(code) ? code : null,
+    toMonth(apiErrorData(error)),
+    isOutcomeUnknown(error),
+  );
+}
+
+/** Sin respuesta (red) o con un corte del proxy no se sabe si el backend alcanzó a guardar. */
+const UNKNOWN_OUTCOME_STATUSES: readonly number[] = [0, 408, 502, 503, 504];
+
+function isOutcomeUnknown(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && UNKNOWN_OUTCOME_STATUSES.includes(error.status);
 }
 
 /** El mes de los datos de un error (`{ year, month }`), si lo trae. */
@@ -476,16 +498,16 @@ export class TransactionHttpRepository extends TransactionRepository {
   /** Sin clave no se reintenta: sin ella el backend no puede reconocer un reintento y crearía otro movimiento. */
   create(draft: TransactionDraft, idempotencyKey?: string): Observable<Transaction> {
     if (!idempotencyKey) {
-      return this.http
-        .post<ApiResponse<TransactionDto>>(this.baseUrl, toRequest(draft))
-        .pipe(unwrap(), map(toTransaction), toErrors(this.transloco));
+    return this.http
+      .post<ApiResponse<TransactionDto>>(this.baseUrl, toRequest(draft))
+      .pipe(unwrap(true), map(toTransaction), toErrors(this.transloco));
     }
 
     const headers = new HttpHeaders({ [IDEMPOTENCY_HEADER]: idempotencyKey });
 
     return this.http
       .post<ApiResponse<TransactionDto>>(this.baseUrl, toRequest(draft), { headers })
-      .pipe(retryUnanswered(), unwrap(), map(toTransaction), toErrors(this.transloco));
+      .pipe(retryUnanswered(), unwrap(true), map(toTransaction), toErrors(this.transloco));
   }
 
   categorizeMany(ids: readonly number[], categoryId: number | null): Observable<BulkCategorizeResult> {

@@ -320,6 +320,9 @@ function toScheduleHistory(dto: ScheduleHistoryDto): ScheduleHistory {
   };
 }
 
+/** Encabezado con el que el backend reconoce los reintentos de una misma operación. */
+const IDEMPOTENCY_HEADER = 'Idempotency-Key';
+
 @Injectable()
 export class CardFinancingHttpRepository extends CardFinancingRepository {
   private readonly http = inject(HttpClient);
@@ -370,9 +373,11 @@ export class CardFinancingHttpRepository extends CardFinancingRepository {
       .pipe(unwrap(), map(toDebtResult), this.toErrors());
   }
 
-  createPreexistingDebt(accountId: number, draft: PreexistingDebtDraft): Observable<PreexistingDebtResult> {
+  createPreexistingDebt(accountId: number, draft: PreexistingDebtDraft, idempotencyKey: string): Observable<PreexistingDebtResult> {
     return this.http
-      .post<ApiResponse<PreexistingDebtDto>>(`${this.baseUrl}/${accountId}/preexisting-debts`, toDebtRequest(draft))
+      .post<ApiResponse<PreexistingDebtDto>>(`${this.baseUrl}/${accountId}/preexisting-debts`, toDebtRequest(draft), {
+        headers: { [IDEMPOTENCY_HEADER]: idempotencyKey },
+      })
       .pipe(unwrap(), map(toDebtResult), this.toErrors());
   }
 
@@ -388,9 +393,16 @@ export class CardFinancingHttpRepository extends CardFinancingRepository {
       .pipe(unwrap(), map(toPrepaymentResult), this.toErrors());
   }
 
-  applyPrepayment(accountId: number, transactionId: number, draft: PrepaymentDraft): Observable<PrepaymentResult> {
+  applyPrepayment(
+    accountId: number,
+    transactionId: number,
+    draft: PrepaymentDraft,
+    idempotencyKey: string,
+  ): Observable<PrepaymentResult> {
     return this.http
-      .post<ApiResponse<PrepaymentDto>>(this.purchaseUrl(accountId, transactionId, 'prepayments'), toPrepaymentRequest(draft))
+      .post<ApiResponse<PrepaymentDto>>(this.purchaseUrl(accountId, transactionId, 'prepayments'), toPrepaymentRequest(draft), {
+        headers: { [IDEMPOTENCY_HEADER]: idempotencyKey },
+      })
       .pipe(unwrap(), map(toPrepaymentResult), this.toErrors());
   }
 

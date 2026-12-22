@@ -13,8 +13,13 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{1
 describe('QuickEntryComponent', () => {
   let fakes: TransactionFakes;
 
+  afterEach(() => vi.useRealTimers());
+
   beforeEach(async () => {
     localStorage.clear();
+    sessionStorage.clear();
+    // Reloj controlado que avanza solo: las esperas de la app dependen de él y no de la carga del equipo.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     fakes = new TransactionFakes();
     // Una tarjeta para el registro rápido a cuotas.
     fakes.accounts.accounts.push({
@@ -71,7 +76,12 @@ describe('QuickEntryComponent', () => {
   }
 
   async function waitSuggestion(harness: RouterTestingHarness): Promise<void> {
-    await new Promise((resolve) => setTimeout(resolve, SUGGESTION_DEBOUNCE_MS + 50));
+    // Dos rondas: la primera respuesta (plan, tasa) puede cambiar el pedido y reiniciar la espera.
+    for (let round = 0; round < 2; round++) {
+      await settle(harness);
+      await vi.advanceTimersByTimeAsync(SUGGESTION_DEBOUNCE_MS + 50);
+    }
+
     await settle(harness);
   }
 
@@ -327,5 +337,38 @@ describe('QuickEntryComponent', () => {
     expect(panel.querySelector('[data-testid="transaction-account"] [data-testid="select-trigger"]')!.textContent).toContain(
       'Nequi',
     );
+  });
+
+  it('sin respuesta conserva la clave y la fecha del envío, y las pasa a «Más opciones» (fase 10.1)', async () => {
+    fakes.transactions.last = { incomeAccountId: null, expenseAccountId: 3, transferFromAccountId: null, transferToAccountId: null };
+    const sent: { draft: TransactionDraft; key?: string }[] = [];
+    fakes.transactions.create = (draft: TransactionDraft, key?: string): Observable<Transaction> => {
+      sent.push({ draft, key });
+      return new Observable<Transaction>((subscriber) => subscriber.error(new TransactionError('x', null, null, true)));
+    };
+    vi.setSystemTime(new Date('2026-11-09T04:59:00Z'));
+    const { harness, element } = await open();
+    type(element, 'quick-amount', '35000');
+    query(element, 'quick-submit')!.click();
+    await settle(harness);
+    expect(query(element, 'quick-error')!.textContent).toContain("won't be duplicated");
+    expect(JSON.parse(sessionStorage.getItem('income-guardian.unconfirmed-transactions')!)).toHaveLength(1);
+
+    // Pasó la medianoche en Colombia: el reintento sigue siendo el mismo movimiento.
+    vi.setSystemTime(new Date('2026-11-09T05:01:00Z'));
+    query(element, 'quick-submit')!.click();
+    await settle(harness);
+    expect(sent[1]).toEqual(sent[0]);
+    expect(sent[0].draft.date.slice(0, 10)).toBe('2026-11-08');
+
+    query(element, 'quick-more')!.click();
+    await settle(harness);
+    await settle(harness);
+    (harness.routeNativeElement as HTMLElement)
+      .querySelector('[data-testid="transaction-panel"] form')!
+      .dispatchEvent(new Event('submit'));
+    await settle(harness);
+    expect(sent[2].key).toBe(sent[0].key);
+    expect(sent[2].draft.date).toBe(sent[0].draft.date);
   });
 });

@@ -1,0 +1,41 @@
+@if (item(); as current) {
+  <section
+    *transloco="let t"
+    data-testid="unconfirmed-submission"
+    class="flex flex-col gap-3 rounded-lg border border-ig-warning px-4 py-3 text-[14px]"
+    role="status"
+  >
+    <div class="flex flex-col gap-1">
+      <p class="m-0 font-bold">
+        {{ t('transactions.unconfirmed.title', { type: t('transactions.types.' + current.draft.type), amount: amount() }) }}
+      </p>
+      @if (current.draft.description) {
+        <p class="m-0 break-words text-ig-muted">{{ current.draft.description }}</p>
+      }
+      <p class="m-0 text-[13px] text-ig-muted">{{ t('transactions.unconfirmed.hint') }}</p>
+    </div>
+    @if (error()) {
+      <p data-testid="unconfirmed-error" class="m-0 text-[13px]" role="alert">{{ error() }}</p>
+    }
+    <div class="flex flex-wrap gap-2">
+      <button
+        data-testid="unconfirmed-finish"
+        class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-accent bg-ig-accent px-4 text-[14px] font-bold text-ig-on-accent focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:opacity-60"
+        type="button"
+        [disabled]="busy()"
+        (click)="finish()"
+      >
+        {{ busy() ? t('transactions.unconfirmed.finishing') : t('transactions.unconfirmed.finish') }}
+      </button>
+      <button
+        data-testid="unconfirmed-dismiss"
+        class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-border bg-transparent px-4 text-[14px] text-ig-text hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2 disabled:opacity-60"
+        type="button"
+        [disabled]="busy()"
+        (click)="dismiss()"
+      >
+        {{ t('transactions.unconfirmed.dismiss') }}
+      </button>
+    </div>
+  </section>
+}

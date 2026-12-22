@@ -85,6 +85,7 @@ export class StoredDraftsComponent {
       description: draft.description,
       installments: draft.installments,
       annualInterestRate: draft.annualInterestRate,
+      advanceFee: draft.advanceFee,
       day: draft.date ? dayOf(draft.date) : null,
       draftId: draft.id,
     };
@@ -92,6 +93,8 @@ export class StoredDraftsComponent {
     void this.router.navigate(['/transactions', 'new', draft.type], {
       queryParamsHandling: 'preserve',
       state: { [PREFILL_STATE_KEY]: prefill },
+      // Con el panel del mismo tipo ya abierto la dirección no cambia: se navega igual para pasarle este borrador.
+      onSameUrlNavigation: 'reload',
     });
   }
 

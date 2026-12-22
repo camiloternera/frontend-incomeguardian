@@ -66,3 +66,9 @@ PRODUCT.md
 
 # Codegraph generated files
 .codegraph/
+
+# Private agent configuration
+/.agents/
+/.claude/
+/AGENTS.md
+/skills-lock.json

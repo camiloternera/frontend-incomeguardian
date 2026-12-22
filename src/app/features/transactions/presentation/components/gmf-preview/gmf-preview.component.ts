@@ -58,6 +58,9 @@ export class GmfPreviewComponent {
   /** Prefijo de los `id` y `data-testid` (dos formularios pueden convivir en pantalla). */
   readonly idPrefix = input('gmf');
 
+  /** Se eligió confirmar el cobro y el importe escrito no sirve: el formulario no debe guardar mientras tanto. */
+  readonly invalid = model(false);
+
   protected readonly preview = signal<GmfPreview | null>(null);
   protected readonly mode = signal<GmfSaveMode>('later');
   protected readonly amountControl = new FormControl('', { nonNullable: true });
@@ -172,7 +175,11 @@ export class GmfPreviewComponent {
         next = { status: 'confirmed', amount };
       }
 
+      const invalid = confirmable && this.amountInvalid();
+
       untracked(() => {
+        this.invalid.set(invalid);
+
         if (JSON.stringify(next) !== JSON.stringify(this.choice())) {
           this.choice.set(next);
         }

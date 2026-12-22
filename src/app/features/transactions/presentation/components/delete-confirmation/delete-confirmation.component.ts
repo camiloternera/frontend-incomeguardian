@@ -28,6 +28,12 @@ import { TransactionWorkspace } from '../../transaction-workspace';
           {{ t('transactions.delete.question', { name: label() }) }}
         </p>
         <p class="m-0 text-[13px] text-ig-muted">{{ t('transactions.delete.warning') }}</p>
+        @if (transaction().installments > 1) {
+          <p data-testid="delete-installments" class="m-0 text-[13px] text-ig-muted">
+            {{ t('transactions.delete.withInstallments', { count: transaction().installments }) }}
+          </p>
+        }
+        <p data-testid="delete-linked" class="m-0 text-[13px] text-ig-muted">{{ t('transactions.delete.linked') }}</p>
         @if (transaction().advanceFee) {
           <p data-testid="delete-advance-fee" class="m-0 text-[13px] text-ig-muted">{{ t('transactions.delete.withFee') }}</p>
         }

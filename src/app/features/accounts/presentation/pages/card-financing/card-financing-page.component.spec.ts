@@ -292,10 +292,17 @@ describe('CardFinancingPageComponent (phase 07)', () => {
     expect(byTestId(element, 'debt-preview-residual')?.textContent).toContain('200,000');
     expect(byTestId(element, 'debt-preview-schedule')).toBeTruthy();
 
+    // Fase 10.1: la respuesta se perdió, pero la deuda sí quedó guardada. El reintento usa la misma clave y termina bien.
+    financing.failWith = new AccountError('Sin respuesta');
+    click(element, 'debt-save');
+    await settle(harness);
+    expect(byTestId(element, 'debt-preview')).toBeTruthy();
+    financing.failWith = new AccountError('Ya registrada', AccountErrorCode.OperationAlreadyRecorded);
     click(element, 'debt-save');
     await settle(harness);
 
-    expect(financing.callsOf('createDebt')).toHaveLength(1);
+    expect(financing.callsOf('createDebt')).toHaveLength(2);
+    expect(financing.keys[1]).toBe(financing.keys[0]);
     expect(byTestId(element, 'debt-preview')).toBeNull();
   });
 
@@ -358,10 +365,18 @@ describe('CardFinancingPageComponent (phase 07)', () => {
     click(element, 'prepay-review-confirm');
     await settle(harness);
     expect(byTestId(element, 'prepay-confirm')).toBeTruthy();
+    // Fase 10.1: el reintento de un abono ya aplicado usa la misma clave y no lo repite.
+    financing.failWith = new AccountError('Sin respuesta');
+    click(element, 'prepay-apply');
+    await settle(harness);
+    click(element, 'prepay-review-confirm');
+    await settle(harness);
+    financing.failWith = new AccountError('Ya registrada', AccountErrorCode.OperationAlreadyRecorded);
     click(element, 'prepay-apply');
     await settle(harness);
 
-    expect(financing.callsOf('applyPrepayment')).toHaveLength(1);
+    expect(financing.callsOf('applyPrepayment')).toHaveLength(2);
+    expect(financing.keys[1]).toBe(financing.keys[0]);
     expect(byTestId(element, 'prepay-preview')).toBeNull();
   });
 

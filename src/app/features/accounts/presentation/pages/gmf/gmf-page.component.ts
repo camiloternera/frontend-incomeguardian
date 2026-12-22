@@ -31,7 +31,7 @@ import {
   SetGmfOperationExemptionUseCase,
 } from '../../../application/gmf-use-cases';
 import { Account, isCreditCard } from '../../../domain/account';
-import { AccountError } from '../../../domain/account-error';
+import { AccountError, AccountErrorCode } from '../../../domain/account-error';
 import { todayInColombia } from '../../../domain/card-financing';
 import { CalendarMonth, compareMonths, formatMonth, parseMonth, shiftMonth } from '../../../domain/financial-product';
 import {
@@ -586,7 +586,14 @@ export class GmfPageComponent {
         this.chargeKey = newKey();
         this.refresh(notice);
       },
-      error: (error: unknown) => this.actionError.set({ key, message: this.messageOf(error) }),
+      error: (error: unknown) => {
+        // La clave ya registró otro cobro con otros datos: el próximo envío cuenta como uno nuevo.
+        if (error instanceof AccountError && error.code === AccountErrorCode.IdempotencyConflict) {
+          this.chargeKey = newKey();
+        }
+
+        this.actionError.set({ key, message: this.messageOf(error) });
+      },
     });
   }
 

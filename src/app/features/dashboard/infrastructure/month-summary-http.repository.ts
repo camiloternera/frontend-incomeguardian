@@ -117,6 +117,8 @@ function toHorizon(dto: HorizonDto | null | undefined): SummaryHorizon | null {
     expectedIncomeDay: dto.expectedIncomeDay ?? null,
     nextIncomeDate: dto.nextIncomeDate ?? null,
     nextIncomeSource: dto.nextIncomeSource === 'recurring' || dto.nextIncomeSource === 'expectedIncomeDay' ? dto.nextIncomeSource : null,
+    awaitedIncomeDate: dto.awaitedIncomeDate ?? null,
+    lookAheadEndDate: dto.lookAheadEndDate ?? null,
     pendingIncomes: (dto.pendingIncomes ?? []).map((income) => ({
       occurrenceId: income.occurrenceId,
       name: income.name,
@@ -152,6 +154,7 @@ function toCurrency(item: CurrencyMonthDto): MonthSummary['currencies'][number] 
     availableIsEstimated: item.availableIsEstimated ?? (item.committedEstimated ?? 0) > 0,
     // Sin el campo (backend anterior a la fase 07) no se sabe de proyecciones incompletas: no se inventa el aviso.
     incompleteProjections: item.incompleteProjections ?? 0,
+    dueAfterHorizon: item.dueAfterHorizon ?? null,
     breakdown: toBreakdown(item.expenseBreakdown),
     obligations: (item.obligations ?? []).map((obligation) => ({
       accountId: obligation.accountId,

@@ -11,7 +11,7 @@
       class="m-0 rounded-lg border border-ig-border bg-ig-surface px-4 py-3 text-[13px] leading-snug text-ig-muted"
       role="note"
     >
-      {{ t('recurrences.upcoming.intro', { days: days }) }}
+      {{ t('recurrences.upcoming.intro', { days: days() }) }}
     </p>
 
     <div class="flex flex-col gap-1 sm:max-w-[320px]">
@@ -86,7 +86,7 @@
             data-testid="upcoming-empty"
             class="flex flex-col items-start gap-3 rounded-lg border border-ig-border bg-ig-surface px-6 py-8"
           >
-            <p class="m-0 text-[14px]">{{ t('recurrences.upcoming.empty', { days: days }) }}</p>
+            <p class="m-0 text-[14px]">{{ t('recurrences.upcoming.empty', { days: days() }) }}</p>
             <a [class]="btn" routerLink="/recurrences/new">{{ t('recurrences.new') }}</a>
           </div>
         }

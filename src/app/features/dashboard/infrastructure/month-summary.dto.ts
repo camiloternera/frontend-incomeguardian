@@ -64,6 +64,9 @@ export interface HorizonDto {
   nextIncomeDate?: string | null;
   /** Fase 10: `recurring` o `expectedIncomeDay`. */
   nextIncomeSource?: string | null;
+  /** Fase 10.1: ingreso sin confirmar que detiene el horizonte y hasta dónde mira `dueAfterHorizon`. */
+  awaitedIncomeDate?: string | null;
+  lookAheadEndDate?: string | null;
   /** Fase 10: ingresos recurrentes del horizonte que siguen pendientes. */
   pendingIncomes?: PendingIncomeDto[] | null;
 }
@@ -117,6 +120,8 @@ export interface CurrencyMonthDto {
   availableIsEstimated?: boolean | null;
   /** Fase 07: compras con proyección incompleta (tasa desconocida). */
   incompleteProjections?: number | null;
+  /** Fase 10.1: lo que vence después del horizonte detenido. */
+  dueAfterHorizon?: number | null;
   voluntaryReserves?: number | null;
   committedEstimated?: number | null;
   expenseBreakdown?: ExpenseBreakdownDto | null;

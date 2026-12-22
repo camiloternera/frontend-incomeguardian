@@ -680,6 +680,26 @@ describe('HomePageComponent', () => {
       );
       expect(element.querySelector('[data-testid="horizon-fallback"]')).toBeNull();
     });
+
+    it('explains that an unconfirmed income holds the period at today and what is due after', async () => {
+      const today = sampleHorizon().startDate;
+      await setupWith({
+        ...summaryWith(cop({ dueAfterHorizon: 281_390 })),
+        horizon: {
+          ...sampleHorizon(),
+          type: 'NextIncome',
+          requestedType: 'NextIncome',
+          isFallback: false,
+          endDate: today,
+          awaitedIncomeDate: today,
+          lookAheadEndDate: MONTH_END,
+        },
+      });
+      const { element } = render();
+
+      expect(text(element, 'horizon-awaited-income')).toContain("hasn't been confirmed yet");
+      expect(text(element, 'horizon-due-after')).toContain('$281,390');
+    });
   });
 
   describe('when the obligations exceed the operating balance (case 5, next 30 days)', () => {

@@ -43,6 +43,7 @@
   </div>
 
   @if (editStatus() === 'none') {
+  <app-unconfirmed-submission [exceptKey]="idempotencyKey()" />
   <nav
     class="grid grid-cols-3 gap-1 rounded-lg border border-ig-border p-1"
     [attr.aria-label]="t('transactions.form.typeLabel')"
@@ -1180,7 +1181,7 @@
           <app-low-amount-impact [request]="lowAmountImpactRequest()" />
 
           <!-- GMF (4×1000) estimado (fase 09): informativo; permite confirmar el cobro real al guardar -->
-          <app-gmf-preview idPrefix="panel-gmf" [request]="gmfPreviewRequest()" [(choice)]="gmfChoice" />
+          <app-gmf-preview idPrefix="panel-gmf" [request]="gmfPreviewRequest()" [(choice)]="gmfChoice" [(invalid)]="gmfInvalid" />
 
           @if (gmfConfirmedText(); as confirmed) {
             <p data-testid="panel-gmf-confirmed" class="m-0 text-[13px] text-ig-muted">

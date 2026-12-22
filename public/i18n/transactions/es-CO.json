@@ -440,7 +440,18 @@
     },
     "makeRecurring": "Convertir en recurrente"
   },
+  "unconfirmed": {
+    "title": "{{type}} de {{amount}}: no sabemos si quedó guardado",
+    "hint": "Lo enviaste y no recibimos respuesta. Al terminar el registro no se duplica: si ya estaba guardado, usamos ese mismo.",
+    "finish": "Terminar el registro",
+    "finishing": "Registrando…",
+    "dismiss": "Descartar aviso",
+    "stillUnknown": "Seguimos sin respuesta. Revisa tu conexión y vuelve a intentarlo.",
+    "retryHere": "No recibimos respuesta y no sabemos si quedó guardado. Revisa tu conexión y guárdalo otra vez: no se duplicará."
+  },
   "delete": {
+    "withInstallments": "También se eliminan sus {{count}} cuotas, incluidas las de meses anteriores.",
+    "linked": "Si vino de un movimiento recurrente, esa fecha vuelve a quedar pendiente. Si la cuenta ya estaba conciliada en esa fecha, puede dejar de coincidir.",
     "question": "¿Eliminar «{{name}}»?",
     "warning": "No se puede deshacer: sale del historial, los saldos, los topes y el Resumen. Si te equivocaste, tendrás que registrarlo de nuevo.",
     "cancel": "Cancelar",

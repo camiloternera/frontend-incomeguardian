@@ -46,7 +46,7 @@
     "uncategorized": "Asígnale una categoría (opcional)",
     "cardInterest": "Registra el interés real del extracto",
     "gmf": "Revisa el 4x1000 estimado contra el extracto",
-    "reconciliation": "Revisa la diferencia y complétala o descártala"
+    "reconciliation": "Revisa la diferencia en la conciliación de la cuenta"
   },
   "amountLabels": {
     "recurringOverdue": "Esperado",

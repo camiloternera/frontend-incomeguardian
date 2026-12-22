@@ -20,7 +20,7 @@ import {
   ValidatorFn,
   Validators,
 } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, NavigationEnd, Router, RouterLink } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { LucideCircleAlert, LucideLock, LucidePlus, LucideTrash2, LucideX } from '@lucide/angular';
 import {
@@ -30,6 +30,7 @@ import {
   catchError,
   debounceTime,
   distinctUntilChanged,
+  filter,
   finalize,
   map,
   merge,
@@ -120,6 +121,7 @@ import {
 } from '../../../domain/transaction-error';
 import { currencySymbol, formatMoney } from '../../money-format';
 import { TransactionWorkspace } from '../../transaction-workspace';
+import { UnconfirmedSubmissions } from '../../unconfirmed-submissions';
 import { injectTransactionsTranslations } from '../../transactions-translations';
 import { TransactionDeleteConfirmationComponent } from '../delete-confirmation/delete-confirmation.component';
 import { amountValidator, parseAmount } from '../../validators/amount.validator';
@@ -130,6 +132,7 @@ import { BudgetPlanImpactRequest } from '../../../domain/budget-plan-impact';
 import { BudgetPlanImpactComponent } from '../budget-plan-impact/budget-plan-impact.component';
 import { LowAmountImpactRequest } from '../../../domain/low-amount-impact';
 import { LowAmountImpactComponent } from '../low-amount-impact/low-amount-impact.component';
+import { UnconfirmedSubmissionComponent } from '../unconfirmed-submission/unconfirmed-submission.component';
 import { GmfPreviewComponent } from '../gmf-preview/gmf-preview.component';
 import { GmfPreviewRequest } from '../../../domain/gmf-preview';
 
@@ -236,6 +239,7 @@ const TYPE_ORDER: readonly TransactionType[] = ['expense', 'income', 'transfer']
     ReopenPeriodButtonComponent,
     BudgetPlanImpactComponent,
     LowAmountImpactComponent,
+    UnconfirmedSubmissionComponent,
     GmfPreviewComponent,
   ],
   templateUrl: './transaction-panel.component.html',
@@ -255,6 +259,7 @@ export class TransactionPanelComponent {
   private readonly getReferenceRate = inject(GetCardReferenceRateUseCase);
   private readonly route = inject(ActivatedRoute);
   private readonly workspace = inject(TransactionWorkspace);
+  private readonly submissions = inject(UnconfirmedSubmissions);
   private readonly formBuilder = inject(NonNullableFormBuilder);
   private readonly router = inject(Router);
   private readonly transloco = inject(TranslocoService);
@@ -296,7 +301,7 @@ export class TransactionPanelComponent {
    * Clave de idempotencia del movimiento nuevo: la misma en sus reintentos (el backend devuelve el
    * original si el primero sí alcanzó a guardarse) y una nueva después de guardarlo.
    */
-  private idempotencyKey = newIdempotencyKey();
+  protected readonly idempotencyKey = signal(newIdempotencyKey());
 
   /** Movimiento que se edita (ruta `:id/edit`); `null` al registrar uno nuevo. */
   protected readonly editing = signal<Transaction | null>(null);
@@ -310,6 +315,8 @@ export class TransactionPanelComponent {
   /** Si se pidió eliminar el movimiento que se edita y se espera la confirmación. */
   protected readonly askingDelete = signal(false);
   private editId: number | null = null;
+  /** El último prellenado aplicado, para no repetirlo en la misma navegación. */
+  private appliedPrefill: TransactionPrefill | null = null;
   /** Carga en curso del movimiento a editar; se cancela al pasar a otro para que no pise al actual. */
   private editLoad: Subscription | null = null;
   /** Monto tal como se escribió al llenar el formulario; si no cambia, se envía el monto guardado. */
@@ -911,6 +918,8 @@ export class TransactionPanelComponent {
   );
   /** Fase 09: GMF que se confirma al guardar; null = no se toca (queda estimado o como estaba). */
   protected readonly gmfChoice = signal<TransactionGmfChoice | null>(null);
+  /** Se eligió confirmar el cobro con un importe que no es válido: no se guarda como si no se hubiera elegido. */
+  protected readonly gmfInvalid = signal(false);
   /** Fase 09: GMF ya confirmado del movimiento que se edita, formateado; null si no tiene. */
   protected readonly gmfConfirmedText = computed(() => {
     const amount = this.editing()?.gmfConfirmedAmount;
@@ -1243,6 +1252,23 @@ export class TransactionPanelComponent {
         const prefill = this.navigationPrefill();
         this.open(prefill?.type ?? (isTransactionType(type) ? type : 'expense'));
         if (prefill) {
+          this.appliedPrefill = prefill;
+          this.applyPrefill(prefill);
+        }
+      });
+
+    // «Completar» otro borrador del mismo tipo con el panel ya abierto no cambia los parámetros de la ruta.
+    this.router.events
+      .pipe(
+        filter((event) => event instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => {
+        const prefill = this.navigationPrefill();
+
+        if (prefill && prefill !== this.appliedPrefill && this.editId === null) {
+          this.appliedPrefill = prefill;
+          this.open(prefill.type);
           this.applyPrefill(prefill);
         }
       });
@@ -1694,6 +1720,7 @@ export class TransactionPanelComponent {
 
     if (
       this.hasVisibleErrors() ||
+      this.gmfInvalid() ||
       (this.installable() && (this.interestRate() === undefined || this.financingTerms() === undefined))
     ) {
       this.form.markAllAsTouched();
@@ -1714,18 +1741,27 @@ export class TransactionPanelComponent {
     const editing = this.editing();
     const draftId = this.draftId();
     // Un borrador se confirma (el backend evita duplicarlo); un movimiento suelto lleva su clave.
+    const draft = this.draft();
+    const key = this.idempotencyKey();
+    const standalone = !editing && draftId === null;
+
+    if (standalone) {
+      this.submissions.start(key, draft, this.submissionCurrency(draft));
+    }
+
     const request = editing
-      ? this.updateTransaction.execute(editing.id, this.draft())
+      ? this.updateTransaction.execute(editing.id, draft)
       : draftId !== null
-        ? this.confirmDraft.execute(draftId, this.draft())
-        : this.createTransaction.execute(this.draft(), this.idempotencyKey);
+        ? this.confirmDraft.execute(draftId, draft)
+        : this.createTransaction.execute(draft, key);
 
     request.pipe(finalize(() => this.isSubmitting.set(false))).subscribe({
       next: (transaction) => {
         if (editing) {
           this.workspace.updated();
         } else {
-          this.idempotencyKey = newIdempotencyKey();
+          this.submissions.finish(key);
+          this.idempotencyKey.set(newIdempotencyKey());
           this.draftId.set(null);
           this.workspace.saved(transaction);
         }
@@ -1734,8 +1770,27 @@ export class TransactionPanelComponent {
         this.earlyNote()?.announce();
         this.close();
       },
-      error: (error: unknown) => this.handleSubmitError(error),
+      error: (error: unknown) => {
+        if (standalone) {
+          // Sin respuesta no se sabe si quedó guardado: se conserva para repetirlo con la misma clave, aun si se recarga.
+          if (error instanceof TransactionError && error.outcomeUnknown) {
+            this.formError.set(this.transloco.translate('transactions.unconfirmed.retryHere'));
+            return;
+          }
+
+          this.submissions.finish(key);
+        }
+
+        this.handleSubmitError(error);
+      },
     });
+  }
+
+  /** Moneda de la cuenta que mueve el dinero, para nombrar el envío si queda sin respuesta. */
+  private submissionCurrency(draft: TransactionDraft): string {
+    const accountId = draft.type === 'income' ? draft.toAccountId : draft.fromAccountId;
+
+    return this.findAccount(accountId)?.currency ?? 'COP';
   }
 
   /**
@@ -1779,7 +1834,8 @@ export class TransactionPanelComponent {
       categoryId: value.categoryId,
       description: value.description,
       installments,
-      annualInterestRate: installments !== null && installments > 1 ? (this.interestRate() ?? null) : null,
+      annualInterestRate:
+        installments !== null && (installments > 1 || this.isCardAdvance()) ? (this.interestRate() ?? null) : null,
       advanceFee: this.isCardAdvance() ? this.advanceFee() : null,
     };
   }
@@ -1797,7 +1853,9 @@ export class TransactionPanelComponent {
     const controls = this.form.controls;
     const installments = prefill.installments ?? 1;
     const rate = prefill.annualInterestRate;
-    const withInterest = installments > 1 && ((rate !== null && rate > 0) || prefill.askInterestRate === true);
+    // Un avance lleva interés aun a 1 cuota; una compra, solo a 2 cuotas o más.
+    const withInterest =
+      (installments > 1 || prefill.type === 'transfer') && ((rate !== null && rate > 0) || prefill.askInterestRate === true);
 
     // Con una tasa o con «Agregar la tasa», la persona ya decidió sobre el interés.
     if (withInterest) {
@@ -1819,10 +1877,16 @@ export class TransactionPanelComponent {
       promotion: 'none',
       promotionInstallments: '',
       promotionRate: '',
+      advanceFee: prefill.advanceFee == null ? '' : String(prefill.advanceFee),
     });
     // `open` deja la categoría vacía y la vuelve a cargar: se fija después.
     controls.categoryId.setValue(prefill.categoryId);
     this.draftId.set(prefill.draftId);
+
+    if (prefill.idempotencyKey) {
+      this.idempotencyKey.set(prefill.idempotencyKey);
+    }
+
     this.form.markAsDirty();
   }
 
@@ -2090,7 +2154,7 @@ export class TransactionPanelComponent {
     // La clave ya registró un movimiento con otros datos (se cambió el formulario tras un corte):
     // el mensaje lo explica y el próximo envío cuenta como un movimiento nuevo.
     if (code === TransactionErrorCode.IdempotencyConflict) {
-      this.idempotencyKey = newIdempotencyKey();
+      this.idempotencyKey.set(newIdempotencyKey());
     }
 
     // Fase 09: el movimiento tiene GMF confirmado; se pregunta qué hacer con el cobro y se vuelve a guardar.
@@ -2248,13 +2312,11 @@ function todayInputDate(): string {
 }
 
 /**
- * Convierte la fecha elegida (`YYYY-MM-DD`) en ISO 8601 UTC con `Z`. Se toma el mediodía local
- * para que el día no cambie al pasar a UTC en ninguna zona horaria habitual.
+ * Convierte la fecha elegida (`YYYY-MM-DD`) en ISO 8601 UTC con `Z`. Se toma el mediodía de Colombia (UTC−5), la zona
+ * con la que el backend decide el día, sin depender de la del navegador.
  */
 function toUtcIso(date: string): string {
-  const [year, month, day] = date.split('-').map(Number);
-
-  return new Date(year, month - 1, day, 12).toISOString();
+  return `${date}T17:00:00.000Z`;
 }
 
 /**

@@ -147,6 +147,8 @@ describe('MonthSummaryHttpRepository', () => {
         expectedIncomeDay: null,
         nextIncomeDate: null,
         nextIncomeSource: null,
+        awaitedIncomeDate: null,
+        lookAheadEndDate: null,
         pendingIncomes: [],
       },
       currencies: [
@@ -155,6 +157,7 @@ describe('MonthSummaryHttpRepository', () => {
           income: 4_500_000,
           incomePayments: 2,
           incompleteProjections: 0,
+          dueAfterHorizon: null,
           spent: 1_700_000,
           balance: 2_800_000,
           economicExpenses: 3_900_000,

@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { translocoTesting } from '@core/i18n/i18n.testing';
-import { OccurrenceConfirmation, RecurringOccurrence } from '../../../domain/recurrence';
+import { OccurrenceConfirmation, RecurringOccurrence, todayInColombia } from '../../../domain/recurrence';
 import { RecurrenceError, RecurrenceErrorCode } from '../../../domain/recurrence-error';
 import {
   FAKE_RECURRENCE_ACCOUNTS,
@@ -116,7 +116,7 @@ describe('OccurrenceCardComponent', () => {
         occurrenceId: 101,
         draft: expect.objectContaining({
           amount: 230_000,
-          date: null,
+          date: todayInColombia(),
           fromAccountId: null,
           categoryId: null,
           withoutCategory: false,
@@ -137,7 +137,7 @@ describe('OccurrenceCardComponent', () => {
       occurrenceId: 101,
       draft: {
         amount: 1_480_000,
-        date: null,
+        date: todayInColombia(),
         fromAccountId: null,
         toAccountId: null,
         categoryId: null,
@@ -267,5 +267,25 @@ describe('OccurrenceCardComponent', () => {
 
     expect(text('occurrence-error')).toBe('This expected movement is no longer pending.');
     expect(confirmed).toHaveLength(0);
+  });
+
+  it('asks for the real date of an overdue occurrence, proposing today and keeping the expected one', async () => {
+    await render(sampleOccurrence({ isOverdue: true, daysUntil: -3, expectedDate: '2026-01-25' }));
+
+    await click('occurrence-confirm');
+    expect(fake.calls.some((call) => call.action === 'confirm')).toBe(false);
+    expect(query('occurrence-confirm-form')).not.toBeNull();
+    await submit('occurrence-confirm-form');
+    expect(fake.calls.at(-1)?.args).toMatchObject({ draft: { date: todayInColombia() } });
+  });
+
+  it('can record an overdue occurrence on its expected date', async () => {
+    await render(sampleOccurrence({ isOverdue: true, daysUntil: -3, expectedDate: '2026-01-25' }));
+
+    await click('occurrence-confirm');
+    await click('occurrence-use-expected-date');
+    expect(query('occurrence-use-expected-date')).toBeNull();
+    await submit('occurrence-confirm-form');
+    expect(fake.calls.at(-1)?.args).toMatchObject({ draft: { date: '2026-01-25' } });
   });
 });
