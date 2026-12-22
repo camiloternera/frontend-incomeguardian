@@ -1,0 +1,90 @@
+@if (visible() && view(); as v) {
+  <section
+    *transloco="let t"
+    [attr.data-testid]="idPrefix() + '-preview'"
+    [attr.data-status]="v.status"
+    class="flex flex-col gap-3 rounded-lg border border-ig-border p-4 text-[13px]"
+    [attr.aria-labelledby]="idPrefix() + '-preview-title'"
+  >
+    <div class="flex flex-col gap-1">
+      <p [id]="idPrefix() + '-preview-title'" class="m-0 text-[14px] font-bold">{{ t('transactions.gmfPreview.heading') }}</p>
+      <p class="m-0 text-[12px] text-ig-muted">{{ t('transactions.gmfPreview.note') }}</p>
+    </div>
+
+    <div role="status" class="flex flex-col gap-2">
+      <p
+        [attr.data-testid]="idPrefix() + '-preview-summary'"
+        class="m-0 border-l-2 pl-3"
+        [class]="v.status === 'unknown' ? 'border-ig-warning font-bold' : v.status === 'estimated' ? 'border-ig-accent' : 'border-ig-border'"
+      >
+        {{ t(v.summary.key, v.summary.params) }}
+        <span class="block text-[12px] font-normal text-ig-muted">{{ v.operation.raw ?? t(v.operation.key) }}</span>
+      </p>
+
+      @if (v.rows.length) {
+        <dl class="m-0 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 tabular-nums">
+          @for (row of v.rows; track row.key) {
+            <dt class="text-ig-muted">{{ t(row.label.key) }}</dt>
+            <dd class="m-0 text-right font-bold" [attr.data-testid]="idPrefix() + '-preview-' + row.key">{{ row.value }}</dd>
+          }
+        </dl>
+      }
+
+      @if (v.reasons.length) {
+        <ul class="m-0 flex list-none flex-col gap-0.5 p-0 text-[12px] text-ig-muted">
+          @for (reason of v.reasons; track $index) {
+            <li [attr.data-testid]="idPrefix() + '-preview-reason'">{{ reason.raw ?? t(reason.key) }}</li>
+          }
+        </ul>
+      }
+    </div>
+
+    @if (canConfirm()) {
+      <fieldset class="m-0 flex flex-col gap-2 border-0 p-0">
+        <legend class="mb-1 p-0 text-[13px] font-bold">{{ t('transactions.gmfPreview.confirm.legend') }}</legend>
+        <div class="flex flex-wrap gap-2" role="radiogroup">
+          @for (option of ['later', 'confirmed', 'notCharged']; track option) {
+            <label
+              class="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ig-accent"
+              [class]="mode() === option ? 'border-ig-accent' : 'border-ig-border'"
+            >
+              <input
+                type="radio"
+                class="accent-ig-accent"
+                [name]="idPrefix() + '-save-mode'"
+                [attr.data-testid]="idPrefix() + '-mode-' + option"
+                [checked]="mode() === option"
+                (change)="setMode($any(option))"
+              />
+              <span>{{ t('transactions.gmfPreview.confirm.' + option) }}</span>
+            </label>
+          }
+        </div>
+        @if (mode() === 'confirmed') {
+          <div class="flex flex-col gap-1">
+            <label [for]="idPrefix() + '-confirm-amount'" class="text-[13px]">{{ t('transactions.gmfPreview.confirm.amount') }}</label>
+            <input
+              [id]="idPrefix() + '-confirm-amount'"
+              [attr.data-testid]="idPrefix() + '-confirm-amount'"
+              class="min-h-11 rounded-lg border border-ig-border bg-ig-surface px-3 tabular-nums text-ig-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ig-accent"
+              type="text"
+              inputmode="decimal"
+              autocomplete="off"
+              appMoneyInput
+              [formControl]="amountControl"
+              [attr.aria-invalid]="amountInvalid()"
+              [attr.aria-describedby]="amountInvalid() ? idPrefix() + '-confirm-amount-error' : idPrefix() + '-confirm-amount-hint'"
+            />
+            @if (amountInvalid()) {
+              <p [id]="idPrefix() + '-confirm-amount-error'" class="m-0 text-[12px] text-ig-text" role="alert">
+                {{ t('transactions.gmfPreview.confirm.amountInvalid') }}
+              </p>
+            } @else {
+              <p [id]="idPrefix() + '-confirm-amount-hint'" class="m-0 text-[12px] text-ig-muted">{{ t('transactions.gmfPreview.confirm.hint') }}</p>
+            }
+          </div>
+        }
+      </fieldset>
+    }
+  </section>
+}

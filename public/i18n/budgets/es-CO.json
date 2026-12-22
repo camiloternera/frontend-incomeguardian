@@ -293,7 +293,8 @@
       "previousInstallments": "Cuotas siguientes de compras ya financiadas",
       "newInstallments": "Primera cuota de compras nuevas",
       "advanceInstallments": "Capital de avances y traslados de deuda",
-      "other": "Otros"
+      "other": "Otros",
+      "taxes": "Impuestos (GMF confirmado)"
     },
     "alerts": {
       "label": "Alertas de presupuestos",

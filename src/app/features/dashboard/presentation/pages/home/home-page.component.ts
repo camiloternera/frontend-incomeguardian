@@ -501,6 +501,10 @@ export class HomePageComponent {
       return this.transloco.translate('dashboard.home.recent.advance');
     }
 
+    if (movement.taxNature) {
+      return this.transloco.translate(`dashboard.home.recent.${movement.taxNature}`);
+    }
+
     if (movement.isAdvanceFee) {
       return this.transloco.translate('dashboard.home.recent.advanceFee');
     }

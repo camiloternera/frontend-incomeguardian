@@ -83,6 +83,10 @@ export interface CashFlowSummary {
   toCushion: number;
   fromCushion: number;
   cardAdvances: number;
+  /** Fase 09: GMF confirmado (salida de caja). */
+  taxes: number;
+  /** Fase 09: reintegros del GMF recibidos (entrada de caja, no ingreso). */
+  taxRefunds: number;
   inflow: number;
   outflow: number;
   net: number;

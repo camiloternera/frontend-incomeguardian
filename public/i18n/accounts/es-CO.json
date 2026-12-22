@@ -247,7 +247,35 @@
     "LOW_AMOUNT_PRIOR_DEBITS_UNKNOWN": "IncomeGuardian tiene información desde la apertura de la cuenta en este mes: registra los débitos anteriores según tu banco para completar el acumulado.",
     "LOW_AMOUNT_DUPLICATE_INSTITUTION": "Tienes otro depósito de bajo monto en la misma entidad; la norma permite uno por titular en cada entidad. Revisa la clasificación.",
     "LOW_AMOUNT_EXEMPT_RESOURCES_ESTIMATED": "La cuenta recibió recursos exentos (subsidios, créditos de bajo monto o seguro de depósito): los importes son estimados.",
-    "LOW_AMOUNT_EXCHANGE_RATE_UNAVAILABLE": "No hay TRM para la fecha: el impacto en el saldo no se pudo estimar."
+    "LOW_AMOUNT_EXCHANGE_RATE_UNAVAILABLE": "No hay TRM para la fecha: el impacto en el saldo no se pudo estimar.",
+    "GMF_STATUS_INVALID": "El estado del GMF no es válido.",
+    "GMF_AMOUNT_INVALID": "El monto del GMF no es válido.",
+    "GMF_NOT_APPLICABLE": "Este movimiento no genera GMF.",
+    "GMF_CHARGE_HAS_REFUNDS": "El cobro tiene reintegros: elimínalos primero.",
+    "GMF_CHARGE_ACCOUNT_MISMATCH": "El reintegro debe entrar a la cuenta del cobro.",
+    "GMF_CHARGE_NOT_FOUND": "No encontramos ese cobro del GMF.",
+    "GMF_CHARGE_HAS_SOURCE": "Ese cobro pertenece a un movimiento: gestiónalo desde el movimiento.",
+    "GMF_REFUND_EXCEEDS_CHARGE": "Los reintegros superan el cobro confirmado.",
+    "GMF_REFUND_NOT_FOUND": "No encontramos ese reintegro.",
+    "GMF_NOTE_TOO_LONG": "La nota es demasiado larga.",
+    "GMF_HOLDER_NAME_INVALID": "Escribe un nombre válido para el titular.",
+    "GMF_HOLDER_KIND_INVALID": "El tipo de titular no es válido.",
+    "GMF_HOLDER_ALREADY_EXISTS": "Ya existe un titular con ese nombre.",
+    "GMF_HOLDER_SELF_EXISTS": "Ya hay un titular marcado como tú.",
+    "GMF_HOLDER_NOT_FOUND": "No encontramos ese titular.",
+    "GMF_HOLDER_IN_USE": "El titular está asignado a cuentas: cámbialo antes de eliminarlo.",
+    "GMF_TREATMENT_INVALID": "El tratamiento tributario no es válido.",
+    "GMF_TREATMENT_DATE_INVALID": "La fecha efectiva no es válida.",
+    "GMF_TREATMENT_NOT_ELIGIBLE": "El producto de la cuenta no admite ese tratamiento.",
+    "GMF_INSTITUTION_REQUIRED": "La exención requiere la entidad financiera de la cuenta.",
+    "GMF_MARKED_ACCOUNT_CONFLICT": "El titular ya tiene otra cuenta marcada en esas fechas.",
+    "GMF_OPERATING_MODE_CONFLICT": "El titular ya usa otro modo de exención en esas fechas.",
+    "GMF_BASELINE_INVALID": "El acumulado previo no es válido.",
+    "GMF_BASELINE_NOT_FOUND": "No hay acumulado previo para ese mes.",
+    "GMF_OPERATION_EXEMPTION_INVALID": "La exención de la operación no es válida.",
+    "TRANSACTION_NOT_FOUND": "No encontramos ese movimiento.",
+    "TRANSACTION_GMF_MANAGED": "Ese movimiento lo gestiona el GMF: cámbialo desde la página del GMF.",
+    "TRANSACTION_IDEMPOTENCY_CONFLICT": "Esa operación ya se registró con otros datos."
   },
   "statement": {
     "breadcrumb": "Ruta",
@@ -701,7 +729,8 @@
         "expenses": "Gastos",
         "transfers": "Transferencias",
         "cardPayments": "Pagos de tarjeta",
-        "charges": "Cargos y comisiones"
+        "charges": "Cargos y comisiones",
+        "taxes": "Impuesto GMF"
       }
     },
     "baseline": {
@@ -741,7 +770,9 @@
         "transfer": "Transferencia",
         "cardPayment": "Pago de tarjeta",
         "charge": "Cargo",
-        "income": "Ingreso"
+        "income": "Ingreso",
+        "tax": "Impuesto GMF",
+        "taxRefund": "Reintegro GMF"
       },
       "countsYes": "Sí, cuenta",
       "countsNo": "No cuenta",
@@ -787,6 +818,290 @@
         "product": "Elige el producto nuevo.",
         "date": "Elige desde qué fecha aplica."
       }
+    },
+    "gmf": {
+      "title": "Exención tributaria del GMF (65 UVT)",
+      "helpLabel": "¿Qué límite es este?",
+      "help": "La exención especial del GMF de los depósitos de bajo monto es un límite tributario distinto del límite operativo de débitos del depósito (210,50 UVT). Cada uno se controla por separado.",
+      "independent": "Este límite es independiente de la capacidad operativa del depósito.",
+      "treatment": "Tratamiento",
+      "taxLimit": "Límite de la exención (65 UVT)",
+      "taxEligible": "Débitos que usan la exención",
+      "taxRemaining": "Exención disponible",
+      "charged": "GMF confirmado",
+      "estimated": "GMF estimado (no es gasto)",
+      "operationalRemaining": "Capacidad operativa disponible",
+      "incomplete": "Información incompleta: revisa el tratamiento y los parámetros."
+    }
+  },
+  "gmf": {
+    "title": "GMF (4×1000)",
+    "breadcrumb": "GMF",
+    "openLink": "Ver GMF (4×1000)",
+    "subtitle": "Estimado, confirmado y reintegros del gravamen a los movimientos financieros del mes.",
+    "loading": "Cargando el GMF…",
+    "monthNav": "Cambiar de mes",
+    "previous": "Mes anterior",
+    "next": "Mes siguiente",
+    "disclaimer": "Estas cifras son estimaciones informativas calculadas con los datos que registraste. No son asesoría tributaria: confirma siempre con tu extracto o con tu banco.",
+    "unknownValue": "Información incompleta",
+    "alertsTitle": "Avisos",
+    "incompleteTitle": "Información incompleta",
+    "save": "Guardar",
+    "cancel": "Cancelar",
+    "edit": "Editar",
+    "delete": "Eliminar",
+    "note": "Nota (opcional)",
+    "account": "Cuenta",
+    "amount": "Monto",
+    "date": "Fecha",
+    "help": {
+      "whatLabel": "¿Qué es el 4×1000?",
+      "what": "El GMF (4×1000) es un impuesto de 4 pesos por cada 1.000 que se debitan de cuentas financieras. La app lo estima con la tarifa y la UVT vigentes; el valor real es el que cobra tu banco.",
+      "estimatedVsConfirmedLabel": "¿Estimado o confirmado?",
+      "estimatedVsConfirmed": "El estimado lo calcula la app y no cuenta como gasto. El confirmado es lo que registraste como cobrado por el banco; solo ese afecta saldos y gastos.",
+      "exemptionsLabel": "¿Qué son 350 UVT y 65 UVT?",
+      "exemptions": "La ley prevé una exención mensual de hasta 350 UVT en una cuenta marcada por titular, y una exención especial de 65 UVT para depósitos de bajo monto. Son límites independientes; la app solo muestra cuánto has usado según tus registros.",
+      "refundsLabel": "¿Qué es un reintegro?",
+      "refunds": "Algunos bancos devuelven el GMF cobrado de más. Un reintegro reduce el costo tributario neto; no es un ingreso.",
+      "holdersLabel": "¿Por qué titulares?",
+      "holders": "Las exenciones se calculan por titular. Basta un nombre o alias: la app no pide documentos de identidad.",
+      "treatmentLabel": "¿Qué es el tratamiento tributario?",
+      "treatment": "Indica si la cuenta paga GMF y qué exención reclama desde una fecha. Si no lo registras, el GMF queda como desconocido (nunca como cero)."
+    },
+    "alerts": {
+      "GMF_PARAMETERS_MISSING": "Faltan parámetros vigentes del GMF (tarifa o UVT).",
+      "GMF_TREATMENT_UNKNOWN": "Hay cuentas sin tratamiento tributario registrado.",
+      "GMF_OTHER_ENTITIES_UNKNOWN": "No se conocen los retiros en otras entidades del titular.",
+      "GMF_PRIOR_WITHDRAWALS_UNKNOWN": "No se conocen los retiros anteriores del mes: registra el acumulado previo.",
+      "GMF_FOREIGN_CURRENCY": "Hay cuentas en otra moneda: su GMF no se estima.",
+      "GMF_ACCOUNT_NOT_MARKED": "Una cuenta reclama la exención general pero no está marcada.",
+      "GMF_PRODUCT_NOT_ELIGIBLE": "El producto de una cuenta no admite la exención registrada.",
+      "GMF_PENDING_CONFIRMATIONS": "Hay cobros del GMF pendientes de confirmar con el extracto.",
+      "GMF_MARKED_ACCOUNT_INCONSISTENCY": "El banco marcó más de una cuenta exenta para el mismo titular (inconsistencia registrada)."
+    },
+    "reasons": {
+      "treatmentUnknown": "No se ha registrado el tratamiento tributario de la cuenta.",
+      "parametersMissing": "Faltan parámetros vigentes (tarifa o UVT).",
+      "foreignCurrency": "La cuenta no está en pesos: no se estima el GMF.",
+      "bucketIncomplete": "El acumulado del mes está incompleto.",
+      "notMarked": "La cuenta no está marcada como exenta ante el banco.",
+      "productNotEligibleForGeneral": "El producto no admite la exención general.",
+      "productNotEligibleForSpecial": "El producto no admite la exención especial de bajo monto.",
+      "holderUnknown": "No se sabe quién es el titular.",
+      "institutionUnknown": "No se sabe la entidad financiera.",
+      "markingUnknown": "No se sabe si la cuenta está marcada.",
+      "operatingModeUnknown": "No se sabe si se usa una cuenta marcada o el consolidado del titular.",
+      "notSoleHolder": "La cuenta tiene más de un titular.",
+      "notNaturalPerson": "El titular no es persona natural.",
+      "otherEntitiesUnknown": "No se conocen los retiros en otras entidades del titular.",
+      "priorWithdrawalsUnknown": "No se conocen los retiros anteriores del mes."
+    },
+    "status": {
+      "estimated": "Estimado",
+      "exempt": "Exento",
+      "notApplicable": "No aplica",
+      "unknown": "Desconocido",
+      "includedInBaseline": "En el acumulado previo"
+    },
+    "confirmation": {
+      "pending": "Pendiente de confirmar",
+      "confirmed": "Confirmado",
+      "notCharged": "No cobrado",
+      "difference": "Diferencia {{amount}}"
+    },
+    "totals": {
+      "title": "Totales del mes",
+      "estimated": "GMF estimado",
+      "estimatedHint": "Calculado por la app; no es gasto.",
+      "confirmed": "GMF confirmado",
+      "confirmedHint": "Registrado como cobrado; es gasto.",
+      "difference": "Diferencia confirmada",
+      "refundsReceived": "Reintegros recibidos",
+      "refundsExpected": "Más {{amount}} esperados",
+      "netTaxCost": "Costo tributario neto",
+      "pending": "Por confirmar",
+      "pendingCount": "{{count}} movimientos",
+      "pendingCountOne": "1 movimiento",
+      "unknownCount": "{{count}} sin estimar (información incompleta)"
+    },
+    "buckets": {
+      "title": "Exenciones",
+      "empty": "No hay cuentas con exención en este mes.",
+      "kind": {
+        "general": "Exención general ({{uvt}} UVT)",
+        "lowAmountSpecial": "Exención especial de bajo monto ({{uvt}} UVT)"
+      },
+      "unknownHolder": "Titular sin registrar",
+      "limit": "Límite",
+      "baseline": "Acumulado previo",
+      "recorded": "Registrado en la app",
+      "accumulated": "Usado en el mes",
+      "remaining": "Disponible",
+      "taxable": "Base gravada",
+      "estimated": "GMF estimado",
+      "incomplete": "Información incompleta:"
+    },
+    "baseline": {
+      "add": "Registrar acumulado previo",
+      "edit": "Editar acumulado previo",
+      "remove": "Quitar acumulado previo",
+      "amount": "Retiros del mes antes de usar la app",
+      "referenceDate": "Cubre hasta el día",
+      "note": "Nota",
+      "hint": "Usa este valor si ya habías hecho retiros este mes antes de registrarlos en la app.",
+      "invalid": "Escribe un monto válido, mayor o igual a cero.",
+      "coveredUntil": "El acumulado previo cubre hasta el {{date}}."
+    },
+    "movements": {
+      "title": "Movimientos del mes",
+      "empty": "No hay movimientos con GMF este mes.",
+      "noDescription": "Sin descripción",
+      "upTo": "Hasta {{amount}}",
+      "covered": "Cubierto por exención: {{amount}}.",
+      "taxable": "Base gravada: {{amount}}."
+    },
+    "confirm": {
+      "open": "Confirmar con el extracto",
+      "correct": "Corregir confirmación",
+      "amount": "GMF cobrado",
+      "hint": "Escribe el valor exacto que aparece en tu extracto.",
+      "save": "Confirmar",
+      "notCharged": "No lo cobraron",
+      "pending": "Dejar pendiente",
+      "amountInvalid": "Escribe un monto válido, mayor que cero."
+    },
+    "exemption": {
+      "open": "Declarar exención",
+      "remove": "Quitar exención",
+      "kind": "Tipo de exención",
+      "kinds": {
+        "managerCheck": "Cheque de gerencia",
+        "severance": "Cesantías",
+        "otherLegal": "Otra exención legal"
+      },
+      "reference": "Referencia legal",
+      "referenceRequired": "Escribe la referencia legal de la exención.",
+      "hint": "Solo para operaciones que la ley exime; anota la norma que la respalda.",
+      "declared": "Exención declarada: {{kind}}."
+    },
+    "charges": {
+      "title": "Cobros del GMF",
+      "hint": "Registra aquí un cobro del banco que no corresponde a un movimiento de la app.",
+      "add": "Registrar cobro",
+      "standalone": "Sin movimiento",
+      "invalid": "Completa la cuenta, un monto mayor que cero y la fecha."
+    },
+    "refunds": {
+      "title": "Reintegros",
+      "add": "Registrar reintegro",
+      "charge": "Cobro que reintegra",
+      "noCharge": "Sin cobro asociado",
+      "account": "Cuenta donde entra",
+      "statusLabel": "Estado",
+      "status": {
+        "expected": "Esperado",
+        "received": "Recibido"
+      },
+      "formHint": "Un reintegro recibido entra a la cuenta y reduce el costo neto; no es un ingreso.",
+      "invalid": "Completa la cuenta, un monto mayor que cero y la fecha."
+    },
+    "parameters": {
+      "title": "Parámetros aplicados",
+      "rate": "Tarifa",
+      "uvt": "Valor de la UVT",
+      "general": "Límite general ({{uvt}} UVT)",
+      "special": "Límite especial ({{uvt}} UVT)",
+      "missing": "Faltan parámetros: {{codes}}.",
+      "source": "Fuente"
+    },
+    "holders": {
+      "title": "Titulares",
+      "add": "Agregar titular",
+      "addInline": "Crear un titular",
+      "name": "Nombre o alias",
+      "nameRequired": "Escribe el nombre o alias del titular.",
+      "privacy": "No escribas números de documento.",
+      "isSelf": "Soy yo",
+      "self": "{{name}} (yo)",
+      "registeredLabel": "¿Todas sus cuentas exentas están en la app?",
+      "registered": {
+        "yes": "Todas sus cuentas exentas están registradas",
+        "no": "Tiene cuentas exentas fuera de la app",
+        "unknown": "No se sabe si tiene otras cuentas exentas"
+      }
+    },
+    "pending": {
+      "title": "Pendientes de confirmar (12 meses)",
+      "summary": "{{count}} movimientos · {{amount}} estimados",
+      "summaryOne": "1 movimiento · {{amount}} estimados"
+    },
+    "notices": {
+      "confirmed": "GMF confirmado.",
+      "notCharged": "Marcado como no cobrado.",
+      "pending": "Marcado como pendiente.",
+      "exemptionSaved": "Exención guardada.",
+      "exemptionRemoved": "Exención quitada.",
+      "baselineSaved": "Acumulado previo guardado.",
+      "baselineRemoved": "Acumulado previo quitado.",
+      "chargeCreated": "Cobro registrado.",
+      "chargeRemoved": "Cobro eliminado.",
+      "refundSaved": "Reintegro guardado.",
+      "refundRemoved": "Reintegro eliminado.",
+      "holderSaved": "Titular guardado.",
+      "holderRemoved": "Titular eliminado."
+    },
+    "treatments": {
+      "notApplicable": "No aplica GMF",
+      "taxed": "Gravada (sin exención)",
+      "generalExemption": "Exención general",
+      "lowAmountSpecialExemption": "Exención especial de bajo monto",
+      "lowAmountSpecialAndGeneral": "Bajo monto + exención general",
+      "unknown": "Desconocido"
+    },
+    "treatmentHints": {
+      "notApplicable": "La cuenta no está sujeta al GMF (por ejemplo, efectivo).",
+      "taxed": "Todos los débitos pagan GMF.",
+      "generalExemption": "Reclama la exención mensual de 350 UVT; requiere cuenta marcada o modo consolidado.",
+      "lowAmountSpecialExemption": "Reclama la exención de 65 UVT de los depósitos de bajo monto.",
+      "lowAmountSpecialAndGeneral": "Primero la exención especial y luego la general.",
+      "unknown": "Sin datos: el GMF quedará como desconocido."
+    },
+    "markings": {
+      "marked": "Marcada",
+      "notMarked": "No marcada",
+      "unknown": "No se sabe"
+    },
+    "modes": {
+      "singleMarkedAccount": "Una cuenta marcada",
+      "consolidatedByHolder": "Consolidado por titular",
+      "unknown": "No se sabe"
+    },
+    "thresholds": {
+      "excessOnly": "Solo paga el excedente del límite",
+      "wholeOperation": "Paga la operación completa al superar el límite"
+    },
+    "treatment": {
+      "title": "Tratamiento tributario (GMF)",
+      "nameNeverDecides": "El nombre de la cuenta nunca decide su tratamiento.",
+      "label": "Tratamiento",
+      "holder": "Titular",
+      "marking": "Marcación",
+      "mode": "Modo",
+      "threshold": "Al superar el límite",
+      "since": "Desde",
+      "soleHolder": "Es el único titular",
+      "effectiveFrom": "Fecha efectiva",
+      "effectiveHint": "Vacía: desde la apertura de la cuenta. Los periodos anteriores se conservan.",
+      "set": "Registrar tratamiento",
+      "change": "Cambiar tratamiento",
+      "history": "Historial",
+      "ongoing": "vigente",
+      "unknownCurrent": "Tratamiento sin registrar: el GMF de esta cuenta es desconocido.",
+      "loadError": "No se pudo cargar el tratamiento tributario.",
+      "saved": "Tratamiento guardado.",
+      "bankInconsistency": "El banco realmente tiene marcada más de una cuenta: registrarlo como inconsistencia del banco.",
+      "inconsistencyBadge": "inconsistencia del banco"
     }
   }
 }

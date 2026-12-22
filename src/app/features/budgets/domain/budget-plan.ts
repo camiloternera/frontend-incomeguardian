@@ -29,6 +29,7 @@ export const BUDGET_BREAKDOWN_COMPONENTS = [
   'installments',
   'interest',
   'fees',
+  'taxes',
   'estimatedInterest',
   'purchases',
   'cashAdvances',

@@ -12,6 +12,9 @@ import {
 } from './application/account-use-cases';
 import { CARD_FINANCING_USE_CASES } from './application/card-financing-use-cases';
 import { FINANCIAL_PRODUCT_USE_CASES } from './application/financial-product-use-cases';
+import { GMF_USE_CASES } from './application/gmf-use-cases';
+import { GmfRepository } from './domain/gmf.repository';
+import { GmfHttpRepository } from './infrastructure/gmf-http.repository';
 import { AccountKindRepository, AccountRepository } from './domain/account.repository';
 import { CardFinancingRepository, FinancingCategoryRepository } from './domain/card-financing.repository';
 import { FinancialProductRepository } from './domain/financial-product.repository';
@@ -30,6 +33,7 @@ export function provideAccounts(): Provider[] {
     { provide: CardFinancingRepository, useClass: CardFinancingHttpRepository },
     { provide: FinancingCategoryRepository, useClass: FinancingCategoryHttpRepository },
     { provide: FinancialProductRepository, useClass: FinancialProductHttpRepository },
+    { provide: GmfRepository, useClass: GmfHttpRepository },
     ListAccountKindsUseCase,
     ListAccountsUseCase,
     GetAccountUseCase,
@@ -41,5 +45,6 @@ export function provideAccounts(): Provider[] {
     ClearCardInterestUseCase,
     ...CARD_FINANCING_USE_CASES,
     ...FINANCIAL_PRODUCT_USE_CASES,
+    ...GMF_USE_CASES,
   ];
 }

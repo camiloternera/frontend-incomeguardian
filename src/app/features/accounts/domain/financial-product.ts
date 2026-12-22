@@ -59,7 +59,7 @@ export const MOVEMENT_DIRECTIONS = ['debit', 'credit'] as const;
 export type MovementDirection = (typeof MOVEMENT_DIRECTIONS)[number];
 
 /** Clase de un movimiento en el control de débitos. */
-export const MOVEMENT_KINDS = ['expense', 'transfer', 'cardPayment', 'charge', 'income'] as const;
+export const MOVEMENT_KINDS = ['expense', 'transfer', 'cardPayment', 'charge', 'income', 'tax', 'taxRefund'] as const;
 export type MovementKind = (typeof MOVEMENT_KINDS)[number];
 
 /** Por qué un débito no cuenta para el acumulado. */
@@ -237,6 +237,28 @@ export interface DebitBreakdown {
   transfers: number;
   cardPayments: number;
   charges: number;
+  /** Fase 09: GMF cobrado (débito operativo, distinto de la base del GMF). */
+  taxes: number;
+}
+
+/**
+ * Fase 09: exención tributaria especial del GMF (65 UVT por titular y entidad) frente a la capacidad operativa del
+ * depósito (210,50 UVT de débitos, fase 08). Son límites independientes: nunca se suman ni se confunden.
+ */
+export interface LowAmountGmf {
+  /** Código del tratamiento del GMF vigente (`unknown` si no se ha registrado). */
+  treatment: string;
+  operationalDebits: number | null;
+  taxEligibleDebits: number | null;
+  gmfCharged: number;
+  estimatedGmf: number;
+  /** 65 UVT en pesos; null si falta un parámetro. */
+  specialExemptionLimit: number | null;
+  /** null si no aplica o falta el límite. */
+  specialExemptionRemaining: number | null;
+  /** Puede ser negativa. */
+  operationalRemaining: number | null;
+  isComplete: boolean;
 }
 
 /** Control de débitos mensuales. */
@@ -304,6 +326,8 @@ export interface LowAmountStatus {
   movements: LowAmountMovement[];
   baseline: DebitBaseline | null;
   alerts: LowAmountAlert[];
+  /** Fase 09: bloque tributario del GMF; null si el backend no lo informa. */
+  gmf: LowAmountGmf | null;
 }
 
 /** Resumen del mes en curso, para el listado de cuentas. */

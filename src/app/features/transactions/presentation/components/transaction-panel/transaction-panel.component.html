@@ -1179,6 +1179,45 @@
           <!-- Aviso de impacto en los depósitos de bajo monto (fase 08): informativo, nunca bloquea guardar -->
           <app-low-amount-impact [request]="lowAmountImpactRequest()" />
 
+          <!-- GMF (4×1000) estimado (fase 09): informativo; permite confirmar el cobro real al guardar -->
+          <app-gmf-preview idPrefix="panel-gmf" [request]="gmfPreviewRequest()" [(choice)]="gmfChoice" />
+
+          @if (gmfConfirmedText(); as confirmed) {
+            <p data-testid="panel-gmf-confirmed" class="m-0 text-[13px] text-ig-muted">
+              {{ t('transactions.gmfAction.confirmedNote', { amount: confirmed }) }}
+            </p>
+          }
+
+          @if (askingGmfAction()) {
+            <div
+              data-testid="panel-gmf-action"
+              class="flex flex-col gap-3 rounded-lg border border-ig-warning p-4 text-[13px]"
+              role="group"
+              aria-labelledby="panel-gmf-action-title"
+            >
+              <p id="panel-gmf-action-title" class="m-0 text-[14px] font-bold">{{ t('transactions.gmfAction.editTitle') }}</p>
+              <p class="m-0 text-ig-muted">{{ t('transactions.gmfAction.editHint') }}</p>
+              <div class="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  data-testid="panel-gmf-keep"
+                  class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-border bg-transparent px-4 text-[14px] text-ig-text hover:bg-ig-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ig-accent"
+                  (click)="chooseGmfAction('keep')"
+                >
+                  {{ t('transactions.gmfAction.keep') }}
+                </button>
+                <button
+                  type="button"
+                  data-testid="panel-gmf-remove"
+                  class="inline-flex min-h-11 items-center justify-center rounded-lg border border-ig-border bg-transparent px-4 text-[14px] text-ig-text hover:bg-ig-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ig-accent"
+                  (click)="chooseGmfAction('remove')"
+                >
+                  {{ t('transactions.gmfAction.remove') }}
+                </button>
+              </div>
+            </div>
+          }
+
           @if (paymentOutcome(); as outcome) {
             <dl data-testid="payment-outcome" class="m-0 grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 rounded-lg border border-ig-border p-4 text-[13px] tabular-nums">
               @if (outcome.fromAfter) {

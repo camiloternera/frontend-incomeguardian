@@ -1286,6 +1286,20 @@ describe('HomePageComponent', () => {
       expect(rows(element)[1]).toMatch(/^Comisión Visa \|/);
     });
 
+    it('names the GMF charge and refund instead of an advance fee', async () => {
+      const recent = new FakeRecentMovementsRepository(TODAY);
+      recent.movements = [
+        recentMovement(TODAY, { id: 1, categoryName: 'Impuestos', taxNature: 'gmfCharge' }),
+        recentMovement(TODAY, { id: 2, kind: 'income', categoryName: 'Reintegros de impuestos', taxNature: 'gmfRefund' }),
+      ];
+      await setup({ recent });
+      TestBed.inject(LanguageService).setLanguage('es-CO');
+      const { element } = render();
+
+      expect(rows(element)[0]).toMatch(/^Impuesto GMF \(4×1000\) \|/);
+      expect(rows(element)[1]).toMatch(/^Reintegro del GMF \|/);
+    });
+
     it('names an advance and its fee in Spanish', async () => {
       const recent = new FakeRecentMovementsRepository(TODAY);
       recent.movements = [

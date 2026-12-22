@@ -89,6 +89,36 @@ export const AccountErrorCode = {
   LowAmountBaselineNotFound: 'LOW_AMOUNT_BASELINE_NOT_FOUND',
   LowAmountExemptionInvalid: 'LOW_AMOUNT_EXEMPTION_INVALID',
   LowAmountExemptionNotApplicable: 'LOW_AMOUNT_EXEMPTION_NOT_APPLICABLE',
+  /** Fase 09: GMF, titulares, tratamientos y conciliación. */
+  GmfStatusInvalid: 'GMF_STATUS_INVALID',
+  GmfAmountInvalid: 'GMF_AMOUNT_INVALID',
+  GmfNotApplicable: 'GMF_NOT_APPLICABLE',
+  GmfChargeHasRefunds: 'GMF_CHARGE_HAS_REFUNDS',
+  GmfChargeAccountMismatch: 'GMF_CHARGE_ACCOUNT_MISMATCH',
+  GmfChargeNotFound: 'GMF_CHARGE_NOT_FOUND',
+  GmfChargeHasSource: 'GMF_CHARGE_HAS_SOURCE',
+  GmfRefundExceedsCharge: 'GMF_REFUND_EXCEEDS_CHARGE',
+  GmfRefundNotFound: 'GMF_REFUND_NOT_FOUND',
+  GmfNoteTooLong: 'GMF_NOTE_TOO_LONG',
+  GmfHolderNameInvalid: 'GMF_HOLDER_NAME_INVALID',
+  GmfHolderKindInvalid: 'GMF_HOLDER_KIND_INVALID',
+  GmfHolderAlreadyExists: 'GMF_HOLDER_ALREADY_EXISTS',
+  GmfHolderSelfExists: 'GMF_HOLDER_SELF_EXISTS',
+  GmfHolderNotFound: 'GMF_HOLDER_NOT_FOUND',
+  GmfHolderInUse: 'GMF_HOLDER_IN_USE',
+  GmfTreatmentInvalid: 'GMF_TREATMENT_INVALID',
+  GmfTreatmentDateInvalid: 'GMF_TREATMENT_DATE_INVALID',
+  GmfTreatmentNotEligible: 'GMF_TREATMENT_NOT_ELIGIBLE',
+  GmfInstitutionRequired: 'GMF_INSTITUTION_REQUIRED',
+  /** El titular ya tiene otra cuenta marcada en esas fechas (salvo inconsistencia del banco). */
+  GmfMarkedAccountConflict: 'GMF_MARKED_ACCOUNT_CONFLICT',
+  GmfOperatingModeConflict: 'GMF_OPERATING_MODE_CONFLICT',
+  GmfBaselineInvalid: 'GMF_BASELINE_INVALID',
+  GmfBaselineNotFound: 'GMF_BASELINE_NOT_FOUND',
+  GmfOperationExemptionInvalid: 'GMF_OPERATION_EXEMPTION_INVALID',
+  TransactionNotFound: 'TRANSACTION_NOT_FOUND',
+  TransactionGmfManaged: 'TRANSACTION_GMF_MANAGED',
+  IdempotencyConflict: 'TRANSACTION_IDEMPOTENCY_CONFLICT',
 } as const;
 
 export type AccountErrorCode = (typeof AccountErrorCode)[keyof typeof AccountErrorCode];
@@ -160,6 +190,24 @@ export const INTEREST_ERROR_CODES: readonly AccountErrorCode[] = [
   AccountErrorCode.InterestNotBilledYet,
   AccountErrorCode.StatementInterestBelowConfirmed,
   AccountErrorCode.PeriodClosed,
+];
+
+/** Fase 09: códigos que se muestran junto a la configuración tributaria de la cuenta. */
+export const TAX_TREATMENT_ERROR_CODES: readonly AccountErrorCode[] = [
+  AccountErrorCode.GmfTreatmentInvalid,
+  AccountErrorCode.GmfTreatmentDateInvalid,
+  AccountErrorCode.GmfTreatmentNotEligible,
+  AccountErrorCode.GmfInstitutionRequired,
+  AccountErrorCode.GmfMarkedAccountConflict,
+  AccountErrorCode.GmfOperatingModeConflict,
+  AccountErrorCode.GmfHolderNotFound,
+  AccountErrorCode.GmfNoteTooLong,
+];
+
+/** Fase 09: conflictos que se pueden registrar como inconsistencia del banco. */
+export const BANK_INCONSISTENCY_CODES: readonly AccountErrorCode[] = [
+  AccountErrorCode.GmfMarkedAccountConflict,
+  AccountErrorCode.GmfOperatingModeConflict,
 ];
 
 /**

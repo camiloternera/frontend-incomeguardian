@@ -94,6 +94,7 @@ import {
   productsForKind,
 } from '../../../domain/financial-product';
 import { todayInColombia } from '../../../domain/card-financing';
+import { TaxTreatmentEditorComponent } from '../tax-treatment-editor/tax-treatment-editor.component';
 
 /** Estado del panel: listo para editar, cargando, sin cuenta o con una cuenta desactivada. */
 type PanelStatus = 'ready' | 'loading' | 'notFound' | 'readOnly';
@@ -137,6 +138,7 @@ const LIST_URL = '/accounts';
     TranslocoDirective,
     SelectComponent,
     InfoTooltipComponent,
+    TaxTreatmentEditorComponent,
     LucideBan,
     LucidePlus,
     LucideShield,

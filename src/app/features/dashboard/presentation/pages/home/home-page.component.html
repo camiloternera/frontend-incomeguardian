@@ -331,6 +331,9 @@
           }
           @if (item.key === 'cashFlow') {
             <p class="m-0 text-[12px] text-ig-muted tabular-nums">{{ t('dashboard.home.secondary.cashFlowDetail', { inflow: heroMoney(figures.flow.inflow), outflow: heroMoney(figures.flow.outflow) }) }}</p>
+            @if (figures.flow.taxes > 0 || figures.flow.taxRefunds > 0) {
+              <p data-testid="secondary-cash-flow-taxes" class="m-0 text-[12px] text-ig-muted tabular-nums">{{ t('dashboard.home.secondary.cashFlowTaxes', { taxes: heroMoney(figures.flow.taxes), refunds: heroMoney(figures.flow.taxRefunds) }) }}</p>
+            }
           }
         </div>
       }

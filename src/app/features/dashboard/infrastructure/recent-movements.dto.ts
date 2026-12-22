@@ -12,6 +12,7 @@ export interface RecentMovementDto {
   /** Opcionales mientras el backend desplegado no los envíe. */
   isCardAdvance?: boolean | null;
   isAdvanceFee?: boolean | null;
+  taxNature?: string | null;
   /** 1 si no es una compra a cuotas. */
   installmentCount: number | null;
   fromAccountName: string | null;

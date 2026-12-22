@@ -61,7 +61,9 @@
     "select": {
       "row": "Seleccionar {{name}}",
       "page": "Seleccionar los movimientos de esta página"
-    }
+    },
+    "gmfCharge": "Impuesto GMF (4×1000)",
+    "gmfRefund": "Reintegro del GMF"
   },
   "form": {
     "title": {
@@ -344,12 +346,21 @@
     "CARD_REFERENCE_RATE_NOT_FOUND": "La tarjeta no tiene tasa de referencia vigente en la fecha de la compra. Escribe la tasa o elige otra opción.",
     "TRANSACTION_HAS_PREPAYMENTS": "Esta compra tiene abonos registrados: no se puede editar ni eliminar. Gestiona sus abonos desde la financiación de la tarjeta.",
     "TRANSACTION_STATEMENT_RECONCILED": "Esta compra tiene cuotas en un extracto conciliado con el banco: no se puede cambiar.",
-    "PREEXISTING_DEBT_MANAGED_BY_CARD": "Esta es una deuda que la tarjeta ya tenía: se gestiona desde la financiación de la tarjeta."
+    "PREEXISTING_DEBT_MANAGED_BY_CARD": "Esta es una deuda que la tarjeta ya tenía: se gestiona desde la financiación de la tarjeta.",
+    "TRANSACTION_GMF_MANAGED": "Este movimiento es un cobro o reintegro del GMF: gestiónalo desde la sección GMF.",
+    "TRANSACTION_GMF_CHARGE_ACTION_REQUIRED": "Este movimiento tiene un GMF confirmado: indica qué pasa con el cobro.",
+    "GMF_STATUS_INVALID": "El estado del GMF no es válido.",
+    "GMF_AMOUNT_INVALID": "El GMF debe ser mayor que cero, con máximo dos decimales y no mayor que la operación.",
+    "GMF_NOT_APPLICABLE": "El GMF no aplica a este movimiento: solo a débitos de cuentas de depósito.",
+    "GMF_CHARGE_HAS_REFUNDS": "Este cobro del GMF tiene reintegros: elimínalos antes de cambiarlo.",
+    "GMF_CHARGE_ACCOUNT_MISMATCH": "El GMF confirmado se cobró en otra cuenta: elimina el cobro o reconfírmalo."
   },
   "systemCategories": {
     "CARD_PAYMENT": "Pago de tarjeta",
     "BANK_FEES": "Comisiones bancarias",
-    "CARD_ADVANCE": "Avance de tarjeta"
+    "CARD_ADVANCE": "Avance de tarjeta",
+    "TAXES": "Impuestos",
+    "TAX_REFUNDS": "Reintegros de impuestos"
   },
   "detail": {
     "title": "Movimiento",
@@ -421,6 +432,11 @@
       "manage": "Ver la financiación de la tarjeta",
       "preexistingDebt": "Es una deuda que la tarjeta ya tenía: se edita o elimina desde la financiación de la tarjeta.",
       "hasPrepayments": "Tiene abonos registrados: no se edita ni se elimina desde movimientos. Gestiona sus abonos desde la financiación de la tarjeta."
+    },
+    "taxManaged": {
+      "gmfCharge": "Es el GMF que cobró el banco. Se registra como impuesto y se gestiona desde la sección GMF.",
+      "gmfRefund": "Es un reintegro del GMF: devuelve dinero y reduce el costo del impuesto, pero no es un ingreso.",
+      "manage": "Abrir GMF"
     }
   },
   "delete": {
@@ -564,6 +580,77 @@
       "LOW_AMOUNT_PRIOR_DEBITS_UNKNOWN": "Faltan los débitos del mes anteriores al registro de la cuenta en IncomeGuardian: el acumulado puede ser mayor.",
       "LOW_AMOUNT_EXEMPT_RESOURCES_ESTIMATED": "La cuenta tiene recursos exentos marcados: los importes son estimados.",
       "LOW_AMOUNT_EXCHANGE_RATE_UNAVAILABLE": "No hay TRM para la fecha: el impacto en el saldo no se pudo estimar."
+    }
+  },
+  "gmfAction": {
+    "confirmedNote": "Este movimiento tiene un GMF confirmado de {{amount}}.",
+    "editTitle": "¿Qué hacemos con el GMF confirmado?",
+    "editHint": "El banco ya cobró el GMF de este movimiento. Conservarlo deja el cobro como está; eliminarlo lo quita de tus gastos.",
+    "keep": "Conservar el cobro",
+    "remove": "Eliminar el cobro",
+    "removeHint": "El GMF confirmado también se elimina y deja de contar como gasto.",
+    "detach": "Conservar como cobro sin movimiento",
+    "detachHint": "El banco sí lo cobró: queda como un cobro del GMF sin movimiento original.",
+    "deleteTitle": "Este movimiento tiene un GMF confirmado"
+  },
+  "gmfPreview": {
+    "heading": "GMF (4×1000) estimado",
+    "note": "Estimación informativa calculada con la tarifa, la UVT y tu exención. No es un gasto hasta que confirmes lo que cobró el banco.",
+    "status": {
+      "estimated": "GMF estimado: {{amount}} ({{rate}} por mil).",
+      "exempt": "Sin GMF: la operación queda cubierta por una exención.",
+      "notApplicable": "El GMF no aplica a este movimiento.",
+      "includedInBaseline": "Ya está incluido en el acumulado previo del mes.",
+      "unknown": "Información incompleta: no se puede estimar el GMF (no es cero)."
+    },
+    "rows": {
+      "estimated": "GMF estimado",
+      "taxable": "Base gravable",
+      "covered": "Cubierto por la exención",
+      "remainingAfter": "Exención restante después",
+      "totalDebit": "Débito total (operación + GMF)",
+      "balanceBefore": "Saldo antes",
+      "balanceAfter": "Saldo después (estimado)",
+      "upperBound": "GMF máximo posible"
+    },
+    "operations": {
+      "taxable": "Retiro gravado con el 4×1000.",
+      "gmfCharge": "Es el propio cobro del GMF.",
+      "noDebit": "No sale dinero de una cuenta.",
+      "creditCardSource": "Las compras con tarjeta de crédito no causan GMF en la tarjeta.",
+      "cash": "El efectivo no causa GMF.",
+      "notApplicableTreatment": "La cuenta está marcada como no sujeta al GMF.",
+      "foreignCurrency": "Cuenta en otra moneda: el GMF no se estima.",
+      "declaredExemption": "Operación con una exención declarada.",
+      "sameEntityOwnTransfer": "Traslado entre tus cuentas de la misma entidad (mismo y único titular).",
+      "treatmentUnknown": "La cuenta no tiene tratamiento del GMF registrado.",
+      "unknownAccount": "No se reconoce la cuenta."
+    },
+    "reasons": {
+      "treatmentUnknown": "Registra el tratamiento del GMF de la cuenta.",
+      "parametersMissing": "Faltan parámetros oficiales (tarifa o UVT) para esa fecha.",
+      "foreignCurrency": "La cuenta no está en pesos.",
+      "bucketIncomplete": "El acumulado del mes puede estar incompleto.",
+      "notMarked": "La cuenta no está marcada como exenta en el banco.",
+      "productNotEligibleForGeneral": "El producto de la cuenta no admite la exención de 350 UVT.",
+      "productNotEligibleForSpecial": "El producto de la cuenta no admite la exención de 65 UVT.",
+      "holderUnknown": "Falta el titular de la cuenta.",
+      "institutionUnknown": "Falta la entidad financiera de la cuenta.",
+      "markingUnknown": "No se sabe si la cuenta está marcada como exenta.",
+      "operatingModeUnknown": "No se sabe cómo aplica el banco la exención (cuenta marcada o consolidado).",
+      "notSoleHolder": "La exención exige un único titular.",
+      "notNaturalPerson": "La exención aplica a personas naturales.",
+      "otherEntitiesUnknown": "Pueden faltar cuentas exentas de otras entidades del titular.",
+      "priorWithdrawalsUnknown": "Faltan los retiros anteriores del mes: registra el acumulado previo."
+    },
+    "confirm": {
+      "legend": "¿Ya sabes cuánto cobró el banco?",
+      "later": "Lo confirmo después",
+      "confirmed": "Confirmar el cobro",
+      "notCharged": "No lo cobró",
+      "amount": "GMF cobrado (según el extracto)",
+      "hint": "Se registra como un gasto de impuestos en la misma cuenta y fecha.",
+      "amountInvalid": "Escribe un valor mayor que cero."
     }
   }
 }

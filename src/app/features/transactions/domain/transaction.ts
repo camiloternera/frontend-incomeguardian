@@ -108,6 +108,42 @@ export interface Transaction {
    * la financiación de la tarjeta. Ausente = no.
    */
   hasPrepayments?: boolean;
+  /**
+   * Fase 09: el movimiento es un cobro (`gmfCharge`) o un reintegro (`gmfRefund`) del GMF. Se gestiona desde la sección
+   * GMF y nunca se edita ni se elimina desde movimientos. Ausente o null = movimiento normal.
+   */
+  taxNature?: TaxNature | null;
+  /** Fase 09: gasto tributario del GMF confirmado de este movimiento; ausente o null si no tiene. */
+  gmfChargeTransactionId?: number | null;
+  /** Fase 09: GMF confirmado que cobró el banco por este movimiento; ausente o null si no está confirmado. */
+  gmfConfirmedAmount?: number | null;
+}
+
+/** Fase 09: naturaleza tributaria de un movimiento que gestiona la sección GMF. */
+export const TAX_NATURES = ['gmfCharge', 'gmfRefund'] as const;
+export type TaxNature = (typeof TAX_NATURES)[number];
+
+/** Fase 09: estado del GMF que se confirma al guardar un movimiento. */
+export const GMF_SAVE_STATUSES = ['confirmed', 'notCharged', 'pending'] as const;
+export type GmfSaveStatus = (typeof GMF_SAVE_STATUSES)[number];
+
+/** Fase 09: confirmación del GMF que viaja con el movimiento (bloque `gmf` del request). */
+export interface TransactionGmfChoice {
+  status: GmfSaveStatus;
+  /** Importe cobrado (> 0) si es `confirmed`; null en los demás. */
+  amount: number | null;
+}
+
+/**
+ * Fase 09: qué pasa con el GMF confirmado al editar (`keep`, `remove`) o al eliminar (`remove`, `detach`) el movimiento
+ * original. El backend la exige con `TRANSACTION_GMF_CHARGE_ACTION_REQUIRED`.
+ */
+export const GMF_CHARGE_ACTIONS = ['keep', 'remove', 'detach'] as const;
+export type GmfChargeAction = (typeof GMF_CHARGE_ACTIONS)[number];
+
+/** Fase 09: un cobro o reintegro del GMF no se edita ni se elimina desde movimientos. */
+export function isTaxManaged(transaction: Pick<Transaction, 'taxNature'>): boolean {
+  return transaction.taxNature === 'gmfCharge' || transaction.taxNature === 'gmfRefund';
 }
 
 /**
@@ -385,6 +421,10 @@ interface TransactionDraftBase {
   date: string;
   categoryId: number | null;
   description: string | null;
+  /** Fase 09: confirma el GMF del movimiento al guardarlo; ausente o null = no se toca (queda estimado). */
+  gmf?: TransactionGmfChoice | null;
+  /** Fase 09: acción sobre el GMF confirmado al editar; solo se envía cuando el backend la pide. */
+  gmfChargeAction?: GmfChargeAction | null;
 }
 
 /** Dinero que entra a una cuenta. */

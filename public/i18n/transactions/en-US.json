@@ -61,7 +61,9 @@
     "select": {
       "row": "Select {{name}}",
       "page": "Select the transactions on this page"
-    }
+    },
+    "gmfCharge": "GMF tax (4×1000)",
+    "gmfRefund": "GMF refund"
   },
   "form": {
     "title": {
@@ -344,12 +346,21 @@
     "CARD_REFERENCE_RATE_NOT_FOUND": "The card has no reference rate on the purchase date. Enter the rate or choose another option.",
     "TRANSACTION_HAS_PREPAYMENTS": "This purchase has prepayments: it can't be edited or deleted. Manage its prepayments from the card's financing.",
     "TRANSACTION_STATEMENT_RECONCILED": "This purchase has installments in a statement reconciled with the bank: it can't be changed.",
-    "PREEXISTING_DEBT_MANAGED_BY_CARD": "This is a debt the card already had: it's managed from the card's financing."
+    "PREEXISTING_DEBT_MANAGED_BY_CARD": "This is a debt the card already had: it's managed from the card's financing.",
+    "TRANSACTION_GMF_MANAGED": "This is a GMF charge or refund: manage it from the GMF section.",
+    "TRANSACTION_GMF_CHARGE_ACTION_REQUIRED": "This transaction has a confirmed GMF: choose what happens to the charge.",
+    "GMF_STATUS_INVALID": "The GMF status is not valid.",
+    "GMF_AMOUNT_INVALID": "GMF must be greater than zero, with at most two decimals and not above the operation.",
+    "GMF_NOT_APPLICABLE": "GMF does not apply to this transaction: only to debits from deposit accounts.",
+    "GMF_CHARGE_HAS_REFUNDS": "This GMF charge has refunds: delete them before changing it.",
+    "GMF_CHARGE_ACCOUNT_MISMATCH": "The confirmed GMF was charged on another account: remove the charge or confirm it again."
   },
   "systemCategories": {
     "CARD_PAYMENT": "Card payment",
     "BANK_FEES": "Bank fees",
-    "CARD_ADVANCE": "Card advance"
+    "CARD_ADVANCE": "Card advance",
+    "TAXES": "Taxes",
+    "TAX_REFUNDS": "Tax refunds"
   },
   "detail": {
     "title": "Transaction",
@@ -421,6 +432,11 @@
       "manage": "View the card's financing",
       "preexistingDebt": "This is a debt the card already had: edit or delete it from the card's financing.",
       "hasPrepayments": "It has recorded prepayments: it can't be edited or deleted from movements. Manage its prepayments from the card's financing."
+    },
+    "taxManaged": {
+      "gmfCharge": "This is the GMF your bank charged. It is recorded as a tax and managed from the GMF section.",
+      "gmfRefund": "This is a GMF refund: it returns money and lowers the tax cost, but it is not income.",
+      "manage": "Open GMF"
     }
   },
   "delete": {
@@ -564,6 +580,77 @@
       "LOW_AMOUNT_PRIOR_DEBITS_UNKNOWN": "This month's debits from before the account was added to IncomeGuardian are missing: the total may be higher.",
       "LOW_AMOUNT_EXEMPT_RESOURCES_ESTIMATED": "The account has exempt resources marked: the amounts are estimated.",
       "LOW_AMOUNT_EXCHANGE_RATE_UNAVAILABLE": "No exchange rate is available for the date: the balance impact could not be estimated."
+    }
+  },
+  "gmfAction": {
+    "confirmedNote": "This transaction has a confirmed GMF of {{amount}}.",
+    "editTitle": "What should happen to the confirmed GMF?",
+    "editHint": "Your bank already charged GMF for this transaction. Keeping it leaves the charge as is; removing it takes it out of your expenses.",
+    "keep": "Keep the charge",
+    "remove": "Remove the charge",
+    "removeHint": "The confirmed GMF is removed too and no longer counts as an expense.",
+    "detach": "Keep as a charge without transaction",
+    "detachHint": "The bank did charge it: it stays as a GMF charge without an original transaction.",
+    "deleteTitle": "This transaction has a confirmed GMF"
+  },
+  "gmfPreview": {
+    "heading": "Estimated GMF (4×1000)",
+    "note": "Informational estimate based on the rate, the UVT and your exemption. It is not an expense until you confirm what the bank charged.",
+    "status": {
+      "estimated": "Estimated GMF: {{amount}} ({{rate}} per thousand).",
+      "exempt": "No GMF: the operation is covered by an exemption.",
+      "notApplicable": "GMF does not apply to this transaction.",
+      "includedInBaseline": "Already included in the month's prior total.",
+      "unknown": "Incomplete information: the GMF cannot be estimated (it is not zero)."
+    },
+    "rows": {
+      "estimated": "Estimated GMF",
+      "taxable": "Taxable base",
+      "covered": "Covered by the exemption",
+      "remainingAfter": "Exemption left afterwards",
+      "totalDebit": "Total debit (operation + GMF)",
+      "balanceBefore": "Balance before",
+      "balanceAfter": "Balance after (estimated)",
+      "upperBound": "Maximum possible GMF"
+    },
+    "operations": {
+      "taxable": "Withdrawal taxed at 4×1000.",
+      "gmfCharge": "This is the GMF charge itself.",
+      "noDebit": "No money leaves an account.",
+      "creditCardSource": "Credit card purchases do not cause GMF on the card.",
+      "cash": "Cash does not cause GMF.",
+      "notApplicableTreatment": "The account is marked as not subject to GMF.",
+      "foreignCurrency": "Account in another currency: GMF is not estimated.",
+      "declaredExemption": "Operation with a declared exemption.",
+      "sameEntityOwnTransfer": "Transfer between your accounts at the same institution (same sole holder).",
+      "treatmentUnknown": "The account has no GMF treatment recorded.",
+      "unknownAccount": "The account is not recognized."
+    },
+    "reasons": {
+      "treatmentUnknown": "Record the account's GMF treatment.",
+      "parametersMissing": "Official parameters (rate or UVT) are missing for that date.",
+      "foreignCurrency": "The account is not in pesos.",
+      "bucketIncomplete": "The month's running total may be incomplete.",
+      "notMarked": "The account is not marked as exempt at the bank.",
+      "productNotEligibleForGeneral": "The account's product does not allow the 350 UVT exemption.",
+      "productNotEligibleForSpecial": "The account's product does not allow the 65 UVT exemption.",
+      "holderUnknown": "The account holder is missing.",
+      "institutionUnknown": "The account's financial institution is missing.",
+      "markingUnknown": "It is unknown whether the account is marked as exempt.",
+      "operatingModeUnknown": "It is unknown how the bank applies the exemption (marked account or consolidated).",
+      "notSoleHolder": "The exemption requires a sole holder.",
+      "notNaturalPerson": "The exemption applies to individuals.",
+      "otherEntitiesUnknown": "Exempt accounts of the holder at other institutions may be missing.",
+      "priorWithdrawalsUnknown": "Earlier withdrawals this month are missing: record the prior total."
+    },
+    "confirm": {
+      "legend": "Do you already know what the bank charged?",
+      "later": "I'll confirm later",
+      "confirmed": "Confirm the charge",
+      "notCharged": "Not charged",
+      "amount": "GMF charged (per statement)",
+      "hint": "It is recorded as a tax expense on the same account and date.",
+      "amountInvalid": "Enter an amount greater than zero."
     }
   }
 }

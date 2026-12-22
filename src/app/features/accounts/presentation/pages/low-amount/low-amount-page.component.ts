@@ -28,6 +28,7 @@ import {
 import { Account, isCreditCard } from '../../../domain/account';
 import { AccountError, AccountErrorCode } from '../../../domain/account-error';
 import { todayInColombia } from '../../../domain/card-financing';
+import { GMF_TREATMENTS } from '../../../domain/gmf';
 import {
   AccountProducts,
   CREDIT_CARD_PRODUCT,
@@ -102,7 +103,12 @@ export class LowAmountPageComponent {
   protected readonly moneyDigits = moneyDigits;
   protected readonly exemptionKinds = EXEMPTION_KINDS;
   protected readonly standardProducts = STANDARD_PRODUCTS;
-  protected readonly breakdownParts = ['expenses', 'transfers', 'cardPayments', 'charges'] as const;
+  protected readonly breakdownParts = ['expenses', 'transfers', 'cardPayments', 'charges', 'taxes'] as const;
+
+  /** Tratamiento del GMF con traducción propia; un código desconocido se muestra como desconocido. */
+  protected gmfTreatment(code: string): string {
+    return (GMF_TREATMENTS as readonly string[]).includes(code) ? code : 'unknown';
+  }
   protected readonly noteMax = BASELINE_NOTE_MAX_LENGTH;
   protected readonly baselineDecimals = BASELINE_MAX_DECIMALS;
   protected readonly levelText = levelTextClass;

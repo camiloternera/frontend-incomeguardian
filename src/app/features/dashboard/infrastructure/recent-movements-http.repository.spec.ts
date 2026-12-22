@@ -91,6 +91,7 @@ describe('RecentMovementsHttpRepository', () => {
         isCardPayment: false,
         isCardAdvance: false,
         isAdvanceFee: false,
+        taxNature: null,
         installments: 1,
         fromAccountName: null,
         toAccountName: 'Bancolombia',
@@ -123,6 +124,17 @@ describe('RecentMovementsHttpRepository', () => {
 
     expect(advance).toMatchObject({ kind: 'transfer', isCardAdvance: true, isAdvanceFee: false, installments: 6 });
     expect(fee).toMatchObject({ kind: 'expense', isCardAdvance: false, isAdvanceFee: true });
+  });
+
+  it('keeps the GMF tax nature and ignores unknown codes', () => {
+    const [charge, refund, other] = fetch([
+      dto({ id: 1, taxNature: 'gmfCharge' }),
+      dto({ id: 2, type: 'income', taxNature: 'gmfRefund' }),
+      dto({ id: 3, taxNature: 'vat' }),
+    ]);
+
+    expect([charge.taxNature, refund.taxNature, other.taxNature]).toEqual(['gmfCharge', 'gmfRefund', null]);
+    expect(charge.isAdvanceFee).toBe(false);
   });
 
   it('defaults missing advance flags to false', () => {

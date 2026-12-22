@@ -32,6 +32,7 @@ import {
   TransactionAccountOption,
   TransactionCategoryOption,
   TransactionDraft,
+  TransactionGmfChoice,
   TransactionPrefill,
   categoryAppliesTo,
   isUsableAccount,
@@ -44,6 +45,8 @@ import { TransactionWorkspace } from '../../transaction-workspace';
 import { amountValidator, parseAmount } from '../../validators/amount.validator';
 import { LowAmountImpactRequest } from '../../../domain/low-amount-impact';
 import { LowAmountImpactComponent } from '../low-amount-impact/low-amount-impact.component';
+import { GmfPreviewComponent } from '../gmf-preview/gmf-preview.component';
+import { GmfPreviewRequest } from '../../../domain/gmf-preview';
 
 /** Tipos que admite el registro rápido; una transferencia se registra con «Más opciones». */
 export type QuickType = 'expense' | 'income';
@@ -63,7 +66,7 @@ export const SUGGESTION_DEBOUNCE_MS = 400;
  */
 @Component({
   selector: 'app-quick-entry',
-  imports: [ReactiveFormsModule, TranslocoDirective, SelectComponent, MoneyInputDirective, LucideX, LucideSparkles, LowAmountImpactComponent],
+  imports: [ReactiveFormsModule, TranslocoDirective, SelectComponent, MoneyInputDirective, LucideX, LucideSparkles, LowAmountImpactComponent, GmfPreviewComponent],
   templateUrl: './quick-entry.component.html',
   host: { class: 'block' },
 })
@@ -184,6 +187,16 @@ export class QuickEntryComponent {
   });
 
   protected readonly isCardExpense = computed(() => this.type() === 'expense' && this.selectedAccount()?.isCreditCard === true);
+
+  /**
+   * Fase 09: movimiento para la estimación del GMF. Solo un gasto puede causarlo en el registro rápido (un ingreso no
+   * es disposición); el backend decide si aplica según la cuenta. Nunca bloquea el guardado.
+   */
+  protected readonly gmfPreviewRequest = computed<GmfPreviewRequest | null>(() =>
+    this.type() === 'expense' ? this.lowAmountImpactRequest() : null,
+  );
+  /** Fase 09: GMF que se confirma al guardar; null = queda estimado y pendiente de confirmar. */
+  protected readonly gmfChoice = signal<TransactionGmfChoice | null>(null);
 
   /**
    * Compra con tarjeta a 2 cuotas o más: el registro rápido no tiene tasa, así que no se asume en silencio que no
@@ -507,6 +520,7 @@ export class QuickEntryComponent {
           fromAccountId: value.accountId,
           installments: this.isCardExpense() ? value.installments : 1,
           annualInterestRate: null,
+          ...(this.gmfChoice() ? { gmf: this.gmfChoice() } : {}),
         };
   }
 

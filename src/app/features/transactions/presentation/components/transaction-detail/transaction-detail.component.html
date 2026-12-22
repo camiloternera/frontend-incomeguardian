@@ -112,7 +112,21 @@
           </div>
         }
 
-        @if (item.isPreexistingDebt) {
+        @if (item.taxNature) {
+          <div data-testid="detail-tax-managed" class="flex flex-col items-start gap-2">
+            <p class="m-0 flex gap-3 text-[13px] leading-normal text-ig-muted">
+              <svg lucideLock [size]="16" class="mt-0.5 shrink-0" aria-hidden="true"></svg>
+              {{ t('transactions.detail.taxManaged.' + item.taxNature) }}
+            </p>
+            <a
+              data-testid="detail-open-gmf"
+              class="inline-flex min-h-11 items-center rounded-lg border border-ig-border px-4 text-[14px] font-bold text-ig-text no-underline hover:bg-ig-surface-raised focus-visible:outline-2 focus-visible:outline-ig-accent focus-visible:outline-offset-2"
+              [routerLink]="['/accounts', 'gmf']"
+            >
+              {{ t('transactions.detail.taxManaged.manage') }}
+            </a>
+          </div>
+        } @else if (item.isPreexistingDebt) {
           <div data-testid="detail-preexisting-debt" class="flex flex-col items-start gap-2">
             <p class="m-0 flex gap-3 text-[13px] leading-normal text-ig-muted">
               <svg lucideLock [size]="16" class="mt-0.5 shrink-0" aria-hidden="true"></svg>

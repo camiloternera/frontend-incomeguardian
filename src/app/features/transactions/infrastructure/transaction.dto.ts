@@ -30,6 +30,10 @@ export interface TransactionDto {
   financing?: FinancingDto | null;
   isPreexistingDebt?: boolean | null;
   hasPrepayments?: boolean | null;
+  /** Fase 09; opcionales mientras el backend desplegado no los envíe. */
+  taxNature?: string | null;
+  gmfChargeTransactionId?: number | null;
+  gmfConfirmedAmount?: number | null;
 }
 
 /** Condiciones financieras (fase 07). */
@@ -165,6 +169,10 @@ export interface TransactionRequestDto extends FinancingRequestFieldsDto {
   annualInterestRate?: number;
   /** Comisión de un avance; ausente (null) la quita. */
   advanceFee?: number;
+  /** Fase 09: confirmación del GMF al guardar. */
+  gmf?: { status: string; amount?: number };
+  /** Fase 09: acción sobre el GMF confirmado al editar (`keep` o `remove`). */
+  gmfChargeAction?: string;
 }
 
 /** Lo que este dominio lee de `GET /api/v1/accounts`; ignora el resto de campos. */
@@ -341,4 +349,41 @@ export interface LowAmountImpactItemDto {
 /** Respuesta de `POST /api/v1/transactions/low-amount-impact`. */
 export interface LowAmountImpactDto {
   items?: LowAmountImpactItemDto[] | null;
+}
+
+/** Cuerpo de `POST /api/v1/transactions/gmf-preview` (fase 09). */
+export interface GmfPreviewRequestDto {
+  type: string;
+  amount: number;
+  date: string;
+  fromAccountId: number | null;
+  toAccountId: number | null;
+  excludeTransactionId?: number;
+}
+
+/** Lo que este dominio lee de los parámetros de la estimación. */
+export interface GmfPreviewParametersDto {
+  available: boolean;
+}
+
+/** Respuesta de `POST /api/v1/transactions/gmf-preview` (fase 09). */
+export interface GmfPreviewDto {
+  applies: boolean;
+  status: string;
+  operation: string;
+  exemption?: string | null;
+  operationAmount: number;
+  remainingBefore?: number | null;
+  coveredByExemption: number;
+  taxableAmount?: number | null;
+  rate?: number | null;
+  estimatedGmf?: number | null;
+  upperBound?: number | null;
+  remainingAfter?: number | null;
+  totalDebit?: number | null;
+  balanceBefore?: number | null;
+  balanceAfter?: number | null;
+  thresholdMode?: string | null;
+  reasons?: string[] | null;
+  parameters?: GmfPreviewParametersDto | null;
 }

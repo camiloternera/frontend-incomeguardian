@@ -78,6 +78,15 @@ export const TransactionErrorCode = {
   StatementReconciled: 'TRANSACTION_STATEMENT_RECONCILED',
   /** Una deuda preexistente se gestiona desde la financiación de la tarjeta. */
   PreexistingDebtManagedByCard: 'PREEXISTING_DEBT_MANAGED_BY_CARD',
+  /** Fase 09: un cobro o reintegro del GMF se gestiona desde la sección GMF. */
+  GmfManaged: 'TRANSACTION_GMF_MANAGED',
+  /** Fase 09: el movimiento tiene GMF confirmado: hay que elegir qué pasa con el cobro. */
+  GmfChargeActionRequired: 'TRANSACTION_GMF_CHARGE_ACTION_REQUIRED',
+  GmfStatusInvalid: 'GMF_STATUS_INVALID',
+  GmfAmountInvalid: 'GMF_AMOUNT_INVALID',
+  GmfNotApplicable: 'GMF_NOT_APPLICABLE',
+  GmfChargeHasRefunds: 'GMF_CHARGE_HAS_REFUNDS',
+  GmfChargeAccountMismatch: 'GMF_CHARGE_ACCOUNT_MISMATCH',
 } as const;
 
 export type TransactionErrorCode = (typeof TransactionErrorCode)[keyof typeof TransactionErrorCode];

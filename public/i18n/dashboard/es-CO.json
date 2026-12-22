@@ -112,7 +112,9 @@
       "received": "Llegan {{amount}}",
       "installments": "{{count}} cuotas",
       "advance": "Avance de tarjeta",
-      "advanceFee": "Comisión del avance"
+      "advanceFee": "Comisión del avance",
+      "gmfCharge": "Impuesto GMF (4×1000)",
+      "gmfRefund": "Reintegro del GMF"
     },
     "cushionSheet": {
       "titleFirst": "Elige tu colchón",
@@ -183,7 +185,8 @@
       "totalDebt": "Deuda total",
       "cashFlow": "Flujo de efectivo",
       "cashFlowDetail": "Entradas {{inflow}} · Salidas {{outflow}}",
-      "totalDebtEstimated": "Incluye {{amount}} de intereses estimados sin confirmar"
+      "totalDebtEstimated": "Incluye {{amount}} de intereses estimados sin confirmar",
+      "cashFlowTaxes": "Incluye GMF {{taxes}} · reintegros {{refunds}}"
     },
     "tooltips": {
       "open": "Qué significa {{name}}",
