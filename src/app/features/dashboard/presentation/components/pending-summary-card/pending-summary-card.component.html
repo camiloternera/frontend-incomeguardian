@@ -1,0 +1,101 @@
+<section
+  *transloco="let t"
+  data-testid="pending-summary"
+  class="flex min-w-0 flex-col gap-3 rounded-lg border border-ig-border bg-ig-surface p-4 sm:p-6"
+  aria-labelledby="pending-summary-title"
+>
+  <div class="flex items-center justify-between gap-4">
+    <h2 id="pending-summary-title" class="m-0 inline-flex items-center gap-2 text-[16px] font-bold">
+      <svg lucideInbox [size]="18" class="shrink-0 text-ig-muted" aria-hidden="true"></svg>
+      {{ t('dashboard.home.pending.title') }}
+    </h2>
+    <a
+      data-testid="pending-summary-open"
+      class="inline-flex min-h-11 items-center text-[13px] font-medium text-ig-accent-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ig-accent"
+      routerLink="/pending"
+    >
+      {{ t('dashboard.home.pending.open') }}
+    </a>
+  </div>
+
+  @switch (load().status) {
+    @case ('loading') {
+      <p class="m-0 text-[14px] text-ig-muted" role="status">
+        {{ t('dashboard.home.pending.loading') }}
+      </p>
+    }
+    @case ('error') {
+      <div class="flex flex-col items-start gap-2" role="alert">
+        <p data-testid="pending-summary-error" class="m-0 text-[13px] text-ig-muted">
+          {{ t('dashboard.home.pending.loadError') }}
+        </p>
+        <button
+          type="button"
+          class="inline-flex min-h-11 items-center text-[13px] font-medium text-ig-accent-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ig-accent"
+          (click)="retry.emit()"
+        >
+          {{ t('dashboard.home.hero.retry') }}
+        </button>
+      </div>
+    }
+    @default {
+      @if (summary(); as s) {
+        @if (s.total === 0 && s.top.length === 0) {
+          <p data-testid="pending-summary-empty" class="m-0 text-[14px] text-ig-muted">
+            {{ t('dashboard.home.pending.empty') }}
+          </p>
+        } @else {
+          <p data-testid="pending-summary-total" class="m-0 text-[14px]">
+            <strong class="text-[20px] tabular-nums">{{ s.total }}</strong>
+            {{
+              t(s.total === 1 ? 'dashboard.home.pending.totalOne' : 'dashboard.home.pending.total')
+            }}
+            @if (s.high > 0) {
+              ·
+              <span data-testid="pending-summary-high" class="font-bold">{{
+                t(s.high === 1 ? 'dashboard.home.pending.highOne' : 'dashboard.home.pending.high', {
+                  count: s.high,
+                })
+              }}</span>
+            }
+          </p>
+          <ul class="m-0 flex list-none flex-col p-0">
+            @for (item of s.top; track item.key) {
+              @let target = link(item);
+              <li
+                data-testid="pending-summary-item"
+                class="border-b border-ig-border last:border-b-0"
+              >
+                <a
+                  class="flex min-h-11 items-start justify-between gap-4 py-2 text-ig-text no-underline hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ig-accent"
+                  [routerLink]="target.commands"
+                  [queryParams]="target.queryParams"
+                >
+                  <span class="min-w-0">
+                    <span class="block break-words text-[14px] font-medium">{{
+                      item.title || t('dashboard.home.pending.kinds.' + item.kind)
+                    }}</span>
+                    <span class="block text-[12px] text-ig-muted">
+                      {{ t('dashboard.home.pending.kinds.' + item.kind) }}
+                      @if (item.date) {
+                        · {{ shortDate(item.date) }}
+                      }
+                      @if (item.optional) {
+                        · {{ t('dashboard.home.pending.optional') }}
+                      }
+                    </span>
+                  </span>
+                  @if (money(item); as amount) {
+                    <span class="whitespace-nowrap text-[14px] font-bold tabular-nums">{{
+                      amount
+                    }}</span>
+                  }
+                </a>
+              </li>
+            }
+          </ul>
+        }
+      }
+    }
+  }
+</section>

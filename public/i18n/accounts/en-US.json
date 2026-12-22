@@ -275,7 +275,15 @@
     "GMF_OPERATION_EXEMPTION_INVALID": "The operation exemption is not valid.",
     "TRANSACTION_NOT_FOUND": "We could not find that transaction.",
     "TRANSACTION_GMF_MANAGED": "That transaction is managed by GMF: change it from the GMF page.",
-    "TRANSACTION_IDEMPOTENCY_CONFLICT": "That operation was already recorded with other data."
+    "TRANSACTION_IDEMPOTENCY_CONFLICT": "That operation was already recorded with other data.",
+    "RECONCILIATION_BALANCE_INVALID": "The real balance is not valid (at most 3 decimals).",
+    "RECONCILIATION_DATE_INVALID": "The reference date cannot be in the future or before the account was opened.",
+    "RECONCILIATION_CARD_NOT_SUPPORTED": "Credit cards cannot be reconciled this way yet: their balance combines principal, billed and estimated interest, preexisting debts and prepayments.",
+    "RECONCILIATION_ALREADY_OPEN": "There is already an open reconciliation for this account and date. Complete or discard it first.",
+    "RECONCILIATION_NOT_FOUND": "The reconciliation was not found.",
+    "RECONCILIATION_NOT_OPEN": "The reconciliation is already completed or discarded.",
+    "RECONCILIATION_DIFFERENCE_PENDING": "There is still a difference between the real and the calculated balance. Register or fix the missing movements, or discard the reconciliation.",
+    "RECONCILIATION_NOTE_TOO_LONG": "The note cannot exceed 500 characters."
   },
   "statement": {
     "breadcrumb": "Breadcrumb",
@@ -1102,6 +1110,50 @@
       "saved": "Treatment saved.",
       "bankInconsistency": "The bank really has more than one account marked: record it as a bank inconsistency.",
       "inconsistencyBadge": "bank inconsistency"
+    }
+  },
+  "reconciliation": {
+    "title": "Balance reconciliation",
+    "help": "Enter the balance you see at your bank for a date. The app compares it with the balance it calculates from your movements. The difference is real minus calculated. It is never adjusted automatically: you resolve it by recording or fixing movements.",
+    "helpLabel": "What reconciliation is",
+    "intro": "Compare your bank's real balance with the one the app calculates. It doesn't change your balance or create movements.",
+    "loading": "Loading reconciliations…",
+    "loadError": "The reconciliations couldn't be loaded.",
+    "start": "Reconcile balance",
+    "observedLabel": "Real balance at the bank ({{currency}})",
+    "observedRequired": "Enter the balance you see at your bank.",
+    "date": "Balance date",
+    "dateHint": "The day you saw that balance. It can be a past date.",
+    "neverAdjusts": "The app doesn't adjust the balance for you: if there is a difference, record or fix the missing movements and recalculate.",
+    "submit": "Record reconciliation",
+    "created": "Reconciliation recorded.",
+    "recalculated": "Reconciliation recalculated with your current movements.",
+    "completed": "Reconciliation completed.",
+    "discarded": "Reconciliation discarded.",
+    "openOn": "Open reconciliation as of {{date}}",
+    "historical": "Balance of a past date",
+    "observed": "Real balance (what you entered)",
+    "calculated": "Calculated balance on that date",
+    "difference": "Difference (real − calculated)",
+    "initialCalculated": "Calculated when recorded",
+    "initialDifference": "difference {{amount}}",
+    "interval": "Movements to review",
+    "accountBalance": "Current account balance",
+    "matches": "The real and calculated balances match. You can complete it now.",
+    "bankHasMore": "Your bank shows {{amount}} more than the app.",
+    "bankHasLess": "Your bank shows {{amount}} less than the app.",
+    "howToResolve": "Review the movements in that interval: record the missing ones or fix the wrong ones, then recalculate.",
+    "resolutionNote": "Closing note (optional)",
+    "recalculate": "Recalculate",
+    "complete": "Complete",
+    "completeHint": "It can only be completed when there is no difference. If you won't resolve it, discard it: discarding is not completing.",
+    "discard": "Discard",
+    "history": "Reconciliation history",
+    "historyLine": "Real {{observed}} · calculated {{calculated}} · difference {{difference}}",
+    "statuses": {
+      "open": "Open",
+      "completed": "Completed",
+      "discarded": "Discarded"
     }
   }
 }

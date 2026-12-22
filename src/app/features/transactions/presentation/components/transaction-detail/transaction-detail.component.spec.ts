@@ -349,6 +349,15 @@ describe('TransactionDetailComponent', () => {
       expect(query(element, 'detail-locked')).toBeNull();
     });
 
+    it('offers to make the movement recurring, passing its id and type', async () => {
+      const { element } = await open('/transactions/41');
+
+      expect(query(element, 'detail-make-recurring')?.getAttribute('href')).toMatch(
+        /^\/recurrences\/new\?fromTransaction=41&type=(income|expense|transfer)$/,
+      );
+      expect(text(element, 'detail-make-recurring')).toBe('Make recurring');
+    });
+
     it('explains why a locked transaction cannot change', async () => {
       fakes.transactions.transactions = fakes.transactions.transactions.map((item) =>
         item.id === 41 ? { ...item, canModify: false } : item,

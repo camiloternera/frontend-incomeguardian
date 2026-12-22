@@ -116,6 +116,15 @@ function toHorizon(dto: HorizonDto | null | undefined): SummaryHorizon | null {
     isFallback: dto.isFallback,
     expectedIncomeDay: dto.expectedIncomeDay ?? null,
     nextIncomeDate: dto.nextIncomeDate ?? null,
+    nextIncomeSource: dto.nextIncomeSource === 'recurring' || dto.nextIncomeSource === 'expectedIncomeDay' ? dto.nextIncomeSource : null,
+    pendingIncomes: (dto.pendingIncomes ?? []).map((income) => ({
+      occurrenceId: income.occurrenceId,
+      name: income.name,
+      expectedDate: income.expectedDate.slice(0, 10),
+      amount: income.amount ?? null,
+      currency: income.currency,
+      isOverdue: income.isOverdue,
+    })),
   };
 }
 
@@ -164,6 +173,8 @@ function toCurrency(item: CurrencyMonthDto): MonthSummary['currencies'][number] 
       outflow: point.outflow ?? 0,
     })),
     categories: toCategories(item.categories ?? []),
+    // Sin el campo (backend anterior a la fase 10) no hay proyección de recurrentes.
+    recurring: item.recurring ? { ...item.recurring } : null,
   };
 }
 

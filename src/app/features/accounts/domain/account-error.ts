@@ -119,6 +119,17 @@ export const AccountErrorCode = {
   TransactionNotFound: 'TRANSACTION_NOT_FOUND',
   TransactionGmfManaged: 'TRANSACTION_GMF_MANAGED',
   IdempotencyConflict: 'TRANSACTION_IDEMPOTENCY_CONFLICT',
+  /** Fase 10: conciliación manual. */
+  ReconciliationBalanceInvalid: 'RECONCILIATION_BALANCE_INVALID',
+  ReconciliationDateInvalid: 'RECONCILIATION_DATE_INVALID',
+  /** Las tarjetas de crédito no se concilian así. */
+  ReconciliationCardNotSupported: 'RECONCILIATION_CARD_NOT_SUPPORTED',
+  ReconciliationAlreadyOpen: 'RECONCILIATION_ALREADY_OPEN',
+  ReconciliationNotFound: 'RECONCILIATION_NOT_FOUND',
+  ReconciliationNotOpen: 'RECONCILIATION_NOT_OPEN',
+  /** Completar con diferencia todavía pendiente. */
+  ReconciliationDifferencePending: 'RECONCILIATION_DIFFERENCE_PENDING',
+  ReconciliationNoteTooLong: 'RECONCILIATION_NOTE_TOO_LONG',
 } as const;
 
 export type AccountErrorCode = (typeof AccountErrorCode)[keyof typeof AccountErrorCode];

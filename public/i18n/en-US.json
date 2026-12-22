@@ -54,6 +54,8 @@
     "nav": {
       "overview": "Overview",
       "transactions": "Transactions",
+      "pending": "Pending",
+      "recurrences": "Recurring",
       "budgets": "Budget",
       "accounts": "Accounts",
       "categories": "Categories",

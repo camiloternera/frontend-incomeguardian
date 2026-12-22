@@ -13,6 +13,7 @@ import {
   LucideLock,
   LucidePencil,
   LucidePlus,
+  LucideRepeat,
   LucideTrash2,
   LucideZap,
 } from '@lucide/angular';
@@ -173,6 +174,7 @@ function capitalized(text: string, locale: string): string {
     LucideEllipsis,
     LucideLock,
     LucidePencil,
+    LucideRepeat,
     LucideTrash2,
     LucideChevronLeft,
     LucideChevronRight,

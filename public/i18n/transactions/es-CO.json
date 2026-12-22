@@ -437,7 +437,8 @@
       "gmfCharge": "Es el GMF que cobró el banco. Se registra como impuesto y se gestiona desde la sección GMF.",
       "gmfRefund": "Es un reintegro del GMF: devuelve dinero y reduce el costo del impuesto, pero no es un ingreso.",
       "manage": "Abrir GMF"
-    }
+    },
+    "makeRecurring": "Convertir en recurrente"
   },
   "delete": {
     "question": "¿Eliminar «{{name}}»?",

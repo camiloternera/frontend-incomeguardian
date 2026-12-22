@@ -95,6 +95,7 @@ import {
 } from '../../../domain/financial-product';
 import { todayInColombia } from '../../../domain/card-financing';
 import { TaxTreatmentEditorComponent } from '../tax-treatment-editor/tax-treatment-editor.component';
+import { ReconciliationPanelComponent } from '../reconciliation-panel/reconciliation-panel.component';
 
 /** Estado del panel: listo para editar, cargando, sin cuenta o con una cuenta desactivada. */
 type PanelStatus = 'ready' | 'loading' | 'notFound' | 'readOnly';
@@ -139,6 +140,7 @@ const LIST_URL = '/accounts';
     SelectComponent,
     InfoTooltipComponent,
     TaxTreatmentEditorComponent,
+    ReconciliationPanelComponent,
     LucideBan,
     LucidePlus,
     LucideShield,

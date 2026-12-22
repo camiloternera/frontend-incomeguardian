@@ -21,6 +21,7 @@ import { ThemeService } from '@core/theme/theme.service';
 import { GetMonthSummaryUseCase, SaveFinancialPreferencesUseCase } from '../../../application/get-month-summary.use-case';
 import { GetCushionUseCase } from '../../../application/cushion-use-cases';
 import { GetRecentMovementsUseCase } from '../../../application/get-recent-movements.use-case';
+import { GetPendingSummaryUseCase } from '../../../application/pending-summary.use-case';
 import {
   CategorySpent,
   ExpenseComponent,
@@ -38,6 +39,7 @@ import { CashFlowBar, CashFlowChartComponent } from '../../components/cash-flow-
 import { CushionCardComponent, CushionLoad } from '../../components/cushion-card/cushion-card.component';
 import { CushionSheetComponent } from '../../components/cushion-sheet/cushion-sheet.component';
 import { MonthlyExpensesSheetComponent } from '../../components/monthly-expenses-sheet/monthly-expenses-sheet.component';
+import { PendingSummaryCardComponent, PendingSummaryLoad } from '../../components/pending-summary-card/pending-summary-card.component';
 
 /** Texto que reemplaza un monto cuando el usuario decide ocultarlos. */
 const MASK = '•••••';
@@ -95,6 +97,7 @@ type SaveState = 'idle' | 'saving' | 'saved' | 'error';
     CushionCardComponent,
     CushionSheetComponent,
     MonthlyExpensesSheetComponent,
+    PendingSummaryCardComponent,
     ClosedMonthBadgeComponent,
     PeriodBannerComponent,
     PeriodOverlaysComponent,
@@ -119,6 +122,7 @@ export class HomePageComponent {
   private readonly getMonthSummary = inject(GetMonthSummaryUseCase);
   private readonly saveFinancialPreferences = inject(SaveFinancialPreferencesUseCase);
   private readonly getRecentMovements = inject(GetRecentMovementsUseCase);
+  private readonly getPendingSummary = inject(GetPendingSummaryUseCase);
   private readonly transloco = inject(TranslocoService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -135,6 +139,9 @@ export class HomePageComponent {
 
     return state.status === 'ready' ? state.cushion : null;
   });
+
+  /** Fase 10: resumen de pendientes, que carga aparte del bloque principal. */
+  protected readonly pendingState = signal<PendingSummaryLoad>({ status: 'loading' });
 
   /** Si la hoja para elegir cuentas y meta está abierta. */
   protected readonly cushionSheetOpen = signal(false);
@@ -387,6 +394,20 @@ export class HomePageComponent {
     this.loadSummary();
     this.loadRecent();
     this.loadCushion();
+    this.loadPending();
+  }
+
+  /** Pide el resumen de pendientes; también sirve de reintento. */
+  protected loadPending(): void {
+    this.pendingState.set({ status: 'loading' });
+    this.getPendingSummary.execute().subscribe({
+      next: (summary) => this.pendingState.set({ status: 'ready', summary }),
+      error: (error: unknown) =>
+        this.pendingState.set({
+          status: 'error',
+          message: error instanceof Error ? error.message : this.transloco.translate('errors.generic'),
+        }),
+    });
   }
 
   /** Pide el colchón; también sirve de reintento y de recarga tras guardar la hoja. */

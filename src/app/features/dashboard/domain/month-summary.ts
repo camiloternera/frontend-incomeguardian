@@ -48,6 +48,48 @@ export interface SummaryHorizon {
   isFallback: boolean;
   expectedIncomeDay: number | null;
   nextIncomeDate: string | null;
+  /** Fase 10: de dónde sale la próxima fecha de ingreso; null si no hay. */
+  nextIncomeSource: NextIncomeSource | null;
+  /** Fase 10: ingresos recurrentes del horizonte con fecha hoy o anterior que siguen pendientes (no son plata recibida). */
+  pendingIncomes: PendingIncome[];
+}
+
+/** Un ingreso recurrente marcado para el horizonte, o el día de ingreso configurado. */
+export type NextIncomeSource = 'recurring' | 'expectedIncomeDay';
+
+/** Fase 10: un ingreso recurrente esperado que todavía no se confirma. */
+export interface PendingIncome {
+  occurrenceId: number;
+  name: string;
+  expectedDate: string;
+  /** null si es variable. */
+  amount: number | null;
+  currency: string;
+  /** La fecha esperada ya pasó (no solo es hoy). */
+  isOverdue: boolean;
+}
+
+/**
+ * Fase 10: proyección de las ocurrencias recurrentes pendientes del horizonte, calculada por el backend. Es informativa:
+ * nada de esto es dinero recibido ni gastado, y no cambia el comprometido ni el disponible.
+ */
+export interface RecurringProjection {
+  expectedIncome: number;
+  expectedIncomeCount: number;
+  overdueIncome: number;
+  overdueIncomeCount: number;
+  knownObligations: number;
+  knownObligationCount: number;
+  expectedExpenses: number;
+  expectedExpenseCount: number;
+  /** Ocurrencias variables sin valor esperado: no suman. */
+  unknownAmountCount: number;
+  /** Pagos y cargos de tarjeta que no se cuentan para no duplicar el extracto. */
+  excludedCount: number;
+  /** Disponible − obligaciones conocidas. */
+  availableAfterObligations: number | null;
+  /** Disponible − obligaciones conocidas − gastos esperados. */
+  availableAfterExpected: number | null;
 }
 
 /** Desglose del gasto mensual. El interés estimado no suma al total. */
@@ -138,6 +180,8 @@ export interface CurrencyMonth {
   history: MonthFlow[];
   /** Gasto mensual por categoría, de mayor a menor; suma exactamente `spent`. */
   categories: CategorySpent[];
+  /** Fase 10: proyección de los recurrentes pendientes del horizonte; null si no hay ocurrencias. */
+  recurring: RecurringProjection | null;
 }
 
 /** Resumen del mes: una entrada por moneda con movimientos, saldos o deudas. */
