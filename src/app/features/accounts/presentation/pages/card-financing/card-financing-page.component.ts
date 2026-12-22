@@ -120,6 +120,7 @@ export class CardFinancingPageComponent {
   protected readonly showRateForm = signal(false);
 
   private accountId: number | null = null;
+  private requestVersion = 0;
 
   /** Error local del formulario de tasa; el del backend llega en `actionError`. */
   protected rateFormError(): string | null {
@@ -150,6 +151,7 @@ export class CardFinancingPageComponent {
         const id = Number(params.get('id'));
 
         if (!Number.isInteger(id)) {
+          this.requestVersion++;
           this.status.set('notFound');
           return;
         }
@@ -166,10 +168,15 @@ export class CardFinancingPageComponent {
       return;
     }
 
+    const requestVersion = ++this.requestVersion;
     this.status.set('loading');
     this.loadError.set('');
     this.getAccount.execute(id).subscribe({
       next: (account) => {
+        if (requestVersion !== this.requestVersion || id !== this.accountId) {
+          return;
+        }
+
         if (!isCreditCard(account)) {
           this.status.set('notFound');
           return;
@@ -178,21 +185,38 @@ export class CardFinancingPageComponent {
         this.account.set(account);
         this.refresh();
       },
-      error: (error: unknown) => this.fail(error),
+      error: (error: unknown) => {
+        if (requestVersion === this.requestVersion && id === this.accountId) {
+          this.fail(error);
+        }
+      },
     });
   }
 
   /** Vuelve a leer la financiación y las tasas (tras guardar algo). */
   private refresh(): void {
-    const id = this.accountId!;
+    const id = this.accountId;
 
+    if (id === null) {
+      return;
+    }
+
+    const requestVersion = ++this.requestVersion;
     forkJoin({ financing: this.getFinancing.execute(id), rates: this.getRates.execute(id) }).subscribe({
       next: ({ financing, rates }) => {
+        if (requestVersion !== this.requestVersion || id !== this.accountId) {
+          return;
+        }
+
         this.financing.set(financing);
         this.rates.set(rates);
         this.status.set('ready');
       },
-      error: (error: unknown) => this.fail(error),
+      error: (error: unknown) => {
+        if (requestVersion === this.requestVersion && id === this.accountId) {
+          this.fail(error);
+        }
+      },
     });
   }
 

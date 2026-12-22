@@ -19,6 +19,7 @@ import {
   TransactionType,
 } from './transaction';
 import { BudgetPlanImpactItem, BudgetPlanImpactRequest } from './budget-plan-impact';
+import { LowAmountImpactItem, LowAmountImpactRequest } from './low-amount-impact';
 import { CardReferenceRate } from './financing-terms';
 
 /**
@@ -113,6 +114,14 @@ export abstract class ExchangeRateRepository {
  */
 export abstract class TransactionBudgetImpactRepository {
   abstract impact(request: BudgetPlanImpactRequest): Observable<BudgetPlanImpactItem[]>;
+}
+
+/**
+ * Puerto: impacto (solo consulta) de un movimiento en los depósitos de bajo monto del usuario (fase 08). Vacío si el
+ * movimiento no toca ninguna cuenta de bajo monto. Nunca bloquea el guardado.
+ */
+export abstract class TransactionLowAmountImpactRepository {
+  abstract impact(request: LowAmountImpactRequest): Observable<LowAmountImpactItem[]>;
 }
 
 /**

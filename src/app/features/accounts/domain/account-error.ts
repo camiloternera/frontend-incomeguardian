@@ -69,6 +69,26 @@ export const AccountErrorCode = {
   PrepaymentScheduleNotPending: 'PREPAYMENT_SCHEDULE_NOT_PENDING',
   TransactionHasPrepayments: 'TRANSACTION_HAS_PREPAYMENTS',
   TransactionStatementReconciled: 'TRANSACTION_STATEMENT_RECONCILED',
+  /** Fase 08: entidades y productos financieros. */
+  InstitutionNotFound: 'FINANCIAL_INSTITUTION_NOT_FOUND',
+  InstitutionNameRequired: 'FINANCIAL_INSTITUTION_NAME_REQUIRED',
+  InstitutionNameMaxLength: 'FINANCIAL_INSTITUTION_NAME_MAX_LENGTH',
+  InstitutionKindInvalid: 'FINANCIAL_INSTITUTION_KIND_INVALID',
+  /** Ya existe una entidad (global o propia) con ese nombre: se elige de la lista. */
+  InstitutionAlreadyExists: 'FINANCIAL_INSTITUTION_ALREADY_EXISTS',
+  ProductInvalid: 'ACCOUNT_PRODUCT_INVALID',
+  /** `creditCard` solo en tarjetas y el resto solo en cuentas normales. */
+  ProductKindMismatch: 'ACCOUNT_PRODUCT_KIND_MISMATCH',
+  /** Un depósito de bajo monto debe estar en COP. */
+  ProductCurrencyInvalid: 'ACCOUNT_PRODUCT_CURRENCY_INVALID',
+  ProductChangeDateInvalid: 'ACCOUNT_PRODUCT_CHANGE_DATE_INVALID',
+  ProductUnchanged: 'ACCOUNT_PRODUCT_UNCHANGED',
+  /** Fase 08: depósitos de bajo monto. */
+  LowAmountNotApplicable: 'LOW_AMOUNT_NOT_APPLICABLE',
+  LowAmountBaselineInvalid: 'LOW_AMOUNT_BASELINE_INVALID',
+  LowAmountBaselineNotFound: 'LOW_AMOUNT_BASELINE_NOT_FOUND',
+  LowAmountExemptionInvalid: 'LOW_AMOUNT_EXEMPTION_INVALID',
+  LowAmountExemptionNotApplicable: 'LOW_AMOUNT_EXEMPTION_NOT_APPLICABLE',
 } as const;
 
 export type AccountErrorCode = (typeof AccountErrorCode)[keyof typeof AccountErrorCode];
@@ -113,6 +133,24 @@ export const PAYMENT_DAY_ERROR_CODES: readonly AccountErrorCode[] = [
 export const OPENING_DATE_ERROR_CODES: readonly AccountErrorCode[] = [
   AccountErrorCode.OpeningDateRequired,
   AccountErrorCode.OpeningDateFuture,
+];
+
+/** Códigos del selector de entidad o del registro de una entidad propia. */
+export const INSTITUTION_ERROR_CODES: readonly AccountErrorCode[] = [
+  AccountErrorCode.InstitutionNotFound,
+  AccountErrorCode.InstitutionNameRequired,
+  AccountErrorCode.InstitutionNameMaxLength,
+  AccountErrorCode.InstitutionKindInvalid,
+  AccountErrorCode.InstitutionAlreadyExists,
+];
+
+/** Códigos del producto financiero y de su fecha efectiva. */
+export const PRODUCT_ERROR_CODES: readonly AccountErrorCode[] = [
+  AccountErrorCode.ProductInvalid,
+  AccountErrorCode.ProductKindMismatch,
+  AccountErrorCode.ProductCurrencyInvalid,
+  AccountErrorCode.ProductChangeDateInvalid,
+  AccountErrorCode.ProductUnchanged,
 ];
 
 /** Códigos que devuelven las acciones de confirmar o quitar intereses del extracto. */

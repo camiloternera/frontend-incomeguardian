@@ -66,7 +66,9 @@
       "viewStatement": "View statement",
       "viewFinancing": "View financing"
     },
-    "cushionBadge": "Cushion"
+    "cushionBadge": "Cushion",
+    "warningsLabel": "Warnings after saving",
+    "viewLowAmount": "Low-amount limits"
   },
   "form": {
     "close": "Close panel",
@@ -129,6 +131,40 @@
     "cushion": {
       "label": "Cushion account",
       "help": "Its balance counts as emergency savings in \"Your cushion\". You can change this any time, even if the account has transactions."
+    },
+    "institution": {
+      "label": "Financial institution",
+      "none": "No institution",
+      "ownOption": "{{name}} (added by you)",
+      "hint": "For reference only: it helps detect two low-amount deposits at the same institution.",
+      "add": "Add an institution that is not on the list",
+      "newTitle": "New institution",
+      "nameLabel": "Institution name",
+      "kindLabel": "Institution type",
+      "save": "Save institution",
+      "saving": "Saving…",
+      "cancel": "Cancel"
+    },
+    "product": {
+      "sectionTitle": "Institution and product",
+      "help": "The product is the type of contract you have with the institution (savings account, low-amount deposit…). You choose it based on your contract.",
+      "helpLabel": "What the financial product is",
+      "nameNeverDecides": "The institution name never decides the product: the same institution can offer a savings account and a low-amount deposit.",
+      "label": "Financial product",
+      "hint": "Only a low-amount deposit has regulatory balance and debit limits.",
+      "cardFixed": "A credit card always has the “Credit card” product.",
+      "effectiveLabel": "Effective from",
+      "effectiveHint": "With a date, the product changes from that day and the history is kept. Without a date, the current classification is corrected (it was recorded wrong)."
+    },
+    "lowAmount": {
+      "title": "Low-amount deposit limits",
+      "balanceLimit": "Maximum balance",
+      "debitLimit": "Maximum monthly debits",
+      "uvt": "Current UVT value",
+      "source": "Source: {{source}}.",
+      "unavailable": "Parameters not available: there are no official values recorded for today. The limits will be calculated once they are.",
+      "loading": "Checking the current parameters…",
+      "copOnly": "A low-amount deposit must be in Colombian pesos (COP)."
     }
   },
   "errors": {
@@ -180,7 +216,38 @@
     "PREPAYMENT_PAYMENT_INSUFFICIENT": "The selected payment isn't enough for this prepayment. Choose another payment or pay from an account.",
     "PREPAYMENT_SCHEDULE_NOT_PENDING": "This purchase's schedule is already confirmed.",
     "TRANSACTION_HAS_PREPAYMENTS": "This purchase has prepayments: it can't be edited or deleted.",
-    "TRANSACTION_STATEMENT_RECONCILED": "This purchase has installments in a reconciled statement: it can't be changed."
+    "TRANSACTION_STATEMENT_RECONCILED": "This purchase has installments in a reconciled statement: it can't be changed.",
+    "FINANCIAL_INSTITUTION_NOT_FOUND": "The financial institution was not found.",
+    "FINANCIAL_INSTITUTION_NAME_REQUIRED": "The institution name is required.",
+    "FINANCIAL_INSTITUTION_NAME_MAX_LENGTH": "The institution name cannot exceed {{institutionMax}} characters.",
+    "FINANCIAL_INSTITUTION_KIND_INVALID": "The institution type is not valid.",
+    "FINANCIAL_INSTITUTION_ALREADY_EXISTS": "An institution with that name already exists: select it from the list.",
+    "ACCOUNT_PRODUCT_INVALID": "The financial product is not valid.",
+    "ACCOUNT_PRODUCT_KIND_MISMATCH": "The financial product does not match the account type: “Credit card” only applies to cards and the rest only to accounts.",
+    "ACCOUNT_PRODUCT_CURRENCY_INVALID": "A low-amount deposit must be in Colombian pesos (COP).",
+    "ACCOUNT_PRODUCT_CHANGE_DATE_INVALID": "The product change effective date must be after the start of the current product and not before the account opening date.",
+    "ACCOUNT_PRODUCT_UNCHANGED": "The account already has that financial product.",
+    "LOW_AMOUNT_NOT_APPLICABLE": "The account was not a low-amount deposit in that month.",
+    "LOW_AMOUNT_BASELINE_INVALID": "The prior total must be an amount of 0 or more with up to 2 decimals, a reference date that is not in the future and a note of up to 200 characters.",
+    "LOW_AMOUNT_BASELINE_NOT_FOUND": "There is no prior total recorded for that month.",
+    "LOW_AMOUNT_EXEMPTION_INVALID": "The exemption type is not valid.",
+    "LOW_AMOUNT_EXEMPTION_NOT_APPLICABLE": "The transaction does not belong to this account.",
+    "LOW_AMOUNT_BALANCE_APPROACHING": "The balance is above 70% of the low-amount deposit maximum balance.",
+    "LOW_AMOUNT_BALANCE_NEAR": "The balance is above 90% of the low-amount deposit maximum balance.",
+    "LOW_AMOUNT_BALANCE_REACHED": "The balance reached the low-amount deposit maximum balance.",
+    "LOW_AMOUNT_BALANCE_EXCEEDED": "The balance exceeds the low-amount deposit maximum balance.",
+    "LOW_AMOUNT_BALANCE_EXCEEDED_DURING_MONTH": "The balance exceeded the maximum balance on some day this month.",
+    "LOW_AMOUNT_DEBITS_APPROACHING": "This month's debits are above 70% of the product monthly limit.",
+    "LOW_AMOUNT_DEBITS_NEAR": "This month's debits are above 90% of the product monthly limit.",
+    "LOW_AMOUNT_DEBITS_REACHED": "This month's debits reached the product monthly limit.",
+    "LOW_AMOUNT_DEBITS_EXCEEDED": "This month's debits exceed the product monthly limit.",
+    "LOW_AMOUNT_DEBITS_WOULD_EXCEED": "This transaction would exceed the product's monthly debit limit.",
+    "LOW_AMOUNT_BALANCE_WOULD_EXCEED": "This transaction would exceed the product's maximum balance.",
+    "LOW_AMOUNT_PARAMETERS_MISSING": "There are no official parameters recorded for this date (for example, the year's UVT): the limits cannot be calculated.",
+    "LOW_AMOUNT_PRIOR_DEBITS_UNKNOWN": "IncomeGuardian has information from the account opening this month: record the earlier debits from your bank to complete the total.",
+    "LOW_AMOUNT_DUPLICATE_INSTITUTION": "You have another low-amount deposit at the same institution; the rule allows one per holder at each institution. Check the classification.",
+    "LOW_AMOUNT_EXEMPT_RESOURCES_ESTIMATED": "The account received exempt resources (subsidies, low-amount credits or deposit insurance): the amounts are estimated.",
+    "LOW_AMOUNT_EXCHANGE_RATE_UNAVAILABLE": "No exchange rate is available for the date: the balance impact could not be estimated."
   },
   "statement": {
     "breadcrumb": "Breadcrumb",
@@ -530,6 +597,196 @@
       "empty": "This purchase has no prepayments or schedule changes.",
       "invalidInstallments": "Enter between 1 and {{max}} installments.",
       "confirmed": "Bank schedule confirmed."
+    }
+  },
+  "products": {
+    "cash": "Cash",
+    "savingsAccount": "Savings account",
+    "checkingAccount": "Checking account",
+    "ordinaryDeposit": "Ordinary deposit",
+    "lowAmountDeposit": "Low-amount deposit",
+    "creditCard": "Credit card",
+    "other": "Other product",
+    "unclassified": "Unclassified"
+  },
+  "institutionKinds": {
+    "bank": "Bank",
+    "financingCompany": "Financing company",
+    "electronicPayments": "Electronic payments (SEDPE)",
+    "cooperative": "Cooperative",
+    "other": "Other"
+  },
+  "lowAmount": {
+    "badge": "Low amount",
+    "rowUsage": {
+      "balance": "Balance {{percent}}% · {{level}}",
+      "debits": "Debits {{percent}}% · {{level}}",
+      "balanceUnavailable": "Balance: no parameters",
+      "debitsUnavailable": "Debits: no parameters"
+    },
+    "rowLabel": "View the low-amount limits of {{name}}: {{balance}}; {{debits}}",
+    "level": {
+      "normal": "Normal",
+      "approaching": "Approaching the limit",
+      "near": "Very close to the limit",
+      "reached": "Limit reached",
+      "exceeded": "Limit exceeded"
+    },
+    "estimatedTag": "Estimated",
+    "information": {
+      "title": "Month information",
+      "complete": "Complete information: IncomeGuardian has every transaction of the month.",
+      "incomplete": "Incomplete information: IncomeGuardian has this account's transactions from {{date}}.",
+      "notApplicable": "The account was not a low-amount deposit this month.",
+      "incompleteShort": "Incomplete information",
+      "incompleteHelp": "Debits before that date are not recorded here. Check with your bank how much was debited before and record it as the prior total to complete the control."
+    },
+    "parameterValue": "{{value}} {{unit}}",
+    "disclaimer": "The limits are for reference only, per Decree 2555 of 2010, art. 2.1.15.1.2. IncomeGuardian never blocks a transaction: your institution is the one that applies the limits.",
+    "help": {
+      "what": "A low-amount deposit is a simplified savings product (like many digital wallets) that the rules limit in maximum balance and monthly debits, measured in UVT.",
+      "whatLabel": "What a low-amount deposit is",
+      "limits": "The maximum balance limits how much money can be in the account at any time. The debit limit caps how much can leave the account in the calendar month, no matter how much comes in.",
+      "limitsLabel": "Difference between the balance limit and the debit limit",
+      "ownTransfer": "For the institution, any money leaving the account is a debit: a transfer to another account of yours or a card payment is not spending in your budgets, but it does use up the debit limit.",
+      "ownTransferLabel": "Why an own transfer uses up debits",
+      "regulatoryVsBudget": "These limits are set by regulation and applied by your institution; they are not your budgets. A budget is a personal goal; going over a regulatory limit may lead the institution to restrict or reclassify the product.",
+      "regulatoryVsBudgetLabel": "Difference between regulatory limits and budgets",
+      "estimated": "The month total is the prior total you recorded (what was debited before you used IncomeGuardian) plus the debits recorded here. Exempt resources (subsidies, low-amount credits, deposit insurance) do not count; when they are marked, the amounts are estimates.",
+      "estimatedLabel": "How the estimated amount is calculated",
+      "exempt": "Mark a transaction as exempt when it is a government subsidy, a low-amount credit disbursement or a deposit insurance payment: it does not count toward the limits.",
+      "exemptLabel": "What exempt resources are"
+    },
+    "loading": "Loading the account limits…",
+    "notFoundTitle": "We couldn't find this account",
+    "notFoundBody": "It may not exist, may not be yours, or may be a credit card (cards have no low-amount limits).",
+    "title": "Low-amount limits · {{name}}",
+    "subtitle": "Maximum balance and calendar-month debits, with the current official parameters.",
+    "monthNav": "Month",
+    "previous": "Previous month",
+    "next": "Next month",
+    "notApplicable": "This month the account was not a low-amount deposit: there are no limits to track. You can check other months or the product history.",
+    "estimateReasons": {
+      "baseline": "Includes a prior total recorded by you.",
+      "exemptResources": "There are exempt resources marked.",
+      "incompleteInformation": "Debits from before IncomeGuardian are missing."
+    },
+    "window": "Low amount from {{from}} to {{to}}",
+    "alertsLabel": "Informational alerts",
+    "parametersMissing": "There are no official parameters recorded for this month ({{codes}}): the limits cannot be calculated.",
+    "balance": {
+      "title": "Maximum balance",
+      "current": "Balance on {{date}}",
+      "exempt": "Exempt part of the balance",
+      "eligible": "Balance that counts toward the limit",
+      "maximum": "Maximum allowed balance",
+      "peak": "Highest balance this month",
+      "exceededDuringMonth": "The balance went over the maximum on some day this month."
+    },
+    "percent": "{{percent}}%",
+    "usageBar": "Limit usage: {{percent}}%, {{level}}",
+    "unavailable": "Not available",
+    "overLimit": "Excess (negative capacity)",
+    "remaining": "Remaining capacity",
+    "debits": {
+      "title": "Debits this month",
+      "recorded": "Debits recorded in IncomeGuardian",
+      "baseline": "Prior total",
+      "baselineUntil": "Prior total (through {{date}})",
+      "total": "Month total",
+      "limit": "Monthly limit",
+      "exempt": "Exempt debits (not counted)",
+      "breakdown": "By debit type",
+      "kinds": {
+        "expenses": "Expenses",
+        "transfers": "Transfers",
+        "cardPayments": "Card payments",
+        "charges": "Charges and fees"
+      }
+    },
+    "baseline": {
+      "summary": "Prior total: {{amount}} through {{date}}.",
+      "edit": "Edit prior total",
+      "delete": "Delete prior total",
+      "add": "Record earlier debits",
+      "help": "Enter how much had been debited this month according to your bank, through the reference date. IncomeGuardian transactions up to that day are not added again.",
+      "amount": "Debits so far according to the bank",
+      "referenceDate": "Through which day (inclusive)",
+      "note": "Note",
+      "save": "Save prior total",
+      "cancel": "Cancel",
+      "saved": "Prior total saved.",
+      "deleted": "Prior total deleted.",
+      "errors": {
+        "amount": "Enter an amount of 0 or more, with up to 2 decimals.",
+        "date": "Pick a day of this month that is not in the future.",
+        "note": "The note can have up to {{max}} characters."
+      }
+    },
+    "movements": {
+      "title": "Transactions this month",
+      "noDescription": "No description",
+      "date": "Date",
+      "description": "Description",
+      "kind": "Type",
+      "amount": "Amount",
+      "counts": "Counts toward debits?",
+      "exemption": "Exempt resource",
+      "direction": {
+        "debit": "Out (debit)",
+        "credit": "In (credit)"
+      },
+      "kinds": {
+        "expense": "Expense",
+        "transfer": "Transfer",
+        "cardPayment": "Card payment",
+        "charge": "Charge",
+        "income": "Income"
+      },
+      "countsYes": "Yes, it counts",
+      "countsNo": "Does not count",
+      "reasons": {
+        "exempt": "It is an exempt resource.",
+        "includedInBaseline": "Already included in the prior total.",
+        "notLowAmount": "The account was not low-amount that day."
+      },
+      "creditNotCounted": "Money in does not add debits",
+      "exemptionFor": "Exempt resource for {{name}}",
+      "exemptionSaved": "Exempt resource updated.",
+      "empty": "There are no transactions for this account this month."
+    },
+    "exemptions": {
+      "none": "Not exempt",
+      "governmentSubsidy": "Government subsidy",
+      "lowAmountCredit": "Low-amount credit",
+      "depositInsurance": "Deposit insurance (Fogafín)"
+    },
+    "parameters": {
+      "title": "Applied parameters and legal source",
+      "codes": {
+        "UVT": "Tax Value Unit (UVT)",
+        "LOW_AMOUNT_BALANCE_LIMIT": "Maximum balance",
+        "LOW_AMOUNT_MONTHLY_DEBIT_LIMIT": "Maximum monthly debits"
+      },
+      "validRange": "Effective from {{from}} to {{to}}",
+      "validFrom": "Effective since {{from}}",
+      "opensNewTab": "(opens in a new tab)"
+    },
+    "products": {
+      "title": "Product history",
+      "change": "Change product",
+      "current": "Current",
+      "range": "From {{from}} to {{to}}",
+      "since": "Since {{from}}",
+      "empty": "The account has no product recorded yet.",
+      "help": "The change applies from the date you choose: it creates no transactions and does not change the balance, and earlier months keep their product.",
+      "choose": "Choose the product",
+      "save": "Save change",
+      "changed": "Product updated.",
+      "errors": {
+        "product": "Choose the new product.",
+        "date": "Choose the effective date."
+      }
     }
   }
 }

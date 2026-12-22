@@ -155,6 +155,9 @@ describe('AccountPanelComponent', () => {
       statementDay: null,
       paymentDay: null,
       isCushion: false,
+      financialInstitutionId: null,
+      financialProduct: null,
+      productEffectiveFrom: null,
     });
     expect(new Date(fake.lastDraft!.openingDate).getTime()).toBeLessThanOrEqual(Date.now());
     expect(TestBed.inject(Router).url).toBe('/accounts');
@@ -444,6 +447,11 @@ describe('AccountPanelComponent', () => {
       nextStatementDate: '2026-11-15',
       nextPaymentDueDate: '2026-12-05',
       isCushion: false,
+      financialInstitutionId: null,
+      financialInstitution: null,
+      financialProduct: null,
+      lowAmount: null,
+      warnings: [],
       createdAt: '2026-10-01T00:00:00Z',
       updatedAt: null,
     };

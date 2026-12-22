@@ -30,10 +30,12 @@ import {
   StoredDraftRepository,
   TransactionAccountOptionsRepository,
   TransactionBudgetImpactRepository,
+  TransactionLowAmountImpactRepository,
   TransactionCategoryOptionsRepository,
   TransactionRepository,
 } from '../domain/transaction.repository';
 import { BudgetPlanImpactItem, BudgetPlanImpactRequest } from '../domain/budget-plan-impact';
+import { LowAmountImpactItem, LowAmountImpactRequest } from '../domain/low-amount-impact';
 import { CardReferenceRate } from '../domain/financing-terms';
 import { TransactionError, TransactionErrorCode } from '../domain/transaction-error';
 import { transactionsRoutes } from '../transactions.routes';
@@ -571,6 +573,20 @@ export class FakeTransactionBudgetImpactRepository extends TransactionBudgetImpa
   }
 }
 
+/** Impacto en depósitos de bajo monto en memoria: devuelve `items` y anota cada consulta. */
+export class FakeTransactionLowAmountImpactRepository extends TransactionLowAmountImpactRepository {
+  items: LowAmountImpactItem[] = [];
+  failWith: unknown = null;
+  requests: LowAmountImpactRequest[] = [];
+
+  impact(request: LowAmountImpactRequest): Observable<LowAmountImpactItem[]> {
+    this.requests.push(request);
+    const error = this.failWith;
+
+    return error ? throwError(() => error) : of([...this.items]);
+  }
+}
+
 /** Tasa de referencia en memoria: por defecto la tarjeta no tiene tasa; anota cada consulta. */
 export class FakeCardReferenceRateRepository extends CardReferenceRateRepository {
   result: CardReferenceRate = { annualRate: null, defaultAmortizationMethod: 'fixedPayment' };
@@ -596,6 +612,8 @@ export class TransactionFakes {
   readonly budgetImpact = new FakeTransactionBudgetImpactRepository();
   /** Tasa de referencia de la tarjeta (fase 07); sin tasa por defecto. */
   readonly referenceRates = new FakeCardReferenceRateRepository();
+  /** Impacto en depósitos de bajo monto (fase 08); ninguna cuenta de bajo monto por defecto. */
+  readonly lowAmountImpact = new FakeTransactionLowAmountImpactRepository();
   /** El cierre de períodos que usa la nota de fecha cerrada del formulario. */
   readonly periods = new FakePeriodRepository();
 }
@@ -619,6 +637,7 @@ export function fakeTransactionsRoutes(fakes = new TransactionFakes()): Routes {
             { provide: StoredDraftRepository, useValue: fakes.drafts },
             { provide: TransactionBudgetImpactRepository, useValue: fakes.budgetImpact },
             { provide: CardReferenceRateRepository, useValue: fakes.referenceRates },
+            { provide: TransactionLowAmountImpactRepository, useValue: fakes.lowAmountImpact },
             ...provideFakePeriods(fakes.periods),
           ],
         },

@@ -7,6 +7,8 @@ import { AccountKindRepository, AccountRepository } from '../domain/account.repo
 import { CardStatement } from '../domain/card-statement';
 import { CardFinancingRepository, FinancingCategoryRepository } from '../domain/card-financing.repository';
 import { FakeCardFinancingRepository, FakeFinancingCategoryRepository } from './card-financing-repository.fake';
+import { FinancialProductRepository } from '../domain/financial-product.repository';
+import { FakeFinancialProductRepository } from './financial-product-repository.fake';
 import { CardMonth } from '../domain/credit-card-calendar';
 
 /** Repositorio en memoria para los tests de presentation; `failWith` fuerza el siguiente error. */
@@ -25,6 +27,11 @@ export class FakeAccountRepository extends AccountRepository {
       nextStatementDate: null,
       nextPaymentDueDate: null,
       isCushion: false,
+      financialInstitutionId: null,
+      financialInstitution: null,
+      financialProduct: null,
+      lowAmount: null,
+      warnings: [],
       initialBalance: -250000,
       currentBalance: -250000,
       currency: 'COP',
@@ -47,6 +54,11 @@ export class FakeAccountRepository extends AccountRepository {
       nextStatementDate: null,
       nextPaymentDueDate: null,
       isCushion: false,
+      financialInstitutionId: null,
+      financialInstitution: null,
+      financialProduct: null,
+      lowAmount: null,
+      warnings: [],
       initialBalance: 1250000,
       currentBalance: 1250000,
       currency: 'COP',
@@ -69,6 +81,11 @@ export class FakeAccountRepository extends AccountRepository {
       nextStatementDate: null,
       nextPaymentDueDate: null,
       isCushion: false,
+      financialInstitutionId: null,
+      financialInstitution: null,
+      financialProduct: null,
+      lowAmount: null,
+      warnings: [],
       initialBalance: 320.5,
       currentBalance: 320.5,
       currency: 'USD',
@@ -120,6 +137,8 @@ export class FakeAccountRepository extends AccountRepository {
   /** Cuántas veces se pidió un extracto. */
   statementCalls = 0;
   failWith: AccountError | null = null;
+  /** Advertencias que el backend devolvería al guardar (p. ej. entidad repetida). */
+  nextWarnings: string[] = [];
   lastDraft: AccountDraft | null = null;
   lastStatementMonth: CardMonth | undefined = undefined;
 
@@ -197,7 +216,14 @@ export class FakeAccountRepository extends AccountRepository {
       nextStatementDate: null,
       nextPaymentDueDate: null,
       isCushion: false,
+      lowAmount: null,
       ...rest,
+      // `rest` puede ser la cuenta completa (al editar): lo de la fase 08 sale del borrador.
+      financialInstitutionId: draft.financialInstitutionId ?? null,
+      financialInstitution: null,
+      // Una tarjeta siempre es `creditCard`; sin producto elegido queda sin clasificar.
+      financialProduct: draft.kind === 'credit_card' ? 'creditCard' : (draft.financialProduct ?? null),
+      warnings: this.nextWarnings,
     };
   }
 
@@ -248,6 +274,7 @@ export function fakeAccountsRoutes(
   kinds: FakeAccountKindRepository = new FakeAccountKindRepository(),
   financing: FakeCardFinancingRepository = new FakeCardFinancingRepository(),
   categories: FakeFinancingCategoryRepository = new FakeFinancingCategoryRepository(),
+  products: FakeFinancialProductRepository = new FakeFinancialProductRepository(),
 ): Routes {
   const [root] = accountsRoutes;
 
@@ -263,6 +290,7 @@ export function fakeAccountsRoutes(
             { provide: AccountKindRepository, useValue: kinds },
             { provide: CardFinancingRepository, useValue: financing },
             { provide: FinancingCategoryRepository, useValue: categories },
+            { provide: FinancialProductRepository, useValue: products },
           ],
         },
       ],

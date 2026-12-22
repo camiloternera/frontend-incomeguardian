@@ -42,6 +42,8 @@ import { PREFILL_STATE_KEY, newIdempotencyKey } from '../../idempotency-key';
 import { currencySymbol, formatMoney } from '../../money-format';
 import { TransactionWorkspace } from '../../transaction-workspace';
 import { amountValidator, parseAmount } from '../../validators/amount.validator';
+import { LowAmountImpactRequest } from '../../../domain/low-amount-impact';
+import { LowAmountImpactComponent } from '../low-amount-impact/low-amount-impact.component';
 
 /** Tipos que admite el registro rápido; una transferencia se registra con «Más opciones». */
 export type QuickType = 'expense' | 'income';
@@ -61,7 +63,7 @@ export const SUGGESTION_DEBOUNCE_MS = 400;
  */
 @Component({
   selector: 'app-quick-entry',
-  imports: [ReactiveFormsModule, TranslocoDirective, SelectComponent, MoneyInputDirective, LucideX, LucideSparkles],
+  imports: [ReactiveFormsModule, TranslocoDirective, SelectComponent, MoneyInputDirective, LucideX, LucideSparkles, LowAmountImpactComponent],
   templateUrl: './quick-entry.component.html',
   host: { class: 'block' },
 })
@@ -156,6 +158,31 @@ export class QuickEntryComponent {
   protected readonly currency = computed(() => this.selectedAccount()?.currency ?? 'COP');
   protected readonly symbol = computed(() => currencySymbol(this.currency(), this.locale()));
   /** Un gasto con tarjeta puede diferirse a cuotas, como en el formulario completo. */
+  /**
+   * Movimiento para el aviso de impacto en los depósitos de bajo monto (fase 08): la fecha es hoy, así que se envía sin
+   * fecha y el backend usa la de ahora. null mientras falte un monto válido o la cuenta. Nunca bloquea el guardado.
+   */
+  protected readonly lowAmountImpactRequest = computed<LowAmountImpactRequest | null>(() => {
+    const value = this.value();
+    const amount = parseAmount(value.amount);
+    const account = this.selectedAccount();
+
+    if (amount === null || !(amount > 0) || !account) {
+      return null;
+    }
+
+    const income = this.type() === 'income';
+
+    return {
+      type: this.type(),
+      fromAccountId: income ? null : account.id,
+      toAccountId: income ? account.id : null,
+      amount,
+      date: null,
+      excludeTransactionId: null,
+    };
+  });
+
   protected readonly isCardExpense = computed(() => this.type() === 'expense' && this.selectedAccount()?.isCreditCard === true);
 
   /**

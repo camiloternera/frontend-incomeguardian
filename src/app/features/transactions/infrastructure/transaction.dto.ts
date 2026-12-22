@@ -292,3 +292,53 @@ export interface BudgetImpactItemDto {
 export interface BudgetImpactDto {
   items?: BudgetImpactItemDto[] | null;
 }
+
+/** Cuerpo de `POST /api/v1/transactions/low-amount-impact` (fase 08). */
+export interface LowAmountImpactRequestDto {
+  type: string;
+  fromAccountId: number | null;
+  toAccountId: number | null;
+  amount: number;
+  date?: string;
+  excludeTransactionId?: number;
+}
+
+export interface LowAmountImpactUsageDto {
+  limit: number;
+  used: number;
+  remaining: number;
+  excess: number;
+  usedPercent: number;
+  level: string;
+}
+
+export interface LowAmountImpactWarningDto {
+  code: string;
+  limit?: string | null;
+  level?: string | null;
+  message?: string | null;
+}
+
+export interface LowAmountImpactItemDto {
+  accountId: number;
+  accountName: string;
+  effect: string;
+  year: number;
+  month: number;
+  parametersAvailable: boolean;
+  debitsBefore: number;
+  debitsAdded: number;
+  debitsAfter: number;
+  debitsUsage?: LowAmountImpactUsageDto | null;
+  balanceBefore: number;
+  balanceChange: number;
+  balanceAfter: number;
+  balanceUsage?: LowAmountImpactUsageDto | null;
+  isEstimated: boolean;
+  warnings?: LowAmountImpactWarningDto[] | null;
+}
+
+/** Respuesta de `POST /api/v1/transactions/low-amount-impact`. */
+export interface LowAmountImpactDto {
+  items?: LowAmountImpactItemDto[] | null;
+}
